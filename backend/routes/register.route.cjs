@@ -24,18 +24,18 @@ function validatePassword(password) {
 // ---------------------------------------------
 // Rate limiter: Protect registration route
 // ---------------------------------------------
-const registerLimiter = rateLimit({
-  windowMs: 10 * 60 * 1000, // 10 minutes
-  max: 5,
-  message: { error: "Too many registration attempts. Please try again later." },
-  standardHeaders: true,
-  legacyHeaders: false,
-});
+// const registerLimiter = rateLimit({
+//   windowMs: 10 * 60 * 1000, // 10 minutes
+//   max: 5,
+//   message: { error: "Too many registration attempts. Please try again later." },
+//   standardHeaders: true,
+//   legacyHeaders: false,
+// });
 
 // ---------------------------------------------
 // POST /api/register
 // ---------------------------------------------
-router.post("/", registerLimiter, async (req, res) => {
+router.post("/", async (req, res) => {
   const start = Date.now();
 
   try {
