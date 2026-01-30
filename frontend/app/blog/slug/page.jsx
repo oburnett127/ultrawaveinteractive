@@ -3,141 +3,104 @@ import { notFound } from "next/navigation";
 import "./blogPost.css";
 
 // ---------------------------------------------
-// ISR: regenerate page every 60 seconds
+// ISR
 // ---------------------------------------------
 export const revalidate = 60;
-
-// If generateStaticParams returns [] due to outage,
-// still allow on-demand generation for new/existing slugs.
 export const dynamicParams = true;
 
-/**
- * Helper: Strip HTML tags and build a short description
- */
+// ---------------------------------------------
+// Helpers
+// ---------------------------------------------
 function buildDescriptionFromHtml(html, maxLength = 160) {
   if (typeof html !== "string") return "";
-
   const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
-  if (text.length <= maxLength) return text;
-
-  return text.slice(0, maxLength).trimEnd() + "…";
+  return text.length <= maxLength
+    ? text
+    : text.slice(0, maxLength).trimEnd() + "…";
 }
 
-function getBackendUrl() {
-  const raw =
-    process.env.INTERNAL_BACKEND_URL ||
-    process.env.NEXT_PUBLIC_BACKEND_URL || // fallback if you haven’t added BACKEND_URL yet
-    "";
-
-  return raw.replace(/\/+$/, "");
-}
-
-function getSiteUrl() {
-  const raw =
-    process.env.NEXT_PUBLIC_SITE_URL ||
-    process.env.SITE_URL ||
-    "http://localhost:3000";
-
-  return raw.replace(/\/+$/, "");
-}
+const BACKEND_API = (process.env.BACKEND_API_URL || "").replace(/\/+$/, "");
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\/+$/, "");
 
 async function fetchJson(url, { revalidateSeconds = 60, timeoutMs = 6000 } = {}) {
   const controller = new AbortController();
-  const t = setTimeout(() => controller.abort(), timeoutMs);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     const res = await fetch(url, {
       next: { revalidate: revalidateSeconds },
       signal: controller.signal,
+      credentials: "include"
     });
 
     if (!res.ok) {
       return { ok: false, status: res.status, data: null };
     }
 
-    const data = await res.json();
-    return { ok: true, status: res.status, data };
+    return { ok: true, status: res.status, data: await res.json() };
   } catch (err) {
     return { ok: false, status: 0, data: null, error: err };
   } finally {
-    clearTimeout(t);
+    clearTimeout(timer);
   }
 }
 
 // ---------------------------------------------
-// Static paths (replaces getStaticPaths)
+// Static params
 // ---------------------------------------------
 export async function generateStaticParams() {
-  const backendUrl = getBackendUrl();
-
-  if (!backendUrl) {
-    console.warn("⚠️ No backend URL — skipping static params");
-    return [];
-  }
+  if (!BACKEND_API) return [];
 
   try {
-    const res = await fetch(`${backendUrl}/api/blog/list`, {
+    const res = await fetch(`${BACKEND_API}/blog/list`, {
       next: { revalidate: 60 },
+      credentials: "include"
     });
 
-    if (!res.ok) {
-      console.warn("⚠️ Blog list unavailable — ISR will handle later");
-      return [];
-    }
+    if (!res.ok) return [];
 
     const data = await res.json();
     return Array.isArray(data.posts)
       ? data.posts.map((p) => ({ slug: p.slug }))
       : [];
-  } catch (err) {
-    console.warn("⚠️ generateStaticParams failed — build continues");
+  } catch {
     return [];
   }
 }
 
 // ---------------------------------------------
-// SEO metadata (replaces <Head />)
+// Metadata
 // ---------------------------------------------
 export async function generateMetadata({ params }) {
-  const backendUrl = getBackendUrl();
-  const siteUrl = getSiteUrl();
-
-  // Safe defaults (used on outage)
   const fallback = {
     title: "Blog | Ultrawave Interactive",
     description:
       "Read web design tips, performance insights, and digital strategy articles from Ultrawave Interactive.",
     alternates: {
-      canonical: `${siteUrl}/blog/${params.slug}`,
+      canonical: `${SITE_URL}/blog/${params.slug}`,
     },
     openGraph: {
       type: "article",
       title: "Blog | Ultrawave Interactive",
       description:
         "Read web design tips, performance insights, and digital strategy articles from Ultrawave Interactive.",
-      url: `${siteUrl}/blog/${params.slug}`,
+      url: `${SITE_URL}/blog/${params.slug}`,
       siteName: "Ultrawave Interactive",
-      images: [`${siteUrl}/images/og-default.jpg`],
+      images: [`${SITE_URL}/images/og-default.jpg`],
     },
   };
 
-  if (!backendUrl) return fallback;
+  if (!BACKEND_API) return fallback;
 
-  const { ok, status, data: post } = await fetchJson(
-    `${backendUrl}/api/blog/${params.slug}`,
-    { revalidateSeconds: 60, timeoutMs: 6000 }
+  const { ok, data: post } = await fetchJson(
+    `${BACKEND_API}/blog/${params.slug}`
   );
 
-  if (!ok) {
-    // If it’s truly missing, we can leave metadata fallback; page will notFound() later
-    if (status === 404) return fallback;
-    return fallback;
-  }
+  if (!ok || !post) return fallback;
 
-  const url = `${siteUrl}/blog/${post.slug}`;
-  const title = `${post.title || "Blog Post"} | Ultrawave Interactive`;
+  const url = `${SITE_URL}/blog/${post.slug}`;
+  const title = `${post.title} | Ultrawave Interactive`;
   const description = buildDescriptionFromHtml(post.content || "");
-  const ogImage = `${siteUrl}/images/og-default.jpg`;
 
   return {
     title,
@@ -149,7 +112,7 @@ export async function generateMetadata({ params }) {
       description,
       url,
       siteName: "Ultrawave Interactive",
-      images: [ogImage],
+      images: [`${SITE_URL}/images/og-default.jpg`],
       publishedTime: post.createdAt || undefined,
       modifiedTime: post.updatedAt || post.createdAt || undefined,
     },
@@ -157,60 +120,43 @@ export async function generateMetadata({ params }) {
 }
 
 // ---------------------------------------------
-// Page component
+// Page
 // ---------------------------------------------
 export default async function BlogPostPage({ params }) {
-  const backendUrl = getBackendUrl();
-  const siteUrl = getSiteUrl();
-
-  if (!backendUrl) {
+  if (!BACKEND_API) {
     return (
       <main id="main-content">
         <div className="blog-post-container">
           <h1 className="blog-title">Blog Unavailable</h1>
           <p className="blog-error">
-            The blog service is temporarily unavailable. Please try again later.
+            The blog service is temporarily unavailable.
           </p>
         </div>
       </main>
     );
   }
 
-  const { ok, status, data: post, error } = await fetchJson(
-    `${backendUrl}/api/blog/${params.slug}`,
-    { revalidateSeconds: 60, timeoutMs: 6000 }
+  const { ok, status, data: post } = await fetchJson(
+    `${BACKEND_API}/blog/${params.slug}`
   );
 
   if (!ok) {
     if (status === 404) notFound();
-
-    console.error("Blog post fetch error:", error || `HTTP ${status}`);
-
-    return (
-      <main id="main-content">
-        <div className="blog-post-container">
-          <h1 className="blog-title">Error Loading Post</h1>
-          <p className="blog-error">Unable to load this post. Please try again later.</p>
-        </div>
-      </main>
-    );
+    throw new Error("Failed to load blog post");
   }
 
   if (!post) notFound();
 
-  // ---------------------------------------------
-  // JSON-LD structured data
-  // ---------------------------------------------
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "BlogPosting",
-    headline: post.title || "Blog Post",
+    headline: post.title,
     description: buildDescriptionFromHtml(post.content || ""),
-    datePublished: post.createdAt || undefined,
-    dateModified: post.updatedAt || post.createdAt || undefined,
+    datePublished: post.createdAt,
+    dateModified: post.updatedAt || post.createdAt,
     mainEntityOfPage: {
       "@type": "WebPage",
-      "@id": `${siteUrl}/blog/${post.slug}`,
+      "@id": `${SITE_URL}/blog/${post.slug}`,
     },
     author: {
       "@type": "Organization",
@@ -221,10 +167,10 @@ export default async function BlogPostPage({ params }) {
       name: "Ultrawave Interactive",
       logo: {
         "@type": "ImageObject",
-        url: `${siteUrl}/images/og-default.jpg`,
+        url: `${SITE_URL}/images/og-default.jpg`,
       },
     },
-    image: [`${siteUrl}/images/og-default.jpg`],
+    image: [`${SITE_URL}/images/og-default.jpg`],
   };
 
   return (
@@ -236,11 +182,10 @@ export default async function BlogPostPage({ params }) {
 
       <main id="main-content">
         <div className="blog-post-container">
-          <h1 className="blog-title">{post.title || "Untitled Post"}</h1>
-
+          <h1 className="blog-title">{post.title}</h1>
           <div
             className="blog-content"
-            dangerouslySetInnerHTML={{ __html: post.content || "" }}
+            dangerouslySetInnerHTML={{ __html: post.content }}
           />
         </div>
       </main>

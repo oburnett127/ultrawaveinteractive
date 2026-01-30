@@ -7,6 +7,9 @@ import Protected from "./Protected.jsx";
 import BusinessCard from "./BusinessCard.jsx";
 
 export default function SquarePaymentPage() {
+
+  const backendUrl = process.env.BACKEND_API_URL || null;
+
   const { data: session, status } = useSession();
   const router = useRouter();
 
@@ -101,9 +104,10 @@ export default function SquarePaymentPage() {
 
       const timeout = setTimeout(() => controller.abort(), 10000);
 
-      const res = await fetch("/api/payments/charge", {
+      const res = await fetch(`${backendUrl}/payments/charge`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({
           sourceId: result.token,
           amount: cleanedAmount,

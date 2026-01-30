@@ -88,8 +88,10 @@ export default function ChangePasswordClient() {
     const controller = new AbortController();
     abortControllerRef.current = controller;
 
+    const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || null;
+
     try {
-      const res = await fetch(`/api/auth/change-password`, {
+      const res = await fetch(`${backendUrl}/auth/change-password`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",

@@ -31,12 +31,11 @@ export const metadata = {
    Server-side data fetch
 ---------------------------------- */
 async function getPosts() {
-  const backendUrl = process.env.BACKEND_INTERNAL_URL ||
-                      process.env.NEXT_PUBLIC_BACKEND_URL ||
-                      null;
+  const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || null;
   
   try {
-    const res = await fetch(`${backendUrl}/api/list`, {
+    const res = await fetch(`${backendUrl}/list`, {
+      credentials: "include",
       cache: "force-cache"
     });
     

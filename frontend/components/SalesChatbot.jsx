@@ -3,6 +3,9 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 
 export default function SalesChatbot() {
+
+  const backendUrl = process.env.BACKEND_API_URL || null;
+
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState([
     { role: "assistant", content: "Hi 👋 How can I help grow your business today?" },
@@ -41,9 +44,10 @@ export default function SalesChatbot() {
     abortControllerRef.current = controller;
 
     try {
-      const res = await fetch("/api/salesbot", {
+      const res = await fetch(`${backendUrl}/salesbot`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({ message: userMessage }),
         signal: controller.signal,
       });

@@ -20,9 +20,7 @@ export function generateMetadata() {
 
 function getBackendUrl() {
   return (
-    process.env.BACKEND_INTERNAL_URL ||
-    process.env.NEXT_PUBLIC_BACKEND_URL ||
-    null
+    process.env.NEXT_PUBLIC_BACKEND_URL || null
   );
 }
 
@@ -35,7 +33,8 @@ export default async function BlogListPage() {
     console.warn("⚠️ Backend URL missing — rendering empty blog list");
   } else {
     try {
-      const res = await fetch(`${backendUrl}/api/blog/list`, {
+      const res = await fetch(`${backendUrl}/blog/list`, {
+        credentials: "include",
         next: { revalidate: 60 },
       });
 

@@ -24,8 +24,10 @@ export default function CreatePostClient() {
       return;
     }
 
+    const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || null;
+
     try {
-      const res = await fetch("/api/blog/create", {
+      const res = await fetch(`${backendUrl}/blog/create`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",

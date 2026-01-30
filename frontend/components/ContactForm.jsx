@@ -5,6 +5,8 @@ import styles from "./ContactForm.module.css";
 
 const ContactForm = () => {
 
+  const backendUrl = process.env.BACKEND_API_URL || null;
+
   const siteKey = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
 
   const [formData, setFormData] = useState({
@@ -111,9 +113,10 @@ const ContactForm = () => {
     try {
       for (let attempt = 1; attempt <= 2; attempt++) {
         try {
-          res = await fetch("/api/contact", {
+          res = await fetch(`${backendUrl}/contact`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
+            credentials: "include",
             body: JSON.stringify(payload),
           });
           break;

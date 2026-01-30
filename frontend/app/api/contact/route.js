@@ -10,11 +10,13 @@ export async function POST(req) {
 
   const data = await req.json();
 
-  const response = await fetch(
-    process.env.BACKEND_INTERNAL_URL + "/api/contact",
+  const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || null;
+
+  const response = await fetch(`${backendUrl}/contact`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      credentials: "include",
       body: JSON.stringify(data),
     }
   );

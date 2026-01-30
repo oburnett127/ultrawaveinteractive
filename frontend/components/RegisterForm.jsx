@@ -4,6 +4,9 @@ import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 
 export default function RegisterForm() {
+  
+  const backendUrl = process.env.BACKEND_API_URL || null;
+  
   const router = useRouter();
 
   const [emailText, setEmailText] = useState("");
@@ -65,7 +68,7 @@ export default function RegisterForm() {
     const timeout = setTimeout(() => controller.abort(), 10000);
 
     try {
-      const res = await fetch('/api/register', {
+      const res = await fetch(`${backendUrl}/register`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",

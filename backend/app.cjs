@@ -30,6 +30,21 @@ const isProd = process.env.NODE_ENV === "production";
 app.set("trust proxy", true);
 
 // --------------------------------------------------
+// CORS (MUST be early)
+// --------------------------------------------------
+app.use(
+  cors({
+    origin: "https://ultrawaveinteractive.com",
+    credentials: true,
+    methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+  })
+);
+
+// IMPORTANT: handle preflight explicitly
+app.options("*", cors());
+
+// --------------------------------------------------
 // Early middleware
 // --------------------------------------------------
 require("./lib/cloudflareNormalize.cjs")(app);
@@ -176,18 +191,18 @@ const rateLimit = (limiterName) =>
 app.use("/api", waitForRedis);
 
 // Route-specific rate limits
-app.use("/api/register", rateLimit("register"), registerRoute);
-app.use("/api/salesbot", rateLimit("salesbot"), salesbotRoute);
-app.use("/api/leads", rateLimit("leads"), leadsRoute);
-app.use("/api/blog/create", rateLimit("blogCreate"), blogCreateRoute);
-app.use("/api/change-password", rateLimit("changePassword"), changePasswordRoute);
-app.use("/api/update-token", rateLimit("updateToken"), updateTokenRoute);
+app.use("/register", rateLimit("register"), registerRoute);
+app.use("/salesbot", rateLimit("salesbot"), salesbotRoute);
+app.use("/leads", rateLimit("leads"), leadsRoute);
+app.use("/blog/create", rateLimit("blogCreate"), blogCreateRoute);
+app.use("/change-password", rateLimit("changePassword"), changePasswordRoute);
+app.use("/update-token", rateLimit("updateToken"), updateTokenRoute);
 
 // Routes WITHOUT rate limiting
-app.use("/api/contact", contactRoute);
-app.use("/api/payment", paymentRoute);
-app.use("/api/blog", blogRoute);
-app.use("/api/list", listRoute);
-app.use("/api/otp", rateLimit("otp"), otpRoute);
+app.use("/contact", contactRoute);
+app.use("/payment", paymentRoute);
+app.use("/blog", blogRoute);
+app.use("/list", listRoute);
+app.use("/otp", rateLimit("otp"), otpRoute);
 
 module.exports = app;

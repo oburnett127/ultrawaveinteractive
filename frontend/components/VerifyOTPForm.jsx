@@ -4,6 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import Script from "next/script";
 
 export default function VerifyOTPForm() {
+
+  const backendUrl = process.env.BACKEND_API_URL || null;
+
   const [otp, setOtp] = useState("");
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
@@ -64,7 +67,7 @@ export default function VerifyOTPForm() {
           return;
         }
 
-        const res = await fetch("/api/otp/send", {
+        const res = await fetch(`${backendUrl}/otp/send`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           credentials: "include",
@@ -113,7 +116,7 @@ export default function VerifyOTPForm() {
       const recaptchaToken = await getRecaptchaToken();
       if (!recaptchaToken) throw new Error("Security verification failed.");
 
-      const res = await fetch("/api/otp/verify", {
+      const res = await fetch(`${backendUrl}/otp/verify`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
@@ -151,7 +154,7 @@ export default function VerifyOTPForm() {
       const recaptchaToken = await getRecaptchaToken();
       if (!recaptchaToken) throw new Error("Security verification failed.");
 
-      const res = await fetch("/api/otp/send", {
+      const res = await fetch(`${backendUrl}/otp/send`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
