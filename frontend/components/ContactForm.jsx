@@ -5,7 +5,7 @@ import styles from "./ContactForm.module.css";
 
 const ContactForm = () => {
 
-  const backendUrl = process.env.BACKEND_API_URL || null;
+  const backendUrl = process.env.NEXT_PUBLIC_API_BASE_URL || null;
 
   const siteKey = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
 

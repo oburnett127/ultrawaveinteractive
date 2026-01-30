@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 
 export default function SalesChatbot() {
 
-  const backendUrl = process.env.BACKEND_API_URL || null;
+  const backendUrl = process.env.NEXT_PUBLIC_API_BASE_URL || null;
 
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState([

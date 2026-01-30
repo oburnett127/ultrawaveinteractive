@@ -8,7 +8,7 @@ import BusinessCard from "./BusinessCard.jsx";
 
 export default function SquarePaymentPage() {
 
-  const backendUrl = process.env.BACKEND_API_URL || null;
+  const backendUrl = process.env.NEXT_PUBLIC_API_BASE_URL || null;
 
   const { data: session, status } = useSession();
   const router = useRouter();

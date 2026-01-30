@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 
 export default function RegisterForm() {
   
-  const backendUrl = process.env.BACKEND_API_URL || null;
+  const backendUrl = process.env.NEXT_PUBLIC_API_BASE_URL || null;
   
   const router = useRouter();
 

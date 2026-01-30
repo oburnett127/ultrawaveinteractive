@@ -5,7 +5,7 @@ import Script from "next/script";
 
 export default function VerifyOTPForm() {
 
-  const backendUrl = process.env.BACKEND_API_URL || null;
+  const backendUrl = process.env.NEXT_PUBLIC_API_BASE_URL || null;
 
   const [otp, setOtp] = useState("");
   const [error, setError] = useState("");

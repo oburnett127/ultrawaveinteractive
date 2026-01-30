@@ -24,7 +24,7 @@ export default function CreatePostClient() {
       return;
     }
 
-    const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || null;
+    const backendUrl = process.env.NEXT_PUBLIC_API_BASE_URL || null;
 
     try {
       const res = await fetch(`${backendUrl}/blog/create`, {
