@@ -5,12 +5,6 @@ import styles from "./ContactForm.module.css";
 
 const ContactForm = () => {
 
-  const backendUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
-
-  if (!backendUrl) {
-    throw new Error("NEXT_PUBLIC_API_BASE_URL is missing in client bundle");
-  }
-
   const siteKey = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
 
   const [formData, setFormData] = useState({
@@ -92,6 +86,12 @@ const ContactForm = () => {
     if (!isFormValid()) return;
 
     setStatus({ sending: true, msg: "", err: "" });
+
+    const backendUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
+
+    if (!backendUrl) {
+      throw new Error("NEXT_PUBLIC_API_BASE_URL is missing in client bundle");
+    }
 
     let recaptchaToken;
     try {

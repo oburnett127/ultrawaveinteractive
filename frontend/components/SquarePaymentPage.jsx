@@ -8,12 +8,6 @@ import BusinessCard from "./BusinessCard.jsx";
 
 export default function SquarePaymentPage() {
 
-  const backendUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
-
-  if (!backendUrl) {
-    throw new Error("NEXT_PUBLIC_API_BASE_URL is missing in client bundle");
-  }
-
   const { data: session, status } = useSession();
   const router = useRouter();
 
@@ -84,6 +78,12 @@ export default function SquarePaymentPage() {
     e.preventDefault();
     setLoading(true);
     setMessage("");
+
+    const backendUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
+
+    if (!backendUrl) {
+      throw new Error("NEXT_PUBLIC_API_BASE_URL is missing in client bundle");
+    }
 
     try {
       const cleanedAmount = amount.trim();

@@ -1,15 +1,9 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 
 export default function RegisterForm() {
-  
-  const backendUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
-
-  if (!backendUrl) {
-    throw new Error("NEXT_PUBLIC_API_BASE_URL is missing in client bundle");
-  }
   
   const router = useRouter();
 
@@ -47,6 +41,14 @@ export default function RegisterForm() {
   async function handleRegister(e) {
     e.preventDefault();
     setErrorMsg("");
+
+    const backendUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
+
+    if (!backendUrl) {
+      console.error("NEXT_PUBLIC_API_BASE_URL is not defined");
+      alert("Configuration error. Please try again later.");
+      return;
+    }
 
     if (!emailText.trim() || !password.trim() || !name.trim()) {
       setErrorMsg("All fields are required.");

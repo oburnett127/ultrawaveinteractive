@@ -4,12 +4,6 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 
 export default function SalesChatbot() {
 
-  const backendUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
-
-  if (!backendUrl) {
-    throw new Error("NEXT_PUBLIC_API_BASE_URL is missing in client bundle");
-  }
-
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState([
     { role: "assistant", content: "Hi 👋 How can I help grow your business today?" },
@@ -36,6 +30,12 @@ export default function SalesChatbot() {
 
   const sendMessage = useCallback(async () => {
     if (!input.trim() || isLoading) return;
+
+    const backendUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
+
+    if (!backendUrl) {
+      throw new Error("NEXT_PUBLIC_API_BASE_URL is missing in client bundle");
+    }
 
     const userMessage = input.trim();
     appendMessage("user", userMessage);

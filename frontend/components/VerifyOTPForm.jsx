@@ -5,12 +5,6 @@ import Script from "next/script";
 
 export default function VerifyOTPForm() {
 
-  const backendUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
-
-  if (!backendUrl) {
-    throw new Error("NEXT_PUBLIC_API_BASE_URL is missing in client bundle");
-  }
-
   const [otp, setOtp] = useState("");
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
@@ -47,6 +41,13 @@ export default function VerifyOTPForm() {
   // Auto-send OTP on mount
   // -----------------------------------------------------
   useEffect(() => {
+
+    const backendUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
+
+    if (!backendUrl) {
+      throw new Error("NEXT_PUBLIC_API_BASE_URL is missing in client bundle");
+    }
+
     const email = (localStorage.getItem("otpEmail") || "").trim().toLowerCase();
 
     if (!email) {
@@ -113,6 +114,12 @@ export default function VerifyOTPForm() {
     setError("");
     setInfo("");
 
+    const backendUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
+
+    if (!backendUrl) {
+      throw new Error("NEXT_PUBLIC_API_BASE_URL is missing in client bundle");
+    }
+
     try {
       const email = (localStorage.getItem("otpEmail") || "").trim().toLowerCase();
       if (!email) throw new Error("Missing email.");
@@ -143,6 +150,12 @@ export default function VerifyOTPForm() {
   // Resend OTP
   // -----------------------------------------------------
   async function handleResend() {
+    const backendUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
+
+    if (!backendUrl) {
+      throw new Error("NEXT_PUBLIC_API_BASE_URL is missing in client bundle");
+    }
+    
     const email = (localStorage.getItem("otpEmail") || "").trim().toLowerCase();
     if (!email) {
       window.location.replace("/signin");
