@@ -5,7 +5,11 @@ import { useRouter } from "next/navigation";
 
 export default function RegisterForm() {
   
-  const backendUrl = process.env.NEXT_PUBLIC_API_BASE_URL || null;
+  const backendUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
+
+  if (!backendUrl) {
+    throw new Error("NEXT_PUBLIC_API_BASE_URL is missing in client bundle");
+  }
   
   const router = useRouter();
 

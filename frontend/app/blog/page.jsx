@@ -20,7 +20,7 @@ export function generateMetadata() {
 
 function getBackendUrl() {
   return (
-    process.env.NEXT_PUBLIC_BACKEND_URL || null
+    process.env.NEXT_PUBLIC_BACKEND_URL
   );
 }
 
