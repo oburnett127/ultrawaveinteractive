@@ -4,7 +4,6 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 
 export default function RegisterForm() {
-  
   const router = useRouter();
 
   const [emailText, setEmailText] = useState("");
@@ -25,7 +24,6 @@ export default function RegisterForm() {
     }
 
     try {
-      await window.grecaptcha.ready(() => {});
       return await window.grecaptcha.execute(siteKey, {
         action: "register",
       });
@@ -42,11 +40,12 @@ export default function RegisterForm() {
     e.preventDefault();
     setErrorMsg("");
 
-    const backendUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
+    // 🔒 Read env var ONLY here
+    const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL;
 
-    if (!backendUrl) {
-      console.error("NEXT_PUBLIC_API_BASE_URL is not defined");
-      alert("Configuration error. Please try again later.");
+    if (!API_BASE) {
+      console.error("NEXT_PUBLIC_API_BASE_URL is missing in client bundle");
+      setErrorMsg("Site configuration error. Please try again later.");
       return;
     }
 
@@ -74,7 +73,7 @@ export default function RegisterForm() {
     const timeout = setTimeout(() => controller.abort(), 10000);
 
     try {
-      const res = await fetch(`${backendUrl}/register`, {
+      const res = await fetch(`${API_BASE}/register`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
@@ -85,15 +84,7 @@ export default function RegisterForm() {
           name,
           recaptchaToken,
         }),
-        }
-      );
-
-      clearTimeout(timeout);
-
-      if (res.status === 429) {
-        setErrorMsg("Too many requests. Please wait and try again.");
-        return;
-      }
+      });
 
       const data = await res.json().catch(() => ({}));
 
@@ -101,21 +92,13 @@ export default function RegisterForm() {
         throw new Error(data?.error || `Server returned ${res.status}`);
       }
 
-      if (data?.success) {
-        router.push("/signin");
-      } else {
-        throw new Error(data?.error || "Unexpected server response.");
-      }
+      router.push("/signin");
     } catch (err) {
       if (err.name === "AbortError") {
-        setErrorMsg(
-          "Request timed out. Please check your connection and try again."
-        );
+        setErrorMsg("Request timed out. Please try again.");
       } else {
         console.error("Registration error:", err);
-        setErrorMsg(
-          err.message || "Registration failed. Please try again later."
-        );
+        setErrorMsg(err.message || "Registration failed.");
       }
     } finally {
       clearTimeout(timeout);
