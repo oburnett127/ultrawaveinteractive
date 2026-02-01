@@ -31,19 +31,51 @@ const isProd = process.env.NODE_ENV === "production";
 app.set("trust proxy", true);
 
 // --------------------------------------------------
-// CORS (MUST be early)
+// CORS (must be EARLY)
 // --------------------------------------------------
 app.use(
   cors({
-    origin: "https://ultrawaveinteractive.com",
+    origin: (origin, callback) => {
+      // Allow server-to-server & same-origin requests
+      if (!origin) {
+        return callback(null, true);
+      }
+
+      // Explicitly allow frontend
+      if (origin === "https://ultrawaveinteractive.com") {
+        return callback(null, true);
+      }
+
+      // Block everything else
+      return callback(new Error("Not allowed by CORS"));
+    },
+
     credentials: true,
+
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization"],
+
+    allowedHeaders: [
+      "Content-Type",
+      "Authorization",
+      "X-Requested-With",
+    ],
   })
 );
 
-// IMPORTANT: handle preflight explicitly
-app.options("*", cors());
+// --------------------------------------------------
+// Preflight must short-circuit BEFORE other middleware
+// --------------------------------------------------
+app.options("*", (req, res) => {
+  res.sendStatus(204);
+});
+
+// SHORT-CIRCUIT OPTIONS
+app.use((req, res, next) => {
+  if (req.method === "OPTIONS") {
+    return res.sendStatus(204);
+  }
+  next();
+});
 
 // --------------------------------------------------
 // Early middleware
