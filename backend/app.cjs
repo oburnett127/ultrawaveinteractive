@@ -33,49 +33,35 @@ app.set("trust proxy", true);
 // --------------------------------------------------
 // CORS (must be EARLY)
 // --------------------------------------------------
-app.use(
-  cors({
-    origin: (origin, callback) => {
-      // Allow server-to-server & same-origin requests
-      if (!origin) {
-        return callback(null, true);
-      }
+const corsOptions = {
+  origin: (origin, callback) => {
+    // Allow server-to-server, health checks, cron, etc.
+    if (!origin) return callback(null, true);
 
-      // Explicitly allow frontend
-      if (origin === "https://ultrawaveinteractive.com") {
-        return callback(null, true);
-      }
+    // Allow your frontend
+    if (origin === "https://ultrawaveinteractive.com") {
+      return callback(null, true);
+    }
 
-      // Block everything else
-      return callback(new Error("Not allowed by CORS"));
-    },
+    // ❗ IMPORTANT: deny silently, do NOT throw
+    return callback(null, false);
+  },
 
-    credentials: true,
+  credentials: true,
 
-    methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+  methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
 
-    allowedHeaders: [
-      "Content-Type",
-      "Authorization",
-      "X-Requested-With",
-    ],
-  })
-);
+  allowedHeaders: [
+    "Content-Type",
+    "Authorization",
+    "X-Requested-With",
+  ],
+};
 
-// --------------------------------------------------
-// Preflight must short-circuit BEFORE other middleware
-// --------------------------------------------------
-app.options("*", (req, res) => {
-  res.sendStatus(204);
-});
+app.use(cors(corsOptions));
 
-// SHORT-CIRCUIT OPTIONS
-app.use((req, res, next) => {
-  if (req.method === "OPTIONS") {
-    return res.sendStatus(204);
-  }
-  next();
-});
+// ✅ THIS is the correct way to handle preflight
+app.options("*", cors(corsOptions));
 
 // --------------------------------------------------
 // Early middleware
