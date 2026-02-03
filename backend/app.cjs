@@ -63,6 +63,14 @@ app.use(cors(corsOptions));
 // ✅ THIS is the correct way to handle preflight
 app.options("*", cors(corsOptions));
 
+// FORCE OPTIONS OK
+app.use((req, res, next) => {
+  if (req.method === "OPTIONS") {
+    return res.sendStatus(204);
+  }
+  next();
+});
+
 // --------------------------------------------------
 // Early middleware
 // --------------------------------------------------
