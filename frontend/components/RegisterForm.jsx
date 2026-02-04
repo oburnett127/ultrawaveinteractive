@@ -88,6 +88,11 @@ export default function RegisterForm() {
 
       const data = await res.json().catch(() => ({}));
 
+      if (res.status === 429) {
+        setErrorMsg("Too many registration attempts. Please wait 30 minutes.");
+        return; // ⛔ STOP — do NOT redirect
+      }
+
       if (!res.ok) {
         throw new Error(data?.error || `Server returned ${res.status}`);
       }
