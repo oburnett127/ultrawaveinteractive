@@ -13,6 +13,7 @@ export default function SignInForm() {
   const [err, setErr] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const router = useRouter();
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -63,7 +64,7 @@ export default function SignInForm() {
         return;
       }
 
-      window.location.href = result.url || "/verifyotp";
+      router.replace(result.url || "/verifyotp");
     } catch (error) {
       console.error("[Login] Unexpected error:", error);
       setErr("Login failed. Please try again.");

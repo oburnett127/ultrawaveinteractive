@@ -1,6 +1,9 @@
 import styles from "./Dashboard.jsx";
+import { useRouter } from "next/navigation";
 
 export default function Dashboard() {
+  const router = useRouter();
+
   return (
     <div style={styles.container}>
       <h1 style={styles.heading}>Dashboard</h1>
@@ -8,14 +11,14 @@ export default function Dashboard() {
       <div style={styles.buttonContainer}>
         <button
           style={styles.button}
-          onClick={() => window.location.href = "/squarepaymentpage"}
+          onClick={() => router.replace("/squarepaymentpage")}
         >
           Make Payment
         </button>
 
         <button
           style={styles.button}
-          onClick={() => window.location.href = "/account/change-password"}
+          onClick={() => router.replace("/account/change-password")}
         >
           Change Password
         </button>

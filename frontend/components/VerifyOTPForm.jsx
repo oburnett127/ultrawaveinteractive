@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Script from "next/script";
+import { useRouter } from "next/navigation";
 
 export default function VerifyOTPForm() {
 
@@ -11,6 +12,7 @@ export default function VerifyOTPForm() {
   const [busy, setBusy] = useState(false);
   const [sending, setSending] = useState(false);
   const [cooldown, setCooldown] = useState(0);
+  const router = useRouter();
 
   const didSendRef = useRef(false);
   const recaptchaReadyRef = useRef(false);
@@ -52,7 +54,7 @@ export default function VerifyOTPForm() {
 
     if (!email) {
       setError("Missing email. Please sign in again.");
-      window.location.replace("/signin");
+      router.replace("/signin");
       return;
     }
 
@@ -138,7 +140,7 @@ export default function VerifyOTPForm() {
       if (!res.ok) throw new Error(data.error);
 
       // ✅ DB flag updated — backend now allows access
-      window.location.assign("/squarepaymentpage");
+      router.replace("/squarepaymentpage");
     } catch (err) {
       setError(err.message || "OTP verification failed.");
     } finally {
@@ -158,7 +160,7 @@ export default function VerifyOTPForm() {
     
     const email = (localStorage.getItem("otpEmail") || "").trim().toLowerCase();
     if (!email) {
-      window.location.replace("/signin");
+      router.replace("/signin");
       return;
     }
 
