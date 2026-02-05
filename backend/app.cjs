@@ -93,6 +93,15 @@ let redis;
   }
 })();
 
+app.use((req, res, next) => {
+  req.realIp =
+    req.headers["cf-connecting-ip"] ||
+    req.headers["x-forwarded-for"]?.split(",")[0] ||
+    req.ip;
+
+  next();
+});
+
 let limiters;
 
 function getLimiters() {
