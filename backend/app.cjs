@@ -31,6 +31,21 @@ const isProd = process.env.NODE_ENV === "production";
 app.set("trust proxy", true);
 
 // --------------------------------------------------
+// Real client IP (MUST be early — before rate limiting)
+// --------------------------------------------------
+app.use((req, res, next) => {
+  // Cloudflare first, then generic proxy header, then Express fallback
+  req.realIp =
+    req.headers["cf-connecting-ip"] ||
+    (req.headers["x-forwarded-for"]
+      ? String(req.headers["x-forwarded-for"]).split(",")[0].trim()
+      : null) ||
+    req.ip;
+
+  next();
+});
+
+// --------------------------------------------------
 // CORS (must be EARLY)
 // --------------------------------------------------
 const corsOptions = {
@@ -43,7 +58,7 @@ const corsOptions = {
       return callback(null, true);
     }
 
-    // ❗ IMPORTANT: deny silently, do NOT throw
+    // Deny silently (do NOT throw)
     return callback(null, false);
   },
 
@@ -51,19 +66,20 @@ const corsOptions = {
 
   methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
 
-  allowedHeaders: [
-    "Content-Type",
-    "Authorization",
-    "X-Requested-With",
-  ],
+  allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"],
+
+  // Helps avoid caching weirdness for CORS responses
+  exposedHeaders: ["X-RateLimit-Source", "X-RateLimit-IP", "X-RateLimit-Name"],
 };
 
 app.use(cors(corsOptions));
 
-// ✅ THIS is the correct way to handle preflight
+// Handle preflight (OPTIONS)
+// This must happen BEFORE any other middleware that might reject OPTIONS.
 app.options("*", cors(corsOptions));
 
-// FORCE OPTIONS OK
+// Force OPTIONS OK (belt & suspenders)
+// IMPORTANT: must not send body / must return quickly.
 app.use((req, res, next) => {
   if (req.method === "OPTIONS") {
     return res.sendStatus(204);
@@ -93,15 +109,6 @@ let redis;
   }
 })();
 
-app.use((req, res, next) => {
-  req.realIp =
-    req.headers["cf-connecting-ip"] ||
-    req.headers["x-forwarded-for"]?.split(",")[0] ||
-    req.ip;
-
-  next();
-});
-
 let limiters;
 
 function getLimiters() {
@@ -113,45 +120,45 @@ function getLimiters() {
     limiters = {
       register: limiterFactory({
         redisClient: redis,
-        keyPrefix: "register",
+        keyPrefix: "rl:register",
         points: 5,
         duration: 3600,
         blockDuration: 1800,
       }),
       otp: limiterFactory({
         redisClient: redis,
-        keyPrefix: "otp",
+        keyPrefix: "rl:otp",
         points: 5,
         duration: 300,
         blockDuration: 900,
       }),
       updateToken: limiterFactory({
         redisClient: redis,
-        keyPrefix: "update-token",
+        keyPrefix: "rl:update-token",
         points: 5,
         duration: 600,
       }),
       salesbot: limiterFactory({
         redisClient: redis,
-        keyPrefix: "salesbot",
+        keyPrefix: "rl:salesbot",
         points: 50,
         duration: 3600,
       }),
       leads: limiterFactory({
         redisClient: redis,
-        keyPrefix: "leads",
+        keyPrefix: "rl:leads",
         points: 10,
         duration: 3600,
       }),
       blogCreate: limiterFactory({
         redisClient: redis,
-        keyPrefix: "blog-create",
+        keyPrefix: "rl:blog-create",
         points: 10,
         duration: 3600,
       }),
       changePassword: limiterFactory({
         redisClient: redis,
-        keyPrefix: "change-password",
+        keyPrefix: "rl:change-password",
         points: 3,
         duration: 900,
         blockDuration: 1800,
@@ -205,7 +212,7 @@ const waitForRedis = (req, res, next) => {
 };
 
 // --------------------------------------------------
-// Rate limiting helpers
+// Rate limiting helpers (Redis-backed)
 // --------------------------------------------------
 const rateLimit = (limiterName) =>
   !isProd
@@ -213,20 +220,32 @@ const rateLimit = (limiterName) =>
     : async (req, res, next) => {
         try {
           const limiter = getLimiters()[limiterName];
-          await limiter.consume(req.realIp || req.ip);
+
+          // Use req.realIp (normalized earlier)
+          const ip = req.realIp || req.ip;
+
+          await limiter.consume(ip);
+
           next();
-        } catch {
-          res.status(429).json({ error: "Too many requests" });
+        } catch (err) {
+          // DEBUG headers so you can confirm it’s THIS limiter
+          res.setHeader("X-RateLimit-Source", "redis");
+          res.setHeader("X-RateLimit-Name", limiterName);
+          res.setHeader("X-RateLimit-IP", String(req.realIp || req.ip));
+
+          return res.status(429).json({ error: "Too many requests" });
         }
       };
 
 // --------------------------------------------------
 // 🚏 Routes (scoped + safe)
 // --------------------------------------------------
-// Global (safe)
 app.use("/api", waitForRedis);
 
-// Route-specific rate limits
+// NOTE: You currently mount these WITHOUT /api prefix.
+// That’s fine as long as your frontend uses `${API_BASE}/register` etc.
+// (If you want everything under /api, I can give that cleaned version too.)
+
 app.use("/register", rateLimit("register"), registerRoute);
 app.use("/salesbot", rateLimit("salesbot"), salesbotRoute);
 app.use("/leads", rateLimit("leads"), leadsRoute);
