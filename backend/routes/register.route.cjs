@@ -112,7 +112,6 @@ router.post("/", async (req, res) => {
       select: {
         id: true,
         email: true,
-        createdAt: true,
       },
     });
 
