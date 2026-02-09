@@ -236,18 +236,18 @@ app.use("/api", waitForRedis);
 // That’s fine as long as your frontend uses `${API_BASE}/register` etc.
 // (If you want everything under /api, I can give that cleaned version too.)
 
-app.use("/register", rateLimit("register"), registerRoute);
-app.use("/salesbot", rateLimit("salesbot"), salesbotRoute);
-app.use("/leads", rateLimit("leads"), leadsRoute);
-app.use("/blog/create", rateLimit("blogCreate"), blogCreateRoute);
-app.use("/change-password", rateLimit("changePassword"), changePasswordRoute);
-app.use("/update-token", rateLimit("updateToken"), updateTokenRoute);
+app.use("/api/register", rateLimit("register"), registerRoute);
+app.use("/api/salesbot", rateLimit("salesbot"), salesbotRoute);
+app.use("/api/leads", rateLimit("leads"), leadsRoute);
+app.use("/api/blog/create", rateLimit("blogCreate"), blogCreateRoute);
+app.use("/api/change-password", rateLimit("changePassword"), changePasswordRoute);
+app.use("/api/update-token", rateLimit("updateToken"), updateTokenRoute);
 
 // Routes WITHOUT rate limiting
-app.use("/contact", contactRoute);
-app.use("/payment", paymentRoute);
-app.use("/blog", blogRoute);
-app.use("/list", listRoute);
-app.use("/otp", rateLimit("otp"), otpRoute);
+app.use("/api/contact", contactRoute);
+app.use("/api/payment", paymentRoute);
+app.use("/api/blog", blogRoute);
+app.use("/api/list", listRoute);
+app.use("/api/otp", rateLimit("otp"), otpRoute);
 
 module.exports = app;
