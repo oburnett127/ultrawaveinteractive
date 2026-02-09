@@ -121,9 +121,9 @@ function getLimiters() {
       register: limiterFactory({
         redisClient: redis,
         keyPrefix: "rl:register",
-        points: 5,
+        points: 10,
         duration: 3600,
-        blockDuration: 1800,
+        blockDuration: 600,
       }),
       otp: limiterFactory({
         redisClient: redis,
@@ -215,24 +215,14 @@ const waitForRedis = (req, res, next) => {
 // Rate limiting helpers (Redis-backed)
 // --------------------------------------------------
 const rateLimit = (limiterName) =>
-  !isProd
+  !isProd || limiterName === "register"
     ? (req, res, next) => next()
     : async (req, res, next) => {
         try {
           const limiter = getLimiters()[limiterName];
-
-          // Use req.realIp (normalized earlier)
-          const ip = req.realIp || req.ip;
-
-          await limiter.consume(ip);
-
+          await limiter.consume(req.realIp || req.ip);
           next();
-        } catch (err) {
-          // DEBUG headers so you can confirm it’s THIS limiter
-          res.setHeader("X-RateLimit-Source", "redis");
-          res.setHeader("X-RateLimit-Name", limiterName);
-          res.setHeader("X-RateLimit-IP", String(req.realIp || req.ip));
-
+        } catch {
           return res.status(429).json({ error: "Too many requests" });
         }
       };
