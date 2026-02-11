@@ -21,6 +21,7 @@ const blogRoute = require("./routes/blog.route.cjs");
 const changePasswordRoute = require("./routes/changePassword.route.cjs");
 const otpRoute = require("./routes/otp.route.cjs");
 const updateTokenRoute = require("./routes/updateToken.route.cjs");
+const loginRoute = require("./routes/login.route.cjs");
 
 const app = express();
 const isProd = process.env.NODE_ENV === "production";
@@ -242,12 +243,13 @@ app.use("/api/leads", rateLimit("leads"), leadsRoute);
 app.use("/api/blog/create", rateLimit("blogCreate"), blogCreateRoute);
 app.use("/api/change-password", rateLimit("changePassword"), changePasswordRoute);
 app.use("/api/update-token", rateLimit("updateToken"), updateTokenRoute);
+app.use("/api/otp", rateLimit("otp"), otpRoute);
 
-// Routes WITHOUT rate limiting
+// Routes WITHOUT any rate limiting at all
 app.use("/api/contact", contactRoute);
 app.use("/api/payment", paymentRoute);
 app.use("/api/blog", blogRoute);
 app.use("/api/list", listRoute);
-app.use("/api/otp", rateLimit("otp"), otpRoute);
+app.use("/api/login", loginRoute);
 
 module.exports = app;
