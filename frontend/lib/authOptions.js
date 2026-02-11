@@ -7,45 +7,37 @@ export const authOptions = {
   providers: [
     CredentialsProvider({
       name: "Email and Password",
+      credentials: {},
 
-      credentials: {
-        email: { type: "email" },
-        password: { type: "password" },
-        recaptchaToken: { type: "text" },
-      },
+      async authorize(credentials) {
+        console.log("🔥 authorize() called");
 
-      async authorize({ email, password, recaptchaToken }) {
         try {
-          console.log("Authorize input:", { email, password: !!password });
-
           const res = await fetch(
-            `${process.env.NEXT_PUBLIC_API_BASE_URL}/login`,
+            `${process.env.NEXT_PUBLIC_API_BASE_URL}/auth/login`,
             {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
-                email,
-                password,
-                recaptchaToken,
+                email: credentials.email,
+                password: credentials.password,
+                recaptchaToken: credentials.recaptchaToken,
               }),
             }
           );
 
-          console.log("Backend status:", res.status);
+          const data = await res.json();
 
-          const text = await res.text();
-          console.log("Backend raw response:", text);
-
-          if (!res.ok) return null;
-
-          const data = JSON.parse(text);
+          if (!res.ok) {
+            console.error("Backend login failed:", data);
+            return null;
+          }
 
           return {
-            id: data.id,
-            email: data.email,
-            otpVerified: data.otpVerified ?? false,
+            id: data.user.id,
+            email: data.user.email,
+            otpVerified: data.user.otpVerified,
           };
-
         } catch (err) {
           console.error("Authorize error:", err);
           return null;
@@ -53,7 +45,6 @@ export const authOptions = {
       },
     }),
   ],
-
   callbacks: {
     async jwt({ token, user }) {
       if (user) {
@@ -76,4 +67,5 @@ export const authOptions = {
   },
 
   secret: process.env.NEXTAUTH_SECRET,
+  trustHost: true,
 };
