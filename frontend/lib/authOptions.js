@@ -15,63 +15,41 @@ export const authOptions = {
       },
 
       async authorize({ email, password, recaptchaToken }) {
-        if (!email || !password || !recaptchaToken) {
-          throw new Error("Missing credentials.");
-        }
-
-        const res = await fetch(
-          `${process.env.NEXT_PUBLIC_API_BASE_URL}/login`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              email,
-              password,
-              recaptchaToken,
-            }),
-          }
-        );
-
-        let data;
         try {
-          data = await res.json();
-        } catch {
-          throw new Error("Unexpected server response.");
-        }
+          console.log("Authorize input:", { email, password: !!password });
 
-        // --------------------------------------------------
-        // 🔒 LOCKOUT HANDLING (comes from backend)
-        // --------------------------------------------------
-
-        if (res.status === 423) {
-          // Account locked
-          throw new Error(
-            data?.error ||
-              "Account locked due to too many failed attempts. Try again later."
+          const res = await fetch(
+            `${process.env.NEXT_PUBLIC_API_BASE_URL}/login`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                email,
+                password,
+                recaptchaToken,
+              }),
+            }
           );
+
+          console.log("Backend status:", res.status);
+
+          const text = await res.text();
+          console.log("Backend raw response:", text);
+
+          if (!res.ok) return null;
+
+          const data = JSON.parse(text);
+
+          return {
+            id: data.id,
+            email: data.email,
+            otpVerified: data.otpVerified ?? false,
+          };
+
+        } catch (err) {
+          console.error("Authorize error:", err);
+          return null;
         }
-
-        if (res.status === 401 || res.status === 403) {
-          throw new Error(
-            data?.error || "Invalid email or password."
-          );
-        }
-
-        if (!res.ok) {
-          throw new Error(
-            data?.error || "Login failed. Please try again."
-          );
-        }
-
-        // --------------------------------------------------
-        // ✅ SUCCESS
-        // --------------------------------------------------
-
-        return {
-          id: data.id,
-          email: data.email,
-          otpVerified: data.otpVerified ?? false,
-        };
       },
     }),
   ],
@@ -93,7 +71,6 @@ export const authOptions = {
       return session;
     },
   },
-
   pages: {
     signIn: "/signin",
   },
