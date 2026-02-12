@@ -9,41 +9,30 @@ export const authOptions = {
   providers: [
     CredentialsProvider({
       name: "Email and Password",
-      credentials: {},
+
+      credentials: {
+        email: { label: "Email", type: "text" },
+        password: { label: "Password", type: "password" },
+        recaptchaToken: { label: "Recaptcha", type: "text" },
+      },
 
       async authorize(credentials) {
         console.log("🔥 authorize() called");
 
-        try {
-          const res = await fetch(
-            `${process.env.NEXT_PUBLIC_API_BASE_URL}/login`,
-            {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                email: credentials.email,
-                password: credentials.password,
-                recaptchaToken: credentials.recaptchaToken,
-              }),
-            }
-          );
-
-          const data = await res.json();
-
-          if (!res.ok) {
-            console.error("Backend login failed:", data);
-            return null;
+        const res = await fetch(
+          `${process.env.NEXT_PUBLIC_API_BASE_URL}/auth/login`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            body: JSON.stringify(credentials),
           }
+        );
 
-          return {
-            id: data.user.id,
-            email: data.user.email,
-            otpVerified: data.user.otpVerified,
-          };
-        } catch (err) {
-          console.error("Authorize error:", err);
-          return null;
-        }
+        if (!res.ok) return null;
+
+        const user = await res.json();
+        return user || null;
       },
     }),
   ],
