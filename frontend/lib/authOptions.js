@@ -20,7 +20,7 @@ export const authOptions = {
         console.log("🔥 authorize() called");
 
         const res = await fetch(
-          `${process.env.NEXT_PUBLIC_API_BASE_URL}/auth/login`,
+          `${process.env.NEXT_PUBLIC_API_BASE_URL}/login`,
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
