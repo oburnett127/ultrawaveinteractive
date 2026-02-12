@@ -140,7 +140,7 @@ export default function VerifyOTPForm() {
       if (!res.ok) throw new Error(data.error);
 
       // ✅ DB flag updated — backend now allows access
-      router.replace("/squarepaymentpage");
+      router.replace("/payment");
     } catch (err) {
       setError(err.message || "OTP verification failed.");
     } finally {
