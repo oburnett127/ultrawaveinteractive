@@ -146,7 +146,7 @@ export default function Header() {
                     </Link>
                   </li>
                   <li role="none">
-                    <Link role="menuitem" href="/squarepaymentpage" onClick={itemClickAction}>
+                    <Link role="menuitem" href="/payment" onClick={itemClickAction}>
                       Make Payment
                     </Link>
                   </li>

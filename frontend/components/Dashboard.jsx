@@ -11,7 +11,7 @@ export default function Dashboard() {
       <div style={styles.buttonContainer}>
         <button
           style={styles.button}
-          onClick={() => router.replace("/squarepaymentpage")}
+          onClick={() => router.replace("/payment")}
         >
           Make Payment
         </button>

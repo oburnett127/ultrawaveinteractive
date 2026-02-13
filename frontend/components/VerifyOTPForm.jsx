@@ -5,6 +5,7 @@ import Script from "next/script";
 import { useRouter } from "next/navigation";
 
 export default function VerifyOTPForm() {
+  const router = useRouter();
 
   const [otp, setOtp] = useState("");
   const [error, setError] = useState("");
@@ -12,30 +13,47 @@ export default function VerifyOTPForm() {
   const [busy, setBusy] = useState(false);
   const [sending, setSending] = useState(false);
   const [cooldown, setCooldown] = useState(0);
-  const router = useRouter();
+  const [recaptchaLoaded, setRecaptchaLoaded] = useState(false);
 
   const didSendRef = useRef(false);
-  const recaptchaReadyRef = useRef(false);
 
   const SITE_KEY = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
+  const backendUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
 
   // -----------------------------------------------------
-  // reCAPTCHA token helper
+  // Safety checks
   // -----------------------------------------------------
-  async function getRecaptchaToken() {
-    if (!window.grecaptcha || !recaptchaReadyRef.current) return null;
-
-    try {
-      return await window.grecaptcha.execute(SITE_KEY, { action: "otp" });
-    } catch {
-      return null;
-    }
+  if (!SITE_KEY) {
+    console.error("Missing NEXT_PUBLIC_RECAPTCHA_SITE_KEY in client bundle");
   }
 
-  async function waitForRecaptcha(maxWaitMs = 2000) {
-    const start = Date.now();
-    while (!recaptchaReadyRef.current && Date.now() - start < maxWaitMs) {
-      await new Promise((r) => setTimeout(r, 50));
+  if (!backendUrl) {
+    console.error("Missing NEXT_PUBLIC_API_BASE_URL in client bundle");
+  }
+
+  // -----------------------------------------------------
+  // Get reCAPTCHA token (safe version)
+  // -----------------------------------------------------
+  async function getRecaptchaToken() {
+    if (!recaptchaLoaded || !window.grecaptcha || !SITE_KEY) {
+      return null;
+    }
+
+    try {
+      return await new Promise((resolve) => {
+        window.grecaptcha.ready(async () => {
+          try {
+            const token = await window.grecaptcha.execute(SITE_KEY, {
+              action: "otp",
+            });
+            resolve(token);
+          } catch {
+            resolve(null);
+          }
+        });
+      });
+    } catch {
+      return null;
     }
   }
 
@@ -43,14 +61,9 @@ export default function VerifyOTPForm() {
   // Auto-send OTP on mount
   // -----------------------------------------------------
   useEffect(() => {
-
-    const backendUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
-
-    if (!backendUrl) {
-      throw new Error("NEXT_PUBLIC_API_BASE_URL is missing in client bundle");
-    }
-
-    const email = (localStorage.getItem("otpEmail") || "").trim().toLowerCase();
+    const email = (localStorage.getItem("otpEmail") || "")
+      .trim()
+      .toLowerCase();
 
     if (!email) {
       setError("Missing email. Please sign in again.");
@@ -61,16 +74,15 @@ export default function VerifyOTPForm() {
     if (didSendRef.current) return;
     didSendRef.current = true;
 
-    (async () => {
+    async function sendInitialOTP() {
       try {
         setSending(true);
         setInfo("Sending code...");
         setError("");
 
-        await waitForRecaptcha();
         const recaptchaToken = await getRecaptchaToken();
         if (!recaptchaToken) {
-          setError("Unable to load security verification.");
+          setError("Security verification failed to initialize.");
           return;
         }
 
@@ -91,8 +103,13 @@ export default function VerifyOTPForm() {
       } finally {
         setSending(false);
       }
-    })();
-  }, []);
+    }
+
+    // Only send once reCAPTCHA is loaded
+    if (recaptchaLoaded) {
+      sendInitialOTP();
+    }
+  }, [recaptchaLoaded, router, backendUrl]);
 
   // -----------------------------------------------------
   // Cooldown timer
@@ -112,22 +129,21 @@ export default function VerifyOTPForm() {
   // -----------------------------------------------------
   async function handleVerify(e) {
     e.preventDefault();
+
     setBusy(true);
     setError("");
     setInfo("");
 
-    const backendUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
-
-    if (!backendUrl) {
-      throw new Error("NEXT_PUBLIC_API_BASE_URL is missing in client bundle");
-    }
-
     try {
-      const email = (localStorage.getItem("otpEmail") || "").trim().toLowerCase();
+      const email = (localStorage.getItem("otpEmail") || "")
+        .trim()
+        .toLowerCase();
+
       if (!email) throw new Error("Missing email.");
 
       const recaptchaToken = await getRecaptchaToken();
-      if (!recaptchaToken) throw new Error("Security verification failed.");
+      if (!recaptchaToken)
+        throw new Error("Security verification failed.");
 
       const res = await fetch(`${backendUrl}/otp/verify`, {
         method: "POST",
@@ -139,7 +155,6 @@ export default function VerifyOTPForm() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
 
-      // ✅ DB flag updated — backend now allows access
       router.replace("/payment");
     } catch (err) {
       setError(err.message || "OTP verification failed.");
@@ -152,13 +167,10 @@ export default function VerifyOTPForm() {
   // Resend OTP
   // -----------------------------------------------------
   async function handleResend() {
-    const backendUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
+    const email = (localStorage.getItem("otpEmail") || "")
+      .trim()
+      .toLowerCase();
 
-    if (!backendUrl) {
-      throw new Error("NEXT_PUBLIC_API_BASE_URL is missing in client bundle");
-    }
-    
-    const email = (localStorage.getItem("otpEmail") || "").trim().toLowerCase();
     if (!email) {
       router.replace("/signin");
       return;
@@ -169,9 +181,9 @@ export default function VerifyOTPForm() {
       setInfo("Resending code...");
       setError("");
 
-      await waitForRecaptcha();
       const recaptchaToken = await getRecaptchaToken();
-      if (!recaptchaToken) throw new Error("Security verification failed.");
+      if (!recaptchaToken)
+        throw new Error("Security verification failed.");
 
       const res = await fetch(`${backendUrl}/otp/send`, {
         method: "POST",
@@ -197,27 +209,17 @@ export default function VerifyOTPForm() {
       <Script
         src={`https://www.google.com/recaptcha/api.js?render=${SITE_KEY}`}
         strategy="afterInteractive"
-        onLoad={() => {
-          if (window.grecaptcha) {
-            window.grecaptcha.ready(() => {
-              recaptchaReadyRef.current = true;
-            });
-          }
-        }}
-        onError={() => {
-          setError("Failed to load reCAPTCHA.");
-        }}
+        onLoad={() => setRecaptchaLoaded(true)}
+        onError={() =>
+          setError("Failed to load security verification.")
+        }
       />
 
       <div className="verify-form">
         <h1>Verify OTP</h1>
 
         {info && <div className="info-box">{info}</div>}
-        {error && (
-          <div role="alert" className="error-box">
-            {error}
-          </div>
-        )}
+        {error && <div className="error-box">{error}</div>}
 
         <form onSubmit={handleVerify} className="verify-form-inner">
           <label>
@@ -235,25 +237,22 @@ export default function VerifyOTPForm() {
             />
           </label>
 
-          <button type="submit" disabled={busy} className="verify-button">
+          <button type="submit" disabled={busy}>
             {busy ? "Verifying..." : "Verify"}
           </button>
         </form>
 
-        <div className="resend-container">
-          <button
-            type="button"
-            onClick={handleResend}
-            disabled={sending || cooldown > 0}
-            className="resend-button"
-          >
-            {sending
-              ? "Sending..."
-              : cooldown > 0
-              ? `Resend in ${cooldown}s`
-              : "Resend code"}
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={handleResend}
+          disabled={sending || cooldown > 0}
+        >
+          {sending
+            ? "Sending..."
+            : cooldown > 0
+            ? `Resend in ${cooldown}s`
+            : "Resend code"}
+        </button>
       </div>
     </>
   );
