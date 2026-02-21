@@ -22,6 +22,7 @@ const changePasswordRoute = require("./routes/changePassword.route.cjs");
 const otpRoute = require("./routes/otp.route.cjs");
 const updateTokenRoute = require("./routes/updateToken.route.cjs");
 const loginRoute = require("./routes/login.route.cjs");
+const authStatusRoute = require("./routes/authStatus.route.cjs");
 
 const app = express();
 const isProd = process.env.NODE_ENV === "production";
@@ -49,17 +50,20 @@ app.use((req, res, next) => {
 // --------------------------------------------------
 // CORS (must be EARLY)
 // --------------------------------------------------
+const allowedOrigins = [
+  "https://ultrawaveinteractive.com",
+  "http://localhost:3000",
+];
+
 const corsOptions = {
   origin: (origin, callback) => {
-    // Allow server-to-server, health checks, cron, etc.
+    // allow server-to-server / curl / health checks
     if (!origin) return callback(null, true);
 
-    // Allow your frontend
-    if (origin === "https://ultrawaveinteractive.com") {
+    if (allowedOrigins.includes(origin)) {
       return callback(null, true);
     }
 
-    // Deny silently (do NOT throw)
     return callback(null, false);
   },
 
@@ -67,16 +71,20 @@ const corsOptions = {
 
   methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
 
-  allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"],
+  allowedHeaders: [
+    "Content-Type",
+    "Authorization",
+    "X-Requested-With",
+  ],
 
-  // Helps avoid caching weirdness for CORS responses
-  exposedHeaders: ["X-RateLimit-Source", "X-RateLimit-IP", "X-RateLimit-Name"],
+  exposedHeaders: [
+    "X-RateLimit-Source",
+    "X-RateLimit-IP",
+    "X-RateLimit-Name",
+  ],
 };
 
 app.use(cors(corsOptions));
-
-// Handle preflight (OPTIONS)
-// This must happen BEFORE any other middleware that might reject OPTIONS.
 app.options("*", cors(corsOptions));
 
 // Force OPTIONS OK (belt & suspenders)
@@ -122,47 +130,53 @@ function getLimiters() {
       register: limiterFactory({
         redisClient: redis,
         keyPrefix: "rl:register",
-        points: 10,
+        points: 20,
         duration: 3600,
         blockDuration: 600,
       }),
+
       otp: limiterFactory({
         redisClient: redis,
         keyPrefix: "rl:otp",
-        points: 5,
-        duration: 300,
-        blockDuration: 900,
+        points: 10,
+        duration: 60,
+        blockDuration: 300,
       }),
+
       updateToken: limiterFactory({
         redisClient: redis,
         keyPrefix: "rl:update-token",
-        points: 5,
+        points: 10,
         duration: 600,
       }),
+
       salesbot: limiterFactory({
         redisClient: redis,
         keyPrefix: "rl:salesbot",
         points: 50,
         duration: 3600,
       }),
+
       leads: limiterFactory({
         redisClient: redis,
         keyPrefix: "rl:leads",
         points: 10,
         duration: 3600,
       }),
+
       blogCreate: limiterFactory({
         redisClient: redis,
         keyPrefix: "rl:blog-create",
         points: 10,
         duration: 3600,
       }),
+
       changePassword: limiterFactory({
         redisClient: redis,
         keyPrefix: "rl:change-password",
-        points: 3,
+        points: 6,
         duration: 900,
-        blockDuration: 1800,
+        blockDuration: 900,
       }),
     };
   }
@@ -216,8 +230,7 @@ const waitForRedis = (req, res, next) => {
 // Rate limiting helpers (Redis-backed)
 // --------------------------------------------------
 const rateLimit = (limiterName) =>
-  !isProd || limiterName === "register"
-    ? (req, res, next) => next()
+  !isProd ? (req, res, next) => next()
     : async (req, res, next) => {
         try {
           const limiter = getLimiters()[limiterName];
@@ -251,5 +264,6 @@ app.use("/api/payment", paymentRoute);
 app.use("/api/blog", blogRoute);
 app.use("/api/list", listRoute);
 app.use("/api/login", loginRoute);
+app.use("/api", authStatusRoute);
 
 module.exports = app;

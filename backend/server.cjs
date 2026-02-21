@@ -1,4 +1,10 @@
 // backend/server.cjs
+
+const path = require("path");
+require("dotenv").config({
+  path: path.join(__dirname, "../.env"),
+});
+
 const http = require("http");
 const app = require("./app.cjs");
 const { disconnectRedisClient } = require("./lib/redisClient.cjs");

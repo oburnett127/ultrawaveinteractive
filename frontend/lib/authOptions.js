@@ -37,15 +37,38 @@ export const authOptions = {
     }),
   ],
   callbacks: {
-    async jwt({ token, user }) {
+    async jwt({ token, user, trigger }) {
+      // Initial login
       if (user) {
         token.id = user.id;
         token.email = user.email;
         token.otpVerified = user.otpVerified;
+        return token;
       }
+
+      // 🔥 CRITICAL: allow manual refresh
+      if (trigger === "update" && token?.id) {
+        try {
+          const res = await fetch(
+            `${process.env.NEXT_PUBLIC_API_BASE_URL}/auth/status`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ userId: token.id }),
+            }
+          );
+
+          if (res.ok) {
+            const data = await res.json();
+            token.otpVerified = data.otpVerified;
+          }
+        } catch (err) {
+          console.error("JWT refresh failed:", err);
+        }
+      }
+
       return token;
     },
-
     async session({ session, token }) {
       session.user.id = token.id;
       session.user.email = token.email;

@@ -70,7 +70,6 @@ router.post("/", leadsLimiter, async (req, res) => {
       projectDetails,
       estimatedBudget,
       timeline,
-      source,
     } = req.body || {};
 
     // --- Basic required fields ---
@@ -94,11 +93,10 @@ router.post("/", leadsLimiter, async (req, res) => {
     // Phone number (sanitize + optional validation)
     const safePhone = phone ? sanitizeNumberString(String(phone)) : null;
 
-    // Name, company, timeline, source → basic text only
+    // Name, company, timeline → basic text only
     const safeName = name ? sanitizeBasicText(String(name)) : null;
     const safeCompany = company ? sanitizeBasicText(String(company)) : null;
     const safeTimeline = timeline ? sanitizeBasicText(String(timeline)) : null;
-    const safeSource = source ? sanitizeBasicText(String(source)) : null;
 
     // Long-form project details: allow punctuation, remove HTML
     const safeProject = projectDetails
@@ -122,7 +120,6 @@ router.post("/", leadsLimiter, async (req, res) => {
         projectDetails: safeProject,
         estimatedBudget: safeBudget,
         timeline: safeTimeline,
-        source: safeSource,
       },
     });
 

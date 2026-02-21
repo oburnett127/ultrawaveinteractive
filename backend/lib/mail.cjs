@@ -43,14 +43,18 @@ async function sendOTPEmail({ to, code }) {
   `;
 
   const text = `Your verification code is: ${String(code).padStart(6, "0")} (expires in 5 minutes).`;
-
-  await t.sendMail({
-    to,
-    from: `${fromName} <${fromEmail}>`,
-    subject: "Your verification code",
-    text,
-    html,
-  });
+  
+  try {
+    await t.sendMail({
+      to,
+      from: `${fromName} <${fromEmail}>`,
+      subject: "Your verification code",
+      text,
+      html,
+    });
+  } catch (err) {
+    console.error("❌ OTP email failed:", err);
+  }
 }
 
 module.exports = {sendOTPEmail, getTransporter};

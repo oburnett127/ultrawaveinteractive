@@ -15,6 +15,7 @@ export default async function PaymentPage() {
 
   // ❌ OTP not verified
   if (!session.user?.otpVerified) {
+    //console.log('session.user.otpVerified is not true');
     redirect("/verifyotp");
   }
 

@@ -21,7 +21,7 @@ export default function RootLayout({ children }) {
           src={
             isProduction
               ? "https://web.squarecdn.com/v1/square.js"
-              : "https://sandbox.web.squarecdn.com/v1/square.js"
+              : "https://web.squarecdn.com/v1/square.js"
           }
           strategy="afterInteractive"
         />

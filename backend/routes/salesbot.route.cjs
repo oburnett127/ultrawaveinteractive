@@ -1,317 +1,475 @@
-// /routes/salesbot.route.cjs
 const express = require("express");
-const rateLimit = require("express-rate-limit");
+const router = express.Router();
 const crypto = require("crypto");
 const OpenAI = require("openai");
+
 const prisma = require("../lib/prisma.cjs");
 const { createRedisClient } = require("../lib/redisClient.cjs");
 const { sendNewLeadEmail } = require("../lib/mailerlead.cjs");
-// Add sanitizers
-const {
-  sanitizeSalesbotMessage,
-  sanitizeBasicText,
-  sanitizeEmail,
-  sanitizeNumberString,
-} = require("../lib/sanitizers.cjs");
 
-const router = express.Router();
-
-// -------- Config / Constants --------
-const OPENAI_MODEL = process.env.OPENAI_MODEL || "gpt-4o-mini";
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
-const SESSION_TTL_SECONDS = 60 * 15; // 15 minutes
+const OPENAI_MODEL = process.env.OPENAI_MODEL || "gpt-4o-mini";
 
-const PREFIX = "salesbot:";
+const openai = new OpenAI({ apiKey: OPENAI_API_KEY });
+
+// ======================================================
+// REQUIRED FIELDS
+// ======================================================
 const REQUIRED_FIELDS = [
   "name",
   "email",
   "phone",
-  "company",
   "projectDetails",
   "estimatedBudget",
 ];
 
-// Fail fast if missing critical secrets (but don’t crash app)
-if (!OPENAI_API_KEY) {
-  console.error("[Salesbot] Missing OPENAI_API_KEY — route will return 503.");
-}
-const openai = new OpenAI({ apiKey: OPENAI_API_KEY });
+// ======================================================
+// SYSTEM PROMPT
+// ======================================================
+const systemPrompt = `
+You are Ultrawave Interactive's AI sales assistant.
 
-// -------- Body size limit --------
-router.use(express.json({ limit: "32kb" }));
+Your PRIMARY job is to extract lead information from the user's messages.
 
-// -------- Rate limit --------
-const salesbotLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000,
-  max: 50,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { error: "Too many requests, please try again later." },
-});
-router.use(salesbotLimiter);
+IMPORTANT EXTRACTION RULES:
 
-// Add sanitization to lead coercion
-function sanitizeLeadFields(lead) {
-  const cleaned = { ...lead };
+- If the user describes what they want built, extract into projectDetails
+- Capture goals, marketing needs, or website needs into projectDetails
+- Be aggressive about capturing project intent
+- Never hallucinate missing data
+- Do not make promises of any kind to the user
+`;
 
-  if (cleaned.name)
-    cleaned.name = sanitizeBasicText(String(cleaned.name));
-
-  if (cleaned.email)
-    cleaned.email = sanitizeEmail(String(cleaned.email));
-
-  if (cleaned.phone)
-    cleaned.phone = sanitizeNumberString(String(cleaned.phone));
-
-  if (cleaned.company)
-    cleaned.company = sanitizeBasicText(String(cleaned.company));
-
-  if (cleaned.projectDetails)
-    cleaned.projectDetails = sanitizeSalesbotMessage(String(cleaned.projectDetails));
-
-  if (cleaned.estimatedBudget != null)
-    cleaned.estimatedBudget = sanitizeNumberString(String(cleaned.estimatedBudget));
-
-  if (cleaned.timeline)
-    cleaned.timeline = sanitizeBasicText(String(cleaned.timeline));
-
-  return cleaned;
-}
-
-// -------- Helpers --------
-function isLeadComplete(lead) {
-  return REQUIRED_FIELDS.every((field) => lead[field]);
-}
-
-function coerceLeadTypes(obj) {
-  const lead = { ...obj };
-
-  if (lead.estimatedBudget != null) {
-    const n = parseInt(String(lead.estimatedBudget).replace(/[^\d]/g, ""), 10);
-    lead.estimatedBudget = Number.isFinite(n) ? n : null;
-  }
-
-  if (lead.name) lead.name = String(lead.name).trim();
-  if (lead.email) lead.email = String(lead.email).trim().toLowerCase();
-  if (lead.phone) lead.phone = String(lead.phone).trim();
-  if (lead.company) lead.company = String(lead.company).trim();
-  if (lead.projectDetails) lead.projectDetails = String(lead.projectDetails).trim();
-  if (lead.timeline) lead.timeline = String(lead.timeline).trim();
-
-  return lead;
-}
-
-function basicLeadValidate(lead) {
-  const emailOk = !lead.email || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(lead.email);
-  const phoneOk = !lead.phone || /^[0-9+()\s\-]{7,20}$/.test(lead.phone);
-  const nameOk = !lead.name || /\s/.test(lead.name);
-  return emailOk && phoneOk && nameOk;
-}
-
-function getSessionKey(req) {
-  const hdr = req.headers["x-session-id"];
-  if (hdr && typeof hdr === "string" && hdr.length <= 128) return `${PREFIX}${hdr}`;
-
-  const cookie = (req.headers.cookie || "").match(/sbid=([^;]+)/);
-  if (cookie) return `${PREFIX}${cookie[1]}`;
-
-  const ua = req.headers["user-agent"] || "";
-  const base = `${req.ip || "0.0.0.0"}|${ua}`;
-  const hash = crypto.createHash("sha256").update(base).digest("hex");
-  return `${PREFIX}${hash}`;
-}
-
-async function getSession(redis, key) {
-  const raw = await redis.get(key);
-  return raw ? JSON.parse(raw) : { messages: [], lead: {}, updatedAt: Date.now() };
-}
-
-async function saveSession(redis, key, session) {
-  await redis.set(key, JSON.stringify(session), { EX: SESSION_TTL_SECONDS });
-}
-
-// OpenAI function for lead extraction
+// ======================================================
+// FUNCTION DEFINITION
+// ======================================================
 const FUNCTION_DEFINITION = {
-  name: "extractLeadData",
-  description: "Extracts valid lead data from the current user message",
+  name: "extract_lead",
+  description: "Extract lead information from the conversation",
   parameters: {
     type: "object",
     properties: {
-      name: { type: "string", description: "Full name" },
-      email: { type: "string", description: "Email address" },
-      phone: { type: "string", description: "Phone number" },
-      company: { type: "string", description: "Company name" },
-      projectDetails: { type: "string", description: "Brief project description" },
-      estimatedBudget: { type: "string", description: "Estimated budget (USD)" },
-      timeline: { type: "string", description: "Project timeline" },
+      name: { type: "string" },
+      fullName: { type: "string" },
+      firstName: { type: "string" },
+      lastName: { type: "string" },
+
+      email: { type: "string" },
+      phone: { type: "string" },
+      company: { type: "string" },
+
+      projectDetails: { type: "string" },
+      projectDescription: { type: "string" },
+      projectGoals: { type: "string" },
+      goals: { type: "string" },
+      details: { type: "string" },
+      project: { type: "string" },
+      websiteGoals: { type: "string" },
+
+      estimatedBudget: { type: "string" },
+      timeline: { type: "string" },
     },
   },
 };
 
-// System prompt
-const systemPrompt = `
-You are Ultrawave Salesbot, a friendly lead-collection assistant for a U.S.-based web design agency.
-Goal: Collect these fields one at a time: name (first+last), email, phone, company (optional), projectDetails (brief), estimatedBudget (USD), timeline (optional).
-Be short, warm, 6th–8th grade reading level. Validate basics: email looks like email, phone looks like phone, name includes first and last.
-If the user refuses, say it's needed for a quote and continue when they're ready.
-Stop when all required fields are collected and say: "Thanks! I’ve sent this to our team. You’ll hear from us soon 👋"
-No promises, pricing, legal, or technical instructions.
-`;
+// ======================================================
+// HELPERS
+// ======================================================
 
-// -------- Helpers --------
-
-// Add sanitization to lead coercion
-function sanitizeLeadFields(lead) {
-  const cleaned = { ...lead };
-
-  if (cleaned.name)
-    cleaned.name = sanitizeBasicText(String(cleaned.name));
-
-  if (cleaned.email)
-    cleaned.email = sanitizeEmail(String(cleaned.email));
-
-  if (cleaned.phone)
-    cleaned.phone = sanitizeNumberString(String(cleaned.phone));
-
-  if (cleaned.company)
-    cleaned.company = sanitizeBasicText(String(cleaned.company));
-
-  if (cleaned.projectDetails)
-    cleaned.projectDetails = sanitizeSalesbotMessage(String(cleaned.projectDetails));
-
-  if (cleaned.estimatedBudget != null)
-    cleaned.estimatedBudget = sanitizeNumberString(String(cleaned.estimatedBudget));
-
-  if (cleaned.timeline)
-    cleaned.timeline = sanitizeBasicText(String(cleaned.timeline));
-
-  return cleaned;
-}
-
-function isLeadComplete(lead) {
-  return REQUIRED_FIELDS.every((field) => lead[field]);
-}
-
-function coerceLeadTypes(obj) {
-  const lead = { ...obj };
-
-  if (lead.estimatedBudget != null) {
-    const n = parseInt(String(lead.estimatedBudget).replace(/[^\d]/g, ""), 10);
-    lead.estimatedBudget = Number.isFinite(n) ? n : null;
-  }
-
-  if (lead.name) lead.name = String(lead.name).trim();
-  if (lead.email) lead.email = String(lead.email).trim().toLowerCase();
-  if (lead.phone) lead.phone = String(lead.phone).trim();
-  if (lead.company) lead.company = String(lead.company).trim();
-  if (lead.projectDetails) lead.projectDetails = String(lead.projectDetails).trim();
-  if (lead.timeline) lead.timeline = String(lead.timeline).trim();
-
-  return lead;
-}
-
-function basicLeadValidate(lead) {
-  const emailOk = !lead.email || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(lead.email);
-  const phoneOk = !lead.phone || /^[0-9+()\s\-]{7,20}$/.test(lead.phone);
-  const nameOk = !lead.name || /\s/.test(lead.name);
-  return emailOk && phoneOk && nameOk;
+function sanitizeSalesbotMessage(msg) {
+  return msg.replace(/\s+/g, " ").trim().slice(0, 2000);
 }
 
 function getSessionKey(req) {
-  const hdr = req.headers["x-session-id"];
-  if (hdr && typeof hdr === "string" && hdr.length <= 128) return `${PREFIX}${hdr}`;
+  if (req.cookies?.salesbotSession) {
+    return `salesbot:${req.cookies.salesbotSession}`;
+  }
 
-  const cookie = (req.headers.cookie || "").match(/sbid=([^;]+)/);
-  if (cookie) return `${PREFIX}${cookie[1]}`;
+  const id = crypto.randomBytes(16).toString("hex");
+  req.res.cookie("salesbotSession", id, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+  });
 
-  const ua = req.headers["user-agent"] || "";
-  const base = `${req.ip || "0.0.0.0"}|${ua}`;
-  const hash = crypto.createHash("sha256").update(base).digest("hex");
-  return `${PREFIX}${hash}`;
+  return `salesbot:${id}`;
 }
 
 async function getSession(redis, key) {
   const raw = await redis.get(key);
-  return raw ? JSON.parse(raw) : { messages: [], lead: {}, updatedAt: Date.now() };
+  if (!raw) return { messages: [], lead: {}, updatedAt: Date.now() };
+
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return { messages: [], lead: {}, updatedAt: Date.now() };
+  }
 }
 
 async function saveSession(redis, key, session) {
-  await redis.set(key, JSON.stringify(session), { EX: SESSION_TTL_SECONDS });
+  await redis.set(key, JSON.stringify(session), { EX: 60 * 60 * 24 });
 }
 
-// -------- Route --------
+// ---------- normalization ----------
+function normalizeExtractedFields(extracted) {
+  if (!extracted) return extracted;
+
+  if (!extracted.name) {
+    if (extracted.fullName) extracted.name = extracted.fullName;
+    else if (extracted.firstName && extracted.lastName) {
+      extracted.name = `${extracted.firstName} ${extracted.lastName}`;
+    }
+  }
+
+  if (!extracted.projectDetails) {
+    extracted.projectDetails =
+      extracted.projectDescription ||
+      extracted.project ||
+      extracted.details ||
+      extracted.goals ||
+      extracted.projectGoals ||
+      extracted.websiteGoals ||
+      null;
+  }
+
+  return extracted;
+}
+
+function mergeLeadData(sessionLead, extracted) {
+  Object.entries(extracted).forEach(([k, v]) => {
+    if (v == null) return;
+    if (typeof v === "string") {
+      const cleaned = v.trim();
+      if (!cleaned) return;
+      sessionLead[k] = cleaned;
+      return;
+    }
+    sessionLead[k] = v;
+  });
+  return sessionLead;
+}
+
+function coerceLeadTypes(lead) {
+  const out = { ...lead };
+  Object.keys(out).forEach((k) => {
+    if (typeof out[k] === "string") out[k] = out[k].trim();
+  });
+  return out;
+}
+
+function sanitizeLeadFields(lead) {
+  const out = { ...lead };
+  if (out.email) out.email = out.email.toLowerCase();
+  return out;
+}
+
+function isLeadComplete(lead) {
+  return REQUIRED_FIELDS.every((field) => {
+    const v = lead[field];
+    return typeof v === "string" ? v.trim().length > 0 : !!v;
+  });
+}
+
+// ======================================================
+// ⭐ INTENT CLASSIFIER
+// ======================================================
+async function classifyIntent(openai, messages) {
+  try {
+    const resp = await openai.chat.completions.create({
+      model: OPENAI_MODEL,
+      temperature: 0,
+      max_tokens: 10,
+      messages: [
+        {
+          role: "system",
+          content:
+            "Return ONLY one word: lead_info, question, or other.",
+        },
+        ...messages.slice(-2),
+      ],
+    });
+
+    const text =
+      resp.choices?.[0]?.message?.content?.toLowerCase() || "other";
+
+    if (text.includes("lead")) return "lead_info";
+    if (text.includes("question")) return "question";
+    return "other";
+  } catch {
+    return "other";
+  }
+}
+
+// ======================================================
+// ⭐ EXTRACTION WITH RETRY
+// ======================================================
+async function extractWithRetry(openai, sessionMessages) {
+  let extracted = {};
+
+  try {
+    const resp = await openai.chat.completions.create({
+      model: OPENAI_MODEL,
+      messages: [{ role: "system", content: systemPrompt }, ...sessionMessages],
+      functions: [FUNCTION_DEFINITION],
+      function_call: "auto",
+      temperature: 0.2,
+    });
+
+    const msg = resp.choices?.[0]?.message || {};
+    if (msg.function_call?.arguments) {
+      extracted = JSON.parse(msg.function_call.arguments);
+    }
+  } catch {}
+
+  return extracted || {};
+}
+
+// ======================================================
+// ⭐ SUMMARIZER
+// ======================================================
+async function maybeSummarize(openai, session) {
+  if (session.messages.length < 12) return session;
+
+  try {
+    const resp = await openai.chat.completions.create({
+      model: OPENAI_MODEL,
+      temperature: 0.2,
+      max_tokens: 120,
+      messages: [
+        {
+          role: "system",
+          content:
+            "Summarize this sales conversation briefly preserving key lead info.",
+        },
+        ...session.messages.slice(-10),
+      ],
+    });
+
+    const summary = resp.choices?.[0]?.message?.content?.trim();
+    if (!summary) return session;
+
+    session.messages = [
+      { role: "system", content: `Conversation summary: ${summary}` },
+    ];
+  } catch {}
+
+  return session;
+}
+
+// ======================================================
+// ⭐ DUPLICATE GUARD
+// ======================================================
+function alreadyAsked(session, field) {
+  const last = session.messages.slice(-6);
+  return last.some(
+    (m) =>
+      m.role === "assistant" &&
+      m.content &&
+      m.content.toLowerCase().includes(field.toLowerCase())
+  );
+}
+
+// ======================================================
+// ⭐ NAME FALLBACK EXTRACTOR (CRITICAL)
+// ======================================================
+function tryExtractNameFallback(userMessage, sessionLead) {
+  // only run if name missing
+  if (sessionLead.name) return null;
+
+  const msg = userMessage.trim();
+
+  // simple "First Last" pattern
+  const nameMatch = msg.match(
+    /^[A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,2}$/
+  );
+
+  if (nameMatch) {
+    return nameMatch[0].trim();
+  }
+
+  return null;
+}
+
+// ======================================================
+// ⭐ EMAIL FALLBACK EXTRACTOR
+// ======================================================
+function tryExtractEmailFallback(userMessage, sessionLead) {
+  if (sessionLead.email) return null;
+
+  const msg = userMessage.trim();
+
+  const emailMatch = msg.match(
+    /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i
+  );
+
+  if (emailMatch) {
+    return emailMatch[0].toLowerCase();
+  }
+
+  return null;
+}
+
+// ======================================================
+// ⭐ PHONE FALLBACK EXTRACTOR
+// ======================================================
+function tryExtractPhoneFallback(userMessage, sessionLead) {
+  if (sessionLead.phone) return null;
+
+  const msg = userMessage.trim();
+
+  const phoneMatch = msg.match(
+    /(\+?\d[\d\s().-]{7,}\d)/
+  );
+
+  if (phoneMatch) {
+    return phoneMatch[0].trim();
+  }
+
+  return null;
+}
+
+// ======================================================
+// ⭐ BUDGET FALLBACK EXTRACTOR (CRITICAL)
+// ======================================================
+function tryExtractBudgetFallback(userMessage, sessionLead) {
+  if (sessionLead.estimatedBudget) return null;
+
+  const msg = userMessage.toLowerCase();
+
+  // Match patterns like:
+  // $3000, 3000, 3k, 3 k, 3,000, under $5k, etc.
+  const match = msg.match(
+    /\$?\s*(\d{1,3}(?:[,\d]{0,6})|\d+(?:\.\d+)?)\s*(k|grand|thousand)?/i
+  );
+
+  if (!match) return null;
+
+  let value = match[1].replace(/,/g, "");
+  const suffix = match[2];
+
+  let num = parseFloat(value);
+  if (isNaN(num)) return null;
+
+  // normalize k/grand/thousand
+  if (suffix) {
+    if (suffix.toLowerCase() === "k") num *= 1000;
+    if (suffix.toLowerCase() === "grand") num *= 1000;
+    if (suffix.toLowerCase() === "thousand") num *= 1000;
+  }
+
+  // sanity guard
+  if (num < 50 || num > 10000000) return null;
+
+  return `$${Math.round(num).toLocaleString()}`;
+}
+
+// ======================================================
+// ROUTE
+// ======================================================
 router.post("/", async (req, res) => {
   const started = Date.now();
 
   try {
-    if (!OPENAI_API_KEY) {
-      return res.status(503).json({ error: "AI service unavailable. Please try again later." });
-    }
-
-    // USER MESSAGE SANITIZATION
     const userMessage = req.body?.message
       ? sanitizeSalesbotMessage(String(req.body.message))
       : "";
 
-    if (!userMessage || userMessage.length > 2000) {
-      return res.status(400).json({ error: "Message is required and must be under 2000 characters." });
+    if (!userMessage) {
+      return res.status(400).json({ error: "Message is required." });
     }
 
-    // Redis
-    const redis = await createRedisClient().catch((e) => {
-      console.error("[Salesbot] Redis connect error:", e.message);
-      return null;
-    });
-
+    const redis = await createRedisClient().catch(() => null);
     const sessionKey = getSessionKey(req);
+
     let session = redis
       ? await getSession(redis, sessionKey)
       : { messages: [], lead: {}, updatedAt: Date.now() };
 
-    session.updatedAt = Date.now();
     session.messages.push({ role: "user", content: userMessage });
 
-    // ---------- LLM extraction ----------
+    // ==================================================
+    // ⭐ INTENT + EXTRACTION
+    // ==================================================
     let extracted = {};
-    try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 8000);
+    const intent = await classifyIntent(openai, session.messages);
 
-      const extractResponse = await openai.chat.completions.create({
-        model: OPENAI_MODEL,
-        messages: [{ role: "system", content: systemPrompt }, ...session.messages],
-        functions: [FUNCTION_DEFINITION],
-        function_call: "auto",
-        temperature: 0.2,
-      }, { signal: controller.signal });
+    // ⭐ SMART EXTRACTION GATE
+    const needsProject = !session.lead.projectDetails;
+    const looksLikeProject =
+      /website|site|build|page|landing|design|web/i.test(userMessage);
 
-      clearTimeout(timeout);
-
-      const msg = extractResponse.choices?.[0]?.message || {};
-      if (msg.function_call?.arguments) {
-        try {
-          extracted = JSON.parse(msg.function_call.arguments);
-        } catch {
-          extracted = {};
-        }
-      }
-    } catch (err) {
-      console.error("[Salesbot] Extract error:", err);
-      extracted = {};
+    if (intent === "lead_info" || needsProject || looksLikeProject) {
+      extracted = await extractWithRetry(openai, session.messages);
+      extracted = normalizeExtractedFields(extracted);
     }
 
-    // Merge extracted
-    Object.entries(extracted).forEach(([k, v]) => {
-      if (v && session.lead[k] == null) {
-        session.lead[k] = v;
-      }
-    });
-
-    // Coerce → sanitize → validate
+    session.lead = mergeLeadData(session.lead, extracted);
     session.lead = coerceLeadTypes(session.lead);
     session.lead = sanitizeLeadFields(session.lead);
 
-    // ---------- Complete lead ----------
+    // ==================================================
+    // ⭐ NAME FALLBACK (ANTI-LOOP)
+    // ==================================================
+    if (!session.lead.name) {
+      const fallbackName = tryExtractNameFallback(
+        userMessage,
+        session.lead
+      );
+
+      if (fallbackName) {
+        session.lead.name = fallbackName;
+        console.log("[Salesbot] Name fallback hit:", fallbackName);
+      }
+    }
+
+    // ==================================================
+    // ⭐ EMAIL FALLBACK (ANTI-LOOP)
+    // ==================================================
+    if (!session.lead.email) {
+      const fallbackEmail = tryExtractEmailFallback(
+        userMessage,
+        session.lead
+      );
+
+      if (fallbackEmail) {
+        session.lead.email = fallbackEmail;
+        console.log("[Salesbot] Email fallback hit:", fallbackEmail);
+      }
+    }
+
+    // ==================================================
+    // ⭐ PHONE FALLBACK (ANTI-LOOP)
+    // ==================================================
+    if (!session.lead.phone) {
+      const fallbackPhone = tryExtractPhoneFallback(
+        userMessage,
+        session.lead
+      );
+
+      if (fallbackPhone) {
+        session.lead.phone = fallbackPhone;
+        console.log("[Salesbot] Phone fallback hit:", fallbackPhone);
+      }
+    }
+
+    // ==================================================
+    // ⭐ BUDGET FALLBACK (ANTI-LOOP)
+    // ==================================================
+    if (!session.lead.estimatedBudget) {
+      const fallbackBudget = tryExtractBudgetFallback(
+        userMessage,
+        session.lead
+      );
+
+      if (fallbackBudget) {
+        session.lead.estimatedBudget = fallbackBudget;
+        console.log("[Salesbot] Budget fallback hit:", fallbackBudget);
+      }
+    }
+
+    // ==================================================
+    // ✅ COMPLETE
+    // ==================================================
     if (isLeadComplete(session.lead)) {
       let savedLead = null;
 
@@ -325,43 +483,62 @@ router.post("/", async (req, res) => {
             projectDetails: session.lead.projectDetails,
             estimatedBudget: session.lead.estimatedBudget,
             timeline: session.lead.timeline || null,
-            source: "salesbot",
           },
         });
-      } catch (dbErr) {
-        console.error("[Salesbot] Lead save error:", dbErr);
+      } catch (err) {
+        console.error("[Salesbot] Lead save error:", err);
       }
 
       try {
         if (savedLead) await sendNewLeadEmail(savedLead);
-      } catch (mailErr) {
-        console.warn("[Salesbot] Lead email notify failed:", mailErr);
-      }
+      } catch {}
 
-      const reply = "Awesome, thanks! I’ve sent this to our team. You’ll hear from us soon 👋";
-      session.messages.push({ role: "assistant", content: reply });
+      if (redis) await redis.del(sessionKey);
 
-      if (redis) {
-        await redis.del(sessionKey);
-      }
-
-      return res.status(200).json({
+      return res.json({
         ok: true,
-        saved: Boolean(savedLead),
-        reply,
+        reply:
+          "Awesome, thanks! I’ve sent this to our team. You’ll hear from us soon 👋",
         lead: session.lead,
         latency_ms: Date.now() - started,
       });
     }
 
-    // ---------- Ask next field ----------
-    const nextField = REQUIRED_FIELDS.find((f) => !session.lead[f]) || "projectDetails";
+    // ==================================================
+    // ⭐ CONVERSATION COMPRESSION (RIGHT PLACE)
+    // ==================================================
+    session = await maybeSummarize(openai, session);
 
+    // ==================================================
+    // NEXT FIELD
+    // ==================================================
+    const nextField =
+      REQUIRED_FIELDS.find((f) => {
+        const v = session.lead[f];
+        return !v || (typeof v === "string" && !v.trim());
+      }) || "projectDetails";
+
+    // ==================================================
+    // ⭐ DUPLICATE GUARD (RIGHT PLACE)
+    // ==================================================
+    if (alreadyAsked(session, nextField)) {
+      return res.json({
+        ok: true,
+        reply: `Got it 👍 Could you tell me your ${nextField.replace(
+          /([A-Z])/g,
+          " $1"
+        ).toLowerCase()}?`,
+        lead: session.lead,
+        latency_ms: Date.now() - started,
+      });
+    }
+
+    // ==================================================
+    // GENERATE QUESTION (THIS is what I meant earlier)
+    // ==================================================
     let reply = "Could you share a bit more so I can help?";
-    try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 8000);
 
+    try {
       const promptResponse = await openai.chat.completions.create({
         model: OPENAI_MODEL,
         messages: [
@@ -371,35 +548,25 @@ router.post("/", async (req, res) => {
         ],
         max_tokens: 120,
         temperature: 0.4,
-      }, { signal: controller.signal });
+      });
 
-      clearTimeout(timeout);
-
-      reply = promptResponse.choices?.[0]?.message?.content?.trim() || reply;
-    } catch (err) {
-      console.error("[Salesbot] Prompt error:", err);
-    }
+      reply =
+        promptResponse.choices?.[0]?.message?.content?.trim() || reply;
+    } catch {}
 
     session.messages.push({ role: "assistant", content: reply });
 
-    if (redis) {
-      await saveSession(redis, sessionKey, session);
-    }
+    if (redis) await saveSession(redis, sessionKey, session);
 
-    return res.status(200).json({
+    return res.json({
       ok: true,
       reply,
       lead: session.lead,
       latency_ms: Date.now() - started,
     });
-
   } catch (err) {
     console.error("[Salesbot] Unhandled error:", err);
-    return res.status(500).json({
-      ok: false,
-      error: "Internal server error",
-      message: process.env.NODE_ENV === "development" ? err.message : undefined,
-    });
+    return res.status(500).json({ ok: false, error: "Internal server error" });
   }
 });
 

@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Script from "next/script";
 import { useRouter } from "next/navigation";
+import { useSession } from "next-auth/react";
+
 
 export default function VerifyOTPForm() {
   const router = useRouter();
+  const { update } = useSession();
 
   const [otp, setOtp] = useState("");
   const [error, setError] = useState("");
@@ -57,10 +59,43 @@ export default function VerifyOTPForm() {
     }
   }
 
+  useEffect(() => {
+    if (!SITE_KEY) return;
+
+    // avoid duplicate script
+    if (document.querySelector("#recaptcha-script")) {
+      waitForRecaptcha();
+      return;
+    }
+
+    const script = document.createElement("script");
+    script.id = "recaptcha-script";
+    script.src = `https://www.google.com/recaptcha/api.js?render=${SITE_KEY}`;
+    script.async = true;
+    script.defer = true;
+
+    script.onload = waitForRecaptcha;
+    script.onerror = () =>
+      setError("Failed to load security verification.");
+
+    document.body.appendChild(script);
+
+    function waitForRecaptcha() {
+      const interval = setInterval(() => {
+        if (window.grecaptcha?.execute) {
+          setRecaptchaLoaded(true);
+          clearInterval(interval);
+        }
+      }, 100);
+    }
+  }, [SITE_KEY]);
+
   // -----------------------------------------------------
   // Auto-send OTP on mount
   // -----------------------------------------------------
-  useEffect(() => {
+ useEffect(() => {
+    if (!recaptchaLoaded) return;
+
     const email = (localStorage.getItem("otpEmail") || "")
       .trim()
       .toLowerCase();
@@ -72,18 +107,23 @@ export default function VerifyOTPForm() {
     }
 
     if (didSendRef.current) return;
+
     didSendRef.current = true;
 
-    async function sendInitialOTP() {
+    (async () => {
       try {
+        console.log("🚀 Triggering initial OTP send");
+
         setSending(true);
         setInfo("Sending code...");
         setError("");
 
         const recaptchaToken = await getRecaptchaToken();
+
+        console.log("🔐 recaptchaToken present:", !!recaptchaToken);
+
         if (!recaptchaToken) {
-          setError("Security verification failed to initialize.");
-          return;
+          throw new Error("Security verification failed to initialize.");
         }
 
         const res = await fetch(`${backendUrl}/otp/send`, {
@@ -99,17 +139,14 @@ export default function VerifyOTPForm() {
         setInfo("We sent a 6-digit code to your email.");
         setCooldown(30);
       } catch (err) {
+        console.error("❌ OTP send failed:", err);
+        didSendRef.current = false;
         setError(err.message || "Failed to send OTP.");
       } finally {
         setSending(false);
       }
-    }
-
-    // Only send once reCAPTCHA is loaded
-    if (recaptchaLoaded) {
-      sendInitialOTP();
-    }
-  }, [recaptchaLoaded, router, backendUrl]);
+    })();
+  }, [recaptchaLoaded]); // ← IMPORTANT: keep deps minimal
 
   // -----------------------------------------------------
   // Cooldown timer
@@ -155,7 +192,16 @@ export default function VerifyOTPForm() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
 
+      await update({ otpVerified: true }); // 🔥 THIS triggers jwt with trigger === "update"
+
+      // small safety delay (helps with Next 15/16 timing)
+      await new Promise((r) => setTimeout(r, 100));
+
+      // const s = await getSession();
+      // console.log("SESSION AFTER UPDATE:", s?.user?.otpVerified);
+
       router.replace("/payment");
+
     } catch (err) {
       setError(err.message || "OTP verification failed.");
     } finally {
@@ -206,15 +252,6 @@ export default function VerifyOTPForm() {
 
   return (
     <>
-      <Script
-        src={`https://www.google.com/recaptcha/api.js?render=${SITE_KEY}`}
-        strategy="afterInteractive"
-        onLoad={() => setRecaptchaLoaded(true)}
-        onError={() =>
-          setError("Failed to load security verification.")
-        }
-      />
-
       <div className="verify-form">
         <h1>Verify OTP</h1>
 

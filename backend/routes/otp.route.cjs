@@ -43,12 +43,16 @@ router.post("/send", otpLimiter, async (req, res) => {
     //console.log("🔍 Received token from client:", req.body.recaptchaToken);
     //console.log("🔍 req.body:", req.body);
 
+    console.log('before verifyRecaptchaToken call');
+
     // 🔐 reCAPTCHA v3 Verification
     const recaptcha = await verifyRecaptchaToken(recaptchaToken, "otp");
     if (!recaptcha.success) {
+      console.log('failed recaptcha');
       return res.status(400).json({ error: "Failed reCAPTCHA." });
     }
 
+    console.log('before running findUnique');
     // Look up the user
     const user = await prisma.user.findUnique({ where: { email } });
 
@@ -56,8 +60,12 @@ router.post("/send", otpLimiter, async (req, res) => {
       return res.status(400).json({ error: "No user found with that email." });
     }
 
+    console.log('before generateOtp call');
+
     // Generate new OTP
     const otp = generateOtp();
+
+    console.log('before prisma.user.update call');
 
     await prisma.user.update({
       where: { email },
@@ -68,15 +76,28 @@ router.post("/send", otpLimiter, async (req, res) => {
       }
     });
 
+    console.log('before getTransporter call');
 
     // Send OTP via email
-    const transporter = await getTransporter();
-    await transporter.sendMail({
-      to: user.email,
-      from: process.env.EMAIL_FROM,
-      subject: "Your Ultrawave Interactive OTP Code",
-      text: `Your OTP code is: ${otp}\n\nIt expires in 5 minutes.`,
-    });
+    try { 
+      const transporter = await getTransporter();
+
+      console.log("before send mail call");
+
+      console.log("user.email is:", user.email);
+      console.log("EMAIL_FROM is:", process.env.EMAIL_FROM);
+
+      await transporter.sendMail({
+        to: user.email,
+        from: process.env.EMAIL_FROM,
+        subject: "Your Ultrawave Interactive OTP Code",
+        text: `Your OTP code is: ${otp}\n\nIt expires in 5 minutes.`,
+      });
+    } catch (err) {
+      console.error("❌ sendMail FAILED:");
+      console.error(err);
+      throw err;
+    }
 
     return res.json({ ok: true });
   } catch (err) {

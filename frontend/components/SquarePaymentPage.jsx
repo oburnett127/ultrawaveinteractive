@@ -108,7 +108,7 @@ export default function SquarePaymentPage() {
 
       const timeout = setTimeout(() => controller.abort(), 10000);
 
-      const res = await fetch(`${backendUrl}/payments/charge`, {
+      const res = await fetch(`${backendUrl}/payment/charge`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
