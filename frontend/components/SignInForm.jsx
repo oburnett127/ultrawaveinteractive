@@ -45,7 +45,13 @@ export default function SignInForm() {
         return;
       }
 
-      localStorage.setItem("otpEmail", email.trim().toLowerCase());
+      res.cookie("otp_email", email, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        maxAge: 20 * 60 * 1000, // 20 minutes
+        path: "/",
+      });
 
       const result = await signIn("credentials", {
         redirect: false,

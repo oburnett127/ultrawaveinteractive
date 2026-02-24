@@ -1,7 +1,7 @@
 // frontend/lib/authOptions.js
 import CredentialsProvider from "next-auth/providers/credentials";
 
-console.log("🔥 FRONTEND AUTH OPTIONS LOADED");
+//console.log("🔥 FRONTEND AUTH OPTIONS LOADED");
 
 export const authOptions = {
   session: { strategy: "jwt" },
@@ -17,7 +17,7 @@ export const authOptions = {
       },
 
       async authorize(credentials) {
-        console.log("🔥 authorize() called");
+        //console.log("🔥 authorize() called");
 
         const res = await fetch(
           `${process.env.NEXT_PUBLIC_API_BASE_URL}/login`,

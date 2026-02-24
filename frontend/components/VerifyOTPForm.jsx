@@ -112,7 +112,7 @@ export default function VerifyOTPForm() {
 
     (async () => {
       try {
-        console.log("🚀 Triggering initial OTP send");
+        //console.log("🚀 Triggering initial OTP send");
 
         setSending(true);
         setInfo("Sending code...");
@@ -120,7 +120,7 @@ export default function VerifyOTPForm() {
 
         const recaptchaToken = await getRecaptchaToken();
 
-        console.log("🔐 recaptchaToken present:", !!recaptchaToken);
+        //console.log("🔐 recaptchaToken present:", !!recaptchaToken);
 
         if (!recaptchaToken) {
           throw new Error("Security verification failed to initialize.");
@@ -130,7 +130,7 @@ export default function VerifyOTPForm() {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           credentials: "include",
-          body: JSON.stringify({ email, recaptchaToken }),
+          body: JSON.stringify({ recaptchaToken }),
         });
 
         const data = await res.json();
@@ -172,9 +172,12 @@ export default function VerifyOTPForm() {
     setInfo("");
 
     try {
-      const email = (localStorage.getItem("otpEmail") || "")
-        .trim()
-        .toLowerCase();
+      // const email = (localStorage.getItem("otpEmail") || "")
+      //   .trim()
+      //   .toLowerCase();
+
+      
+
 
       if (!email) throw new Error("Missing email.");
 
@@ -186,7 +189,7 @@ export default function VerifyOTPForm() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ email, otp, recaptchaToken }),
+        body: JSON.stringify({ otp, recaptchaToken }),
       });
 
       const data = await res.json();

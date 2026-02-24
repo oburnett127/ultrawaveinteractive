@@ -19,10 +19,11 @@ const blogCreateRoute = require("./routes/blogCreate.route.cjs");
 const listRoute = require("./routes/list.route.cjs");
 const blogRoute = require("./routes/blog.route.cjs");
 const changePasswordRoute = require("./routes/changePassword.route.cjs");
-const otpRoute = require("./routes/otp.route.cjs");
 const updateTokenRoute = require("./routes/updateToken.route.cjs");
 const loginRoute = require("./routes/login.route.cjs");
 const authStatusRoute = require("./routes/authStatus.route.cjs");
+const otpSendRoute = require("./routes/otpSend.route.cjs");
+const otpVerifyRoute = require("./routes/otpVerify.route.cjs");
 
 const app = express();
 const isProd = process.env.NODE_ENV === "production";
@@ -246,17 +247,12 @@ const rateLimit = (limiterName) =>
 // --------------------------------------------------
 app.use("/api", waitForRedis);
 
-// NOTE: You currently mount these WITHOUT /api prefix.
-// That’s fine as long as your frontend uses `${API_BASE}/register` etc.
-// (If you want everything under /api, I can give that cleaned version too.)
-
 app.use("/api/register", rateLimit("register"), registerRoute);
 app.use("/api/salesbot", rateLimit("salesbot"), salesbotRoute);
 app.use("/api/leads", rateLimit("leads"), leadsRoute);
 app.use("/api/blog/create", rateLimit("blogCreate"), blogCreateRoute);
 app.use("/api/change-password", rateLimit("changePassword"), changePasswordRoute);
 app.use("/api/update-token", rateLimit("updateToken"), updateTokenRoute);
-app.use("/api/otp", rateLimit("otp"), otpRoute);
 
 // Routes WITHOUT any rate limiting at all
 app.use("/api/contact", contactRoute);
@@ -265,5 +261,7 @@ app.use("/api/blog", blogRoute);
 app.use("/api/list", listRoute);
 app.use("/api/login", loginRoute);
 app.use("/api", authStatusRoute);
+app.use("/api/otp-send", otpSendRoute);
+app.use("/api/otp-verify", otpVerifyRoute);
 
 module.exports = app;

@@ -418,7 +418,7 @@ router.post("/", async (req, res) => {
 
       if (fallbackName) {
         session.lead.name = fallbackName;
-        console.log("[Salesbot] Name fallback hit:", fallbackName);
+        //console.log("[Salesbot] Name fallback hit:", fallbackName);
       }
     }
 
@@ -433,7 +433,7 @@ router.post("/", async (req, res) => {
 
       if (fallbackEmail) {
         session.lead.email = fallbackEmail;
-        console.log("[Salesbot] Email fallback hit:", fallbackEmail);
+        //console.log("[Salesbot] Email fallback hit:", fallbackEmail);
       }
     }
 
@@ -448,7 +448,7 @@ router.post("/", async (req, res) => {
 
       if (fallbackPhone) {
         session.lead.phone = fallbackPhone;
-        console.log("[Salesbot] Phone fallback hit:", fallbackPhone);
+        //console.log("[Salesbot] Phone fallback hit:", fallbackPhone);
       }
     }
 
@@ -463,7 +463,7 @@ router.post("/", async (req, res) => {
 
       if (fallbackBudget) {
         session.lead.estimatedBudget = fallbackBudget;
-        console.log("[Salesbot] Budget fallback hit:", fallbackBudget);
+        //console.log("[Salesbot] Budget fallback hit:", fallbackBudget);
       }
     }
 
