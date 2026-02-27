@@ -13,8 +13,8 @@ export default async function SignInPage() {
   const session = await getServerSession(authOptions);
 
   // ✅ Already logged in → dashboard
-  if (session?.user) {
-    redirect("/dashboard");
+  if (session?.user?.otpVerified) {
+    router.replace("/dashboard");
   }
 
   // ❌ Not logged in → render sign-in form

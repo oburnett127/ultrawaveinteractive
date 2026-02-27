@@ -6,7 +6,7 @@ const prisma = require("../lib/prisma.cjs");
 const verifyRecaptchaToken = require("../lib/verifyRecaptchaToken.cjs");
 const { sanitizeEmail } = require("../lib/sanitizers.cjs");
 const { sanitizeNumberString } = require("../lib/sanitizers.cjs");
-const { redis } = require("../lib/redis.cjs");
+const { createRedisClient } = require("../lib/redisClient.cjs");
 const {
   getOtpSession,
   enforceClientBinding,
@@ -14,6 +14,8 @@ const {
   deleteOtpSession,
   MAX_VERIFY_ATTEMPTS,
 } = require("../utils/otpSessions.cjs");
+
+let redis;
 
 const otpLimiter = rateLimit({
   windowMs: 60 * 1000,
@@ -82,8 +84,10 @@ async function verifyOtp(email, otp, recaptchaToken) {
   }
 }
 
-router.post("/api/otp/verify", otpLimiter, async (req, res) => {
+router.post("/", otpLimiter, async (req, res) => {
   try {
+    redis = createRedisClient();
+
     const sessionId = req.cookies.otp_session;
     const otp = String(req.body.otp || "").trim();
     const recaptchaToken = String(req.body.recaptchaToken || "").trim();

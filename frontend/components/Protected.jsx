@@ -22,19 +22,14 @@ export default function Protected({ children, otpRequired = false }) {
     if (status === "loading") return;
 
     // 1) Not logged in → redirect to sign-in
-    if (
-      status === "unauthenticated" &&
-      !pathname.startsWith("/verifyotp")
+    if (status === "unauthenticated" && !pathname.startsWith("/verifyotp")
     ) {
       router.replace("/signin");
       return;
     }
 
     // 2) OTP required & not verified → redirect to /verifyotp
-    if (
-      otpRequired &&
-      status === "authenticated" &&
-      session?.user?.otpVerified !== true
+    if (otpRequired && status === "authenticated" && session?.user?.otpVerified !== true
     ) {
       router.replace("/verifyotp");
     }
@@ -46,10 +41,7 @@ export default function Protected({ children, otpRequired = false }) {
 
   if (status === "loading") return null;
 
-  if (
-    status === "unauthenticated" &&
-    !pathname.startsWith("/verifyotp")
-  ) {
+  if (status === "unauthenticated" && !pathname.startsWith("/verifyotp")) {
     return null;
   }
 

@@ -16,6 +16,8 @@ export default function SignInForm() {
   const [showPassword, setShowPassword] = useState(false);
   const router = useRouter();
 
+  const backendUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
+
   async function handleSubmit(e) {
     e.preventDefault();
     setErr("");
@@ -45,14 +47,6 @@ export default function SignInForm() {
         return;
       }
 
-      res.cookie("otp_email", email, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
-        maxAge: 20 * 60 * 1000, // 20 minutes
-        path: "/",
-      });
-
       const result = await signIn("credentials", {
         redirect: false,
         email,
@@ -70,6 +64,13 @@ export default function SignInForm() {
         setErr(result.error);
         return;
       }
+
+      const res = await fetch(`${backendUrl}/otp/start`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ email }),
+      });
 
       router.replace(result.url || "/verifyotp");
     } catch (error) {

@@ -2,6 +2,7 @@
 const express = require("express");
 const bodyParser = require("body-parser");
 const cors = require("cors");
+const { getRedis } = require("./lib/redis.cjs");
 
 const {
   createRedisClient,
@@ -24,6 +25,7 @@ const loginRoute = require("./routes/login.route.cjs");
 const authStatusRoute = require("./routes/authStatus.route.cjs");
 const otpSendRoute = require("./routes/otpSend.route.cjs");
 const otpVerifyRoute = require("./routes/otpVerify.route.cjs");
+const otpStartRoute = require("./routes/otpStart.route.cjs");
 
 const app = express();
 const isProd = process.env.NODE_ENV === "production";
@@ -105,29 +107,15 @@ require("./lib/cookies.cjs")(app);
 require("./lib/cspNonce.cjs")(app);
 require("./lib/csp.cjs")(app);
 
-// --------------------------------------------------
-// Redis (shared, async init)
-// --------------------------------------------------
-let redis;
+let limitersPromise = null;
 
-(async () => {
-  try {
-    redis = await createRedisClient();
-    console.log("✅ Redis connected");
-  } catch (err) {
-    console.error("❌ Redis connection failed:", err);
-  }
-})();
+async function getLimiters() {
+  if (limitersPromise) return limitersPromise;
 
-let limiters;
+  limitersPromise = (async () => {
+    const redis = await getRedis();
 
-function getLimiters() {
-  if (!redis || !redis.isOpen) {
-    throw new Error("Redis not ready for limiters");
-  }
-
-  if (!limiters) {
-    limiters = {
+    return {
       register: limiterFactory({
         redisClient: redis,
         keyPrefix: "rl:register",
@@ -180,9 +168,9 @@ function getLimiters() {
         blockDuration: 900,
       }),
     };
-  }
+  })();
 
-  return limiters;
+  return limitersPromise;
 }
 
 // --------------------------------------------------
@@ -192,14 +180,22 @@ app.get("/health", (req, res) => {
   res.status(200).json({ status: "ok" });
 });
 
-app.get("/ready", (req, res) => {
-  if (global.__SHUTTING_DOWN__) {
-    return res.status(503).json({ status: "shutting_down" });
+app.get("/ready", async (req, res) => {
+  try {
+    if (global.__SHUTTING_DOWN__) {
+      return res.status(503).json({ status: "shutting_down" });
+    }
+
+    const redis = await getRedis();
+
+    if (!redis.isOpen) {
+      return res.status(503).json({ status: "redis_not_ready" });
+    }
+
+    res.status(200).json({ status: "ready" });
+  } catch (err) {
+    res.status(503).json({ status: "redis_error" });
   }
-  if (!redis || !redis.isOpen) {
-    return res.status(503).json({ status: "redis_not_ready" });
-  }
-  res.status(200).json({ status: "ready" });
 });
 
 // --------------------------------------------------
@@ -220,25 +216,36 @@ app.use("/api", bodyParser.urlencoded({ extended: true, limit: "1mb" }));
 // --------------------------------------------------
 // Redis readiness gate
 // --------------------------------------------------
-const waitForRedis = (req, res, next) => {
-  if (!redis || !redis.isOpen) {
-    return res.status(503).json({ error: "Redis not ready" });
+const waitForRedis = async (req, res, next) => {
+  try {
+    const redis = await getRedis();
+
+    if (!redis.isOpen) {
+      return res.status(503).json({ error: "Redis not ready" });
+    }
+
+    next();
+  } catch (err) {
+    console.error("[Redis] not ready:", err);
+    res.status(503).json({ error: "Redis unavailable" });
   }
-  next();
 };
 
 // --------------------------------------------------
 // Rate limiting helpers (Redis-backed)
 // --------------------------------------------------
 const rateLimit = (limiterName) =>
-  !isProd ? (req, res, next) => next()
+  !isProd
+    ? (req, res, next) => next()
     : async (req, res, next) => {
         try {
-          const limiter = getLimiters()[limiterName];
+          const limiters = await getLimiters();
+          const limiter = limiters[limiterName];
+
           await limiter.consume(req.realIp || req.ip);
           next();
         } catch {
-          return res.status(429).json({ error: "Too many requests" });
+          res.status(429).json({ error: "Too many requests" });
         }
       };
 
@@ -261,7 +268,8 @@ app.use("/api/blog", blogRoute);
 app.use("/api/list", listRoute);
 app.use("/api/login", loginRoute);
 app.use("/api", authStatusRoute);
-app.use("/api/otp-send", otpSendRoute);
-app.use("/api/otp-verify", otpVerifyRoute);
+app.use("/api/otp/send", otpSendRoute);
+app.use("/api/otp/verify", otpVerifyRoute);
+app.use("/api/otp/start", otpStartRoute);
 
 module.exports = app;

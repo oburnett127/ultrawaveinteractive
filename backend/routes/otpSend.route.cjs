@@ -1,6 +1,8 @@
 const express = require("express");
 const router = express.Router();
 
+let redis;
+
 const rateLimit = require("express-rate-limit");
 const prisma = require("../lib/prisma.cjs");
 const verifyRecaptchaToken = require("../lib/verifyRecaptchaToken.cjs");
@@ -99,8 +101,10 @@ async function sendOtpEmail(email, recaptchaToken) {
   }
 }
 
-router.post("/api/otp/send", otpLimiter, async (req, res) => {
+router.post("/", otpLimiter, async (req, res) => {
   try {
+    redis = createRedisClient();
+
     let { recaptchaToken } = req.body;
 
     const sessionId = req.cookies.otp_session;

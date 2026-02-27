@@ -1,7 +1,7 @@
 const express = require("express");
 const rateLimit = require("express-rate-limit");
 const prisma = require("../lib/prisma.cjs");
-const { getClient } = require("../lib/redisManager.cjs");
+const { getRedis } = require("../../lib/redis.cjs"); // adjust path
 
 const router = express.Router();
 
@@ -18,8 +18,7 @@ const blogListLimiter = rateLimit({
 router.get("/list", blogListLimiter, async (req, res) => {
   const start = Date.now();
 
-  // Optional pagination query parameters (default: first 10)
-  const limit = Math.min(parseInt(req.query.limit, 10) || 10, 50); // cap at 50
+  const limit = Math.min(parseInt(req.query.limit, 10) || 10, 50);
   const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
 
   try {
@@ -29,55 +28,44 @@ router.get("/list", blogListLimiter, async (req, res) => {
     let cachedData;
 
     try {
-      redis = await getClient();
-      cacheKey = `blog:list:${offset}:${limit}`;
+      redis = await getRedis(); // ✅ singleton access
+
+      cacheKey = `blog:list:${limit}:${offset}`;
+
       cachedData = await redis.get(cacheKey);
+
       if (cachedData) {
-        const posts = JSON.parse(cachedData);
-        return res.status(200).json({
-          source: "cache",
-          count: posts.length,
-          posts,
-          latency_ms: Date.now() - start,
-        });
+        return res.json(JSON.parse(cachedData));
       }
     } catch (cacheErr) {
-      console.warn("[BlogList] ⚠️ Redis unavailable, proceeding without cache:", cacheErr.message);
+      // Cache failures should NEVER break the request
+      console.warn("[BlogList] Redis cache miss/error:", cacheErr.message);
     }
 
-    // --- 2️⃣ Safe query via Prisma ORM (avoid raw SQL injection risk) ---
+    // --- 2️⃣ DB query ---
     const posts = await prisma.blogPost.findMany({
-      select: {
-        id: true,
-        slug: true,
-        title: true,
-        createdAt: true,
-        updatedAt: true,
-      },
       orderBy: { createdAt: "desc" },
-      skip: offset,
       take: limit,
+      skip: offset,
     });
 
-    // --- 3️⃣ Optional cache storage for next requests ---
-    if (redis && cacheKey && posts.length > 0) {
-      redis.setEx(cacheKey, 60, JSON.stringify(posts)); // 60-second cache TTL
+    const responsePayload = { posts };
+
+    // --- 3️⃣ Write to cache (best effort) ---
+    if (redis) {
+      try {
+        await redis.set(cacheKey, JSON.stringify(responsePayload), {
+          EX: 60, // cache TTL (seconds) — adjust as desired
+        });
+      } catch (cacheWriteErr) {
+        console.warn("[BlogList] Redis cache write failed:", cacheWriteErr.message);
+      }
     }
 
-    return res.status(200).json({
-      source: "db",
-      count: posts.length,
-      posts,
-      latency_ms: Date.now() - start,
-    });
+    res.json(responsePayload);
   } catch (err) {
-    console.error("[BlogList] ❌ Failed to fetch blog posts:", err);
-
-    return res.status(500).json({
-      error: "Internal server error while fetching blog posts.",
-      message: process.env.NODE_ENV === "development" ? err.message : undefined,
-      timestamp: new Date().toISOString(),
-    });
+    console.error("[BlogList] error:", err);
+    res.status(500).json({ error: "Failed to load blog posts." });
   }
 });
 
