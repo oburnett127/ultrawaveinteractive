@@ -2,9 +2,9 @@ const express = require("express");
 const router = express.Router();
 const crypto = require("crypto");
 const OpenAI = require("openai");
-
+const { getRedis } = require("../lib/redis.cjs");
 const prisma = require("../lib/prisma.cjs");
-const { createRedisClient } = require("../lib/redisClient.cjs");
+
 const { sendNewLeadEmail } = require("../lib/mailerlead.cjs");
 
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
@@ -378,7 +378,7 @@ router.post("/", async (req, res) => {
       return res.status(400).json({ error: "Message is required." });
     }
 
-    const redis = await createRedisClient().catch(() => null);
+    const redis = await getRedis().catch(() => null);
     const sessionKey = getSessionKey(req);
 
     let session = redis

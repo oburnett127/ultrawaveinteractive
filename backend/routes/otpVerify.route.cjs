@@ -6,7 +6,6 @@ const prisma = require("../lib/prisma.cjs");
 const verifyRecaptchaToken = require("../lib/verifyRecaptchaToken.cjs");
 const { sanitizeEmail } = require("../lib/sanitizers.cjs");
 const { sanitizeNumberString } = require("../lib/sanitizers.cjs");
-const { createRedisClient } = require("../lib/redisClient.cjs");
 const {
   getOtpSession,
   enforceClientBinding,
@@ -14,8 +13,7 @@ const {
   deleteOtpSession,
   MAX_VERIFY_ATTEMPTS,
 } = require("../utils/otpSessions.cjs");
-
-let redis;
+const { getRedis } = require("../lib/redis.cjs");
 
 const otpLimiter = rateLimit({
   windowMs: 60 * 1000,
@@ -86,14 +84,14 @@ async function verifyOtp(email, otp, recaptchaToken) {
 
 router.post("/", otpLimiter, async (req, res) => {
   try {
-    redis = createRedisClient();
-
     const sessionId = req.cookies.otp_session;
     const otp = String(req.body.otp || "").trim();
     const recaptchaToken = String(req.body.recaptchaToken || "").trim();
 
     if (!sessionId) return res.status(400).json({ error: "OTP session missing." });
     if (!otp) return res.status(400).json({ error: "Missing code." });
+
+    const redis = await getRedis();
 
     const session = await getOtpSession(redis, sessionId);
     if (!session) return res.status(400).json({ error: "OTP session expired." });

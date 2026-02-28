@@ -1,27 +1,45 @@
 const express = require("express");
-const { createRedisClient } = require("./lib/redisClient.cjs");
-
+const { getRedis } = require("../lib/redis.cjs");
 const router = express.Router();
+const verifyV3 = require("../lib/recaptcha/verifyV3.cjs");
 
 // --- Utility: consistent JSON response ---
 function respond(res, status, body) {
   res.status(status).json(body);
 }
 
-// --- Per-IP rate limiter via Redis ---
+function getRealIp(req) {
+  return (
+    req.headers["cf-connecting-ip"] ||
+    (req.headers["x-forwarded-for"]
+      ? String(req.headers["x-forwarded-for"]).split(",")[0].trim()
+      : null) ||
+    req.realIp ||
+    req.ip ||
+    "unknown"
+  );
+}
+
 async function incrementRate(ip) {
   try {
-    const redis = await createRedisClient();
+    const redis = await getRedis();
     const rateKey = `rate:recaptcha:${ip}`;
+
     const attempts = await redis.incr(rateKey);
 
-    if (attempts === 1) {
-      await redis.expire(rateKey, 60); // 60s window
+    // ensure key always has TTL
+    const ttl = await redis.ttl(rateKey);
+    if (ttl === -1) {
+      await redis.expire(rateKey, 60);
     }
-    return { ok: true, attempts, redis };
+
+    return { ok: true, attempts };
   } catch (err) {
-    console.error("[verify-recaptcha] ⚠️ Redis unavailable, skipping rate limit:", err.message);
-    return { ok: false, attempts: 0, redis: null }; // continue without breaking API
+    console.error(
+      "[verify-recaptcha] ⚠️ Redis unavailable, skipping rate limit:",
+      err.message
+    );
+    return { ok: false, attempts: 0 };
   }
 }
 
@@ -36,7 +54,7 @@ router.post("/verify-recaptcha", async (req, res) => {
     }
 
     // --- Rate limit by IP ---
-    const ip = req.ip || req.connection?.remoteAddress || "unknown";
+    const ip = getRealIp(req);
     const { ok: redisOk, attempts } = await incrementRate(ip);
 
     if (redisOk && attempts > 10) {
@@ -50,7 +68,7 @@ router.post("/verify-recaptcha", async (req, res) => {
     // --- Verify token with Google ---
     const data = await verifyV3(recaptchaToken);
 
-    if (data.success) {
+    if (data.success && (data.score ?? 0) >= 0.5) {
       console.info(`[verify-recaptcha] ✅ Success for ${ip} (${Date.now() - start}ms)`);
       return respond(res, 200, {
         ok: true,
