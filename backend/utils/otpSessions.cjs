@@ -110,6 +110,21 @@ async function incrementAttempts(redis, sessionId) {
   return attempts;
 }
 
+async function updateOtpSessionMeta(redis, sessionId, patch) {
+  const key = `otp_session:${sessionId}`;
+  const raw = await redis.get(key);
+  if (!raw) return;
+
+  const session = JSON.parse(raw);
+  const updated = { ...session, ...patch };
+
+  await redis.set(key, JSON.stringify(updated), {
+    EX: 600, // keep same TTL window you use elsewhere
+  });
+}
+
+
+
 module.exports = {
   OTP_SESSION_TTL_SECONDS,
   RESEND_COOLDOWN_SECONDS,
@@ -122,4 +137,5 @@ module.exports = {
   canResend,
   setResendCooldown,
   incrementAttempts,
+  updateOtpSessionMeta,
 };

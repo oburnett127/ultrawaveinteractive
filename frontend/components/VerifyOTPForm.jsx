@@ -114,6 +114,8 @@ export default function VerifyOTPForm() {
       try {
         //console.log("🚀 Triggering initial OTP send");
 
+        await new Promise((r) => setTimeout(r, 150));
+
         setSending(true);
         setInfo("Sending code...");
         setError("");
@@ -172,18 +174,10 @@ export default function VerifyOTPForm() {
     setInfo("");
 
     try {
-      // const email = (localStorage.getItem("otpEmail") || "")
-      //   .trim()
-      //   .toLowerCase();
-
-      
-
-
-      if (!email) throw new Error("Missing email.");
-
       const recaptchaToken = await getRecaptchaToken();
-      if (!recaptchaToken)
+      if (!recaptchaToken) {
         throw new Error("Security verification failed.");
+      }
 
       const res = await fetch(`${backendUrl}/otp/verify`, {
         method: "POST",
@@ -192,19 +186,18 @@ export default function VerifyOTPForm() {
         body: JSON.stringify({ otp, recaptchaToken }),
       });
 
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data?.error || "OTP verification failed.");
+      }
 
-      await update({ otpVerified: true }); // 🔥 THIS triggers jwt with trigger === "update"
+      // ✅ Correct: refresh from server truth
+      await update();
 
-      // small safety delay (helps with Next 15/16 timing)
+      // small safety delay (helps with Next timing)
       await new Promise((r) => setTimeout(r, 100));
 
-      // const s = await getSession();
-      // console.log("SESSION AFTER UPDATE:", s?.user?.otpVerified);
-
       router.replace("/payment");
-
     } catch (err) {
       setError(err.message || "OTP verification failed.");
     } finally {

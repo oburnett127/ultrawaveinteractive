@@ -1,7 +1,7 @@
 const express = require("express");
 const rateLimit = require("express-rate-limit");
 const prisma = require("../lib/prisma.cjs");
-const { getRedis } = require("../../lib/redis.cjs"); // adjust path
+const { getRedis } = require("../lib/redis.cjs"); // adjust path
 
 const router = express.Router();
 

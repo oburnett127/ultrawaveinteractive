@@ -1,20 +1,17 @@
 const express = require("express");
 const router = express.Router();
-
-let redis;
-
 const rateLimit = require("express-rate-limit");
 const prisma = require("../lib/prisma.cjs");
 const verifyRecaptchaToken = require("../lib/verifyRecaptchaToken.cjs");
 const { getTransporter } = require("../lib/mailerOtp.cjs");
 const { sanitizeEmail } = require("../lib/sanitizers.cjs");
-const { createRedisClient } = require("../lib/redisClient.cjs");
+const { getRedis } = require("../lib/redis.cjs"); // adjust path
 const {
   getOtpSession,
-  enforceClientBinding,
-  canResend,
-  setResendCooldown,
+  updateOtpSessionMeta,
 } = require("../utils/otpSessions.cjs");
+
+const RESEND_COOLDOWN_SECONDS = 30;
 
 const otpLimiter = rateLimit({
   windowMs: 60 * 1000,
@@ -101,32 +98,55 @@ async function sendOtpEmail(email, recaptchaToken) {
   }
 }
 
+/* --------------------------------------------------
+   POST /api/otp/send
+   ✅ idempotent
+   ✅ resend-aware
+-------------------------------------------------- */
 router.post("/", otpLimiter, async (req, res) => {
   try {
-    redis = createRedisClient();
+    const sessionId = req.cookies?.otp_session;
+    if (!sessionId) {
+      return res.status(400).json({ error: "OTP session missing." });
+    }
 
-    let { recaptchaToken } = req.body;
-
-    const sessionId = req.cookies.otp_session;
-    if (!sessionId) return res.status(400).json({ error: "OTP session missing." });
+    const redis = await getRedis();
 
     const session = await getOtpSession(redis, sessionId);
-    if (!session) return res.status(400).json({ error: "OTP session expired." });
+    if (!session) {
+      return res.status(400).json({ error: "OTP session expired." });
+    }
 
-    const okBind = await enforceClientBinding(session, req);
-    if (!okBind) return res.status(401).json({ error: "OTP session invalid." });
+    const now = Date.now();
+    const lastSentAt = session.lastSentAt || 0;
+    const secondsSinceLast = (now - lastSentAt) / 1000;
 
-    const resend = await canResend(redis, sessionId);
-    if (!resend.ok) {
-      return res.status(429).json({ error: `Please wait ${resend.retryAfterSeconds}s before resending.` });
+    // --------------------------------------------------
+    // 🛑 Cooldown check (idempotency)
+    // --------------------------------------------------
+    if (lastSentAt && secondsSinceLast < RESEND_COOLDOWN_SECONDS) {
+      return res.json({
+        ok: true,
+        message: "OTP already recently sent.",
+        cooldownRemaining: Math.ceil(
+          RESEND_COOLDOWN_SECONDS - secondsSinceLast
+        ),
+      });
     }
 
     await sendOtpEmail(session.email, recaptchaToken);
-    await setResendCooldown(redis, sessionId);
 
-    return res.json({ ok: true });
-  } catch (e) {
-    console.error("[otp/send] error:", e);
+    await updateOtpSessionMeta(redis, sessionId, {
+      lastSentAt: now,
+    });
+
+    return res.json({
+      ok: true,
+      message: "OTP sent.",
+      cooldownRemaining: RESEND_COOLDOWN_SECONDS,
+    });
+  } catch (err) {
+    console.error("[otp/send] error:", err);
     return res.status(500).json({ error: "Failed to send OTP." });
   }
 });

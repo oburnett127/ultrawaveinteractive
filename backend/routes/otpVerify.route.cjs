@@ -4,8 +4,7 @@ const router = express.Router();
 const rateLimit = require("express-rate-limit");
 const prisma = require("../lib/prisma.cjs");
 const verifyRecaptchaToken = require("../lib/verifyRecaptchaToken.cjs");
-const { sanitizeEmail } = require("../lib/sanitizers.cjs");
-const { sanitizeNumberString } = require("../lib/sanitizers.cjs");
+const { sanitizeEmail, sanitizeNumberString } = require("../lib/sanitizers.cjs");
 const {
   getOtpSession,
   enforceClientBinding,
@@ -15,57 +14,50 @@ const {
 } = require("../utils/otpSessions.cjs");
 const { getRedis } = require("../lib/redis.cjs");
 
+/* --------------------------------------------------
+   Rate limiter (IP-level flood protection)
+-------------------------------------------------- */
 const otpLimiter = rateLimit({
   windowMs: 60 * 1000,
   max: 5,
   handler: (req, res) => {
-    return res.status(429).json({ error: "Too many OTP requests. Try again later." });
+    return res
+      .status(429)
+      .json({ error: "Too many OTP requests. Try again later." });
   },
 });
 
+/* --------------------------------------------------
+   OTP verification helper
+   ✅ RETURNS BOOLEAN ONLY
+   ❌ DOES NOT TOUCH res
+-------------------------------------------------- */
 async function verifyOtp(email, otp, recaptchaToken) {
   try {
     if (!email || !otp || !recaptchaToken) {
-      return res.status(400).json({ error: "Missing email, OTP or Recaptcha token." });
+      return false;
     }
 
     email = sanitizeEmail(email);
     otp = sanitizeNumberString(otp);
 
-    // 🔐 reCAPTCHA v3 Verification
+    // 🔐 reCAPTCHA v3 verification
     const recaptcha = await verifyRecaptchaToken(recaptchaToken, "otp");
-    
-    //console.log("🔎 recaptcha result:", recaptcha);
-    
-    if (!recaptcha.success) {
-      return res.status(400).json({ error: "Failed reCAPTCHA." });
+    if (!recaptcha?.success) {
+      return false;
     }
 
-    // Look up user
+    // 🔍 Look up user
     const user = await prisma.user.findUnique({
       where: { email },
     });
 
-    if (!user) {
-      return res.status(400).json({ error: "Invalid user." });
-    }
+    if (!user) return false;
+    if (!user.otpCode || !user.otpExpiresAt) return false;
+    if (user.otpExpiresAt < new Date()) return false;
+    if (user.otpCode !== otp.trim()) return false;
 
-    // Check OTP exists
-    if (!user.otpCode || !user.otpExpiresAt) {
-      return res.status(400).json({ error: "No OTP request found." });
-    }
-
-    // Check expiration
-    if (user.otpExpiresAt < new Date()) {
-      return res.status(400).json({ error: "OTP has expired." });
-    }
-
-    // Check match
-    if (user.otpCode !== otp.trim()) {
-      return res.status(400).json({ error: "Invalid OTP code." });
-    }
-
-    // Mark OTP as verified
+    // ✅ Mark OTP verified
     await prisma.user.update({
       where: { email },
       data: {
@@ -75,51 +67,86 @@ async function verifyOtp(email, otp, recaptchaToken) {
       },
     });
 
-    return res.json({ ok: true });
+    return true;
   } catch (err) {
-      console.error("OTP VERIFY ERROR:", err);
-      return res.status(500).json({ error: "Server error verifying OTP." });
+    console.error("[otp/verify] verifyOtp error:", err);
+    return false;
   }
 }
 
+/* --------------------------------------------------
+   POST /api/otp/verify
+-------------------------------------------------- */
 router.post("/", otpLimiter, async (req, res) => {
   try {
     const sessionId = req.cookies.otp_session;
-    const otp = String(req.body.otp || "").trim();
-    const recaptchaToken = String(req.body.recaptchaToken || "").trim();
+    const otp = String(req.body?.otp || "").trim();
+    const recaptchaToken = String(req.body?.recaptchaToken || "").trim();
 
-    if (!sessionId) return res.status(400).json({ error: "OTP session missing." });
-    if (!otp) return res.status(400).json({ error: "Missing code." });
+    if (!sessionId) {
+      return res.status(400).json({ error: "OTP session missing." });
+    }
 
+    if (!otp) {
+      return res.status(400).json({ error: "Missing code." });
+    }
+
+    // ✅ Get Redis singleton
     const redis = await getRedis();
 
+    // 🔍 Load OTP session
     const session = await getOtpSession(redis, sessionId);
-    if (!session) return res.status(400).json({ error: "OTP session expired." });
+    if (!session) {
+      return res.status(400).json({ error: "OTP session expired." });
+    }
 
+    // 🔐 Enforce IP / UA binding
     const okBind = await enforceClientBinding(session, req);
-    if (!okBind) return res.status(401).json({ error: "OTP session invalid." });
+    if (!okBind) {
+      return res.status(401).json({ error: "OTP session invalid." });
+    }
 
-    const isValid = await verifyOtp(session.email, otp, recaptchaToken);
+    // 🔍 Verify OTP
+    const isValid = await verifyOtp(
+      session.email,
+      otp,
+      recaptchaToken
+    );
 
     if (!isValid) {
       const attempts = await incrementAttempts(redis, sessionId);
 
       if (attempts >= MAX_VERIFY_ATTEMPTS) {
         await deleteOtpSession(redis, sessionId);
-        res.clearCookie("otp_session", { path: "/" });
-        return res.status(429).json({ error: "Too many incorrect attempts. Please sign in again." });
+
+        res.clearCookie("otp_session", {
+          path: "/",
+          sameSite: "lax",
+          secure: process.env.NODE_ENV === "production",
+        });
+
+        return res.status(429).json({
+          error: "Too many incorrect attempts. Please sign in again.",
+        });
       }
 
       return res.status(401).json({ error: "Invalid code." });
     }
 
-    // ✅ success: cleanup session + cookie
+    /* --------------------------------------------------
+       ✅ SUCCESS
+    -------------------------------------------------- */
     await deleteOtpSession(redis, sessionId);
-    res.clearCookie("otp_session", { path: "/" });
+
+    res.clearCookie("otp_session", {
+      path: "/",
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+    });
 
     return res.json({ ok: true });
   } catch (e) {
-    console.error("[otp/verify] error:", e);
+    console.error("[otp/verify] route error:", e);
     return res.status(500).json({ error: "OTP verification failed." });
   }
 });

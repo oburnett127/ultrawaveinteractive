@@ -65,12 +65,12 @@ export default function SignInForm() {
         return;
       }
 
-      const res = await fetch(`${backendUrl}/otp/start`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ email }),
-      });
+      // const res = await fetch(`${backendUrl}/otp/start`, {
+      //   method: "POST",
+      //   headers: { "Content-Type": "application/json" },
+      //   credentials: "include",
+      //   body: JSON.stringify({ email }),
+      // });
 
       router.replace(result.url || "/verifyotp");
     } catch (error) {
