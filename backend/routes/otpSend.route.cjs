@@ -83,7 +83,7 @@ async function sendOtpEmail(email, recaptchaToken) {
               to: user.email,
               from: process.env.EMAIL_FROM,
               subject: "Your Ultrawave Interactive OTP Code",
-              text: `Your OTP code is: ${otp}\n\nIt expires in 5 minutes.`,
+              text: `Your OTP (One Time Password) code is: ${otp}\n\nIt expires in 5 minutes.`,
           });
           } catch (err) {
           console.error("❌ sendMail FAILED:");
@@ -91,10 +91,10 @@ async function sendOtpEmail(email, recaptchaToken) {
           throw err;
         }
 
-      return res.json({ ok: true });
+      return { ok: true };
   } catch (err) {
       console.error("OTP SEND ERROR:", err);
-      return res.status(500).json({ error: "Server error sending OTP." });
+      throw { error: "Server error sending OTP." };
   }
 }
 
@@ -107,7 +107,12 @@ router.post("/", otpLimiter, async (req, res) => {
   try {
     const sessionId = req.cookies?.otp_session;
     if (!sessionId) {
-      return res.status(400).json({ error: "OTP session missing." });
+      return res.status(400).json({ error: "OTP session missing. You might need to sign out and sign in again." });
+    }
+
+    const recaptchaToken = req?.body?.recaptchaToken;
+    if (!recaptchaToken) {
+      return res.status(400).json({ error: "Recaptcha token missing." });
     }
 
     const redis = await getRedis();

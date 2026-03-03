@@ -84,7 +84,7 @@ router.post("/", otpLimiter, async (req, res) => {
     const recaptchaToken = String(req.body?.recaptchaToken || "").trim();
 
     if (!sessionId) {
-      return res.status(400).json({ error: "OTP session missing." });
+      return res.status(400).json({ error: "OTP session missing. You might need to sign out and sign in again." });
     }
 
     if (!otp) {

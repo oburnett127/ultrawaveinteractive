@@ -21,12 +21,17 @@ function hashUA(req) {
 }
 
 function cookieOptions() {
+  const ttlSeconds = Number(process.env.OTP_SESSION_TTL_SECONDS || OTP_SESSION_TTL_SECONDS || 600);
+  const maxAge = Math.max(60, ttlSeconds) * 1000; // at least 60s, avoid 0/NaN
+
+  const isProd = process.env.NODE_ENV === "production";
+
   return {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
+    secure: isProd,
+    sameSite: isProd ? "none" : "lax",
     path: "/",
-    maxAge: OTP_SESSION_TTL_SECONDS * 1000,
+    maxAge,
   };
 }
 

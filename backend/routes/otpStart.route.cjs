@@ -5,7 +5,7 @@ const { getRedis } = require("../lib/redis.cjs");
 const { createOtpSession, cookieOptions } = require("../utils/otpSessions.cjs");
 
 // Example: you should validate the user/password BEFORE calling this.
-router.post("/api/otp/start", async (req, res) => {
+router.post("/", async (req, res) => {
   try {
     const email = String(req.body.email || "")
       .trim()

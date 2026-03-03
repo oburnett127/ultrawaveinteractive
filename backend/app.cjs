@@ -33,7 +33,16 @@ const isProd = process.env.NODE_ENV === "production";
 // --------------------------------------------------
 // Trust proxy (Cloudflare / Northflank)
 // --------------------------------------------------
-app.set("trust proxy", true);
+// 1 means:
+// Trust the first proxy in front of me.
+// In your case:
+// Cloudflare is the first proxy
+// Northflank internal networking sits behind that
+// So this tells Express:
+// Only trust the first proxy hop, not arbitrary client-supplied headers.
+// This prevents attackers from spoofing X-Forwarded-For.
+// Do not set to true
+app.set("trust proxy", 1);
 
 // --------------------------------------------------
 // Real client IP (MUST be early — before rate limiting)
