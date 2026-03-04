@@ -13,13 +13,13 @@ const {
 
 const RESEND_COOLDOWN_SECONDS = 30;
 
-const otpLimiter = rateLimit({
-  windowMs: 60 * 1000,
-  max: 5,
-  handler: (req, res) => {
-    return res.status(429).json({ error: "Too many OTP requests. Try again later." });
-  },
-});
+// const otpLimiter = rateLimit({
+//   windowMs: 60 * 1000,
+//   max: 5,
+//   handler: (req, res) => {
+//     return res.status(429).json({ error: "Too many OTP requests. Try again later." });
+//   },
+// });
 
 function generateOtp() {
   return Math.floor(100000 + Math.random() * 900000).toString();
@@ -103,7 +103,7 @@ async function sendOtpEmail(email, recaptchaToken) {
    ✅ idempotent
    ✅ resend-aware
 -------------------------------------------------- */
-router.post("/", otpLimiter, async (req, res) => {
+router.post("/", async (req, res) => {
   try {
     const sessionId = req.cookies?.otp_session;
     if (!sessionId) {

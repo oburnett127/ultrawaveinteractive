@@ -39,16 +39,16 @@ function uuid() {
 }
 
 // --- Rate limiter ---
-const paymentLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 10,
-  message: { error: "Too many payment attempts. Please try again later." },
-  standardHeaders: true,
-  legacyHeaders: false,
-});
+// const paymentLimiter = rateLimit({
+//   windowMs: 15 * 60 * 1000,
+//   max: 10,
+//   message: { error: "Too many payment attempts. Please try again later." },
+//   standardHeaders: true,
+//   legacyHeaders: false,
+// });
 
 // --- POST /api/payment/charge ---
-router.post("/charge", requireOtpVerified, paymentLimiter, async function(req, res) {
+router.post("/charge", requireOtpVerified, async function(req, res) {
   const startTime = Date.now();
 
   if (req.method !== "POST") {

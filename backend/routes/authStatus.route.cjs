@@ -3,7 +3,7 @@ const router = express.Router();
 const prisma = require("../lib/prisma.cjs");
 
 // POST /api/auth/status
-router.post("/auth/status", async (req, res) => {
+router.post("/", async (req, res) => {
   try {
     // 🔐 Get userId from trusted source
     const userId = req.body?.userId;

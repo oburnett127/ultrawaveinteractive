@@ -16,15 +16,15 @@ const router = express.Router();
 // ---------------------------------------------
 // Rate limiter: 5 password changes per hour
 // ---------------------------------------------
-const changePasswordLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000,
-  max: 5,
-  message: {
-    error: "Too many password change attempts. Please wait before trying again.",
-  },
-  standardHeaders: true,
-  legacyHeaders: false,
-});
+// const changePasswordLimiter = rateLimit({
+//   windowMs: 60 * 60 * 1000,
+//   max: 5,
+//   message: {
+//     error: "Too many password change attempts. Please wait before trying again.",
+//   },
+//   standardHeaders: true,
+//   legacyHeaders: false,
+// });
 
 // ---------------------------------------------
 // POST /api/auth/change-password
@@ -32,7 +32,6 @@ const changePasswordLimiter = rateLimit({
 router.post(
   "/",
   requireOtpVerified,
-  changePasswordLimiter,
   async (req, res) => {
     try {
       const userId = req.user?.id;

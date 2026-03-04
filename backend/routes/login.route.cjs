@@ -1,7 +1,5 @@
 const express = require("express");
 const { loginUser } = require("../services/login.service.cjs");
-const { getRedis } = require("../lib/redis.cjs");
-const { createOtpSession, cookieOptions } = require("../utils/otpSessions.cjs");
 
 const router = express.Router();
 const OTP_SESSION_TTL_SECONDS = 10 * 60; // 10 minutes

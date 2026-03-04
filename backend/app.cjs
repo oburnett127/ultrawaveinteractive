@@ -3,6 +3,8 @@ const express = require("express");
 const bodyParser = require("body-parser");
 const cors = require("cors");
 const { getRedis } = require("./lib/redis.cjs");
+const { createLimiters } = require("./utils/limiters.cjs");
+const { rateLimit } = require("./middleware/rateLimit.cjs");
 
 const {
   createRedisClient,
@@ -125,56 +127,124 @@ async function getLimiters() {
     const redis = await getRedis();
 
     return {
-      register: limiterFactory({
+        register: limiterFactory({
         redisClient: redis,
         keyPrefix: "rl:register",
-        points: 20,
-        duration: 3600,
-        blockDuration: 600,
-      }),
-
-      otp: limiterFactory({
-        redisClient: redis,
-        keyPrefix: "rl:otp",
         points: 10,
-        duration: 60,
-        blockDuration: 300,
-      }),
-
-      updateToken: limiterFactory({
-        redisClient: redis,
-        keyPrefix: "rl:update-token",
-        points: 10,
-        duration: 600,
+        duration: 3600,        // 10 registrations per hour
+        blockDuration: 3600,   // block 1 hour if abused
       }),
 
       salesbot: limiterFactory({
         redisClient: redis,
         keyPrefix: "rl:salesbot",
-        points: 50,
-        duration: 3600,
+        points: 30,
+        duration: 60,          // 30 messages per minute
+        blockDuration: 60,     // block 1 minute
       }),
 
       leads: limiterFactory({
         redisClient: redis,
         keyPrefix: "rl:leads",
-        points: 10,
-        duration: 3600,
+        points: 5,
+        duration: 3600,        // 5 lead submissions per hour
+        blockDuration: 3600,
       }),
 
       blogCreate: limiterFactory({
         redisClient: redis,
         keyPrefix: "rl:blog-create",
-        points: 10,
-        duration: 3600,
+        points: 20,
+        duration: 3600,        // admin action
+        blockDuration: 3600,
       }),
 
       changePassword: limiterFactory({
         redisClient: redis,
         keyPrefix: "rl:change-password",
-        points: 6,
-        duration: 900,
+        points: 5,
+        duration: 900,         // 5 attempts per 15 min
         blockDuration: 900,
+      }),
+
+      updateToken: limiterFactory({
+        redisClient: redis,
+        keyPrefix: "rl:update-token",
+        points: 20,
+        duration: 600,         // token refresh
+        blockDuration: 300,
+      }),
+
+      contact: limiterFactory({
+        redisClient: redis,
+        keyPrefix: "rl:contact",
+        points: 5,
+        duration: 600,         // 5 contact submissions per 10 min
+        blockDuration: 900,
+      }),
+
+      payment: limiterFactory({
+        redisClient: redis,
+        keyPrefix: "rl:payment",
+        points: 10,
+        duration: 60,          // prevent payment API abuse
+        blockDuration: 120,
+      }),
+
+      blog: limiterFactory({
+        redisClient: redis,
+        keyPrefix: "rl:blog",
+        points: 120,
+        duration: 60,          // blog reading traffic
+        blockDuration: 30,
+      }),
+
+      list: limiterFactory({
+        redisClient: redis,
+        keyPrefix: "rl:list",
+        points: 120,
+        duration: 60,          // pagination / listing
+        blockDuration: 30,
+      }),
+
+      login: limiterFactory({
+        redisClient: redis,
+        keyPrefix: "rl:login",
+        points: 10,
+        duration: 300,         // 10 attempts per 5 minutes
+        blockDuration: 900,
+      }),
+
+      authStatus: limiterFactory({
+        redisClient: redis,
+        keyPrefix: "rl:auth-status",
+        points: 120,
+        duration: 60,          // session polling
+        blockDuration: 30,
+      }),
+
+      otpSend: limiterFactory({
+        redisClient: redis,
+        keyPrefix: "rl:otp-send",
+        points: 5,
+        duration: 300,         // 5 OTP emails per 5 min
+        blockDuration: 600,
+      }),
+
+      otpVerify: limiterFactory({
+        redisClient: redis,
+        keyPrefix: "rl:otp-verify",
+        points: 10,
+        duration: 300,         // 10 verify attempts per 5 min
+        blockDuration: 600,
+      }),
+
+      otpStart: limiterFactory({
+        redisClient: redis,
+        keyPrefix: "rl:otp-start",
+        points: 5,
+        duration: 300,         // start OTP flow
+        blockDuration: 600,
       }),
     };
   })();
@@ -251,10 +321,45 @@ const rateLimit = (limiterName) =>
           const limiters = await getLimiters();
           const limiter = limiters[limiterName];
 
-          await limiter.consume(req.realIp || req.ip);
+          if (!limiter) {
+            console.error(`[RateLimit] Unknown limiter: ${limiterName}`);
+            return next();
+          }
+
+          const ip = req.realIp || req.ip;
+          const key = `${limiterName}:${ip}`;
+
+          const result = await limiter.consume(key);
+
+          // Helpful headers for debugging and monitoring
+          res.setHeader("RateLimit-Limit", limiter.points);
+          res.setHeader("RateLimit-Remaining", result.remainingPoints);
+          res.setHeader(
+            "RateLimit-Reset",
+            Math.ceil(result.msBeforeNext / 1000)
+          );
+
           next();
-        } catch {
-          res.status(429).json({ error: "Too many requests" });
+        } catch (err) {
+
+          // Legitimate rate limit exceeded
+          if (typeof err?.msBeforeNext === "number") {
+
+            res.setHeader(
+              "Retry-After",
+              Math.ceil(err.msBeforeNext / 1000)
+            );
+
+            return res.status(429).json({
+              error: "Too many requests. Please try again shortly."
+            });
+          }
+
+          // Redis failure or unexpected error
+          console.error(`[RateLimit:${limiterName}] fail-open`, err);
+
+          // Fail open so legitimate users aren't blocked
+          next();
         }
       };
 
@@ -266,19 +371,17 @@ app.use("/api", waitForRedis);
 app.use("/api/register", rateLimit("register"), registerRoute);
 app.use("/api/salesbot", rateLimit("salesbot"), salesbotRoute);
 app.use("/api/leads", rateLimit("leads"), leadsRoute);
-app.use("/api/blog/create", rateLimit("blogCreate"), blogCreateRoute);
-app.use("/api/change-password", rateLimit("changePassword"), changePasswordRoute);
-app.use("/api/update-token", rateLimit("updateToken"), updateTokenRoute);
-
-// Routes WITHOUT any rate limiting at all
-app.use("/api/contact", contactRoute);
-app.use("/api/payment", paymentRoute);
-app.use("/api/blog", blogRoute);
-app.use("/api/list", listRoute);
-app.use("/api/login", loginRoute);
-app.use("/api", authStatusRoute);
-app.use("/api/otp/send", otpSendRoute);
-app.use("/api/otp/verify", otpVerifyRoute);
-app.use("/api/otp/start", otpStartRoute);
+app.use("/api/blog/create", rateLimit("blog-create"), blogCreateRoute);
+app.use("/api/change-password", rateLimit("change-password"), changePasswordRoute);
+app.use("/api/update-token", rateLimit("update-token"), updateTokenRoute);
+app.use("/api/contact", rateLimit("contact"), contactRoute);
+app.use("/api/payment", rateLimit("payment"), paymentRoute);
+app.use("/api/blog", rateLimit("blog"), blogRoute);
+app.use("/api/list", rateLimit("list"), listRoute);
+app.use("/api/login", rateLimit("login"), loginRoute);
+app.use("/api/auth/status", rateLimit("auth-status"), authStatusRoute);
+app.use("/api/otp/send", rateLimit("otp-send"), otpSendRoute);
+app.use("/api/otp/verify", rateLimit("otp-verify"), otpVerifyRoute);
+app.use("/api/otp/start", rateLimit("otp-start"), otpStartRoute);
 
 module.exports = app;

@@ -19,13 +19,13 @@ const router = express.Router();
 // -----------------------------------------
 // Rate limit: Protect blog-create endpoint
 // -----------------------------------------
-const blogCreateLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000, // 1 hour
-  max: 5,
-  message: { error: "Too many blog posts created. Try again later." },
-  standardHeaders: true,
-  legacyHeaders: false,
-});
+// const blogCreateLimiter = rateLimit({
+//   windowMs: 60 * 60 * 1000, // 1 hour
+//   max: 5,
+//   message: { error: "Too many blog posts created. Try again later." },
+//   standardHeaders: true,
+//   legacyHeaders: false,
+// });
 
 // -----------------------------------------
 // JSON body limit (protects DB + server)
@@ -36,7 +36,7 @@ router.use(express.json({ limit: "2mb" }));
 // POST /api/blog/create
 // Admin-only
 // -----------------------------------------
-router.post("/", requireOtpVerified, blogCreateLimiter, async (req, res) => {
+router.post("/", requireOtpVerified, async (req, res) => {
   try {
     // -------------------------------------
     // 1) Auth check

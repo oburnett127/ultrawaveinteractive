@@ -14,22 +14,22 @@ const router = express.Router();
 const SECRET_TOKEN = process.env.LEADS_API_TOKEN;
 
 // --- Rate limiter: 20 leads per hour per IP ---
-const leadsLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000,
-  max: 20,
-  message: {
-    success: false,
-    message: "Too many submissions. Please try again later.",
-  },
-  standardHeaders: true,
-  legacyHeaders: false,
-});
+// const leadsLimiter = rateLimit({
+//   windowMs: 60 * 60 * 1000,
+//   max: 20,
+//   message: {
+//     success: false,
+//     message: "Too many submissions. Please try again later.",
+//   },
+//   standardHeaders: true,
+//   legacyHeaders: false,
+// });
 
 // --- Limit payload size ---
 router.use(express.json({ limit: "100kb" }));
 
 // --- POST /api/leads ---
-router.post("/", leadsLimiter, async (req, res) => {
+router.post("/", async (req, res) => {
   const startTime = Date.now();
 
   try {
