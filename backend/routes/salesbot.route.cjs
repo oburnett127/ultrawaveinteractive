@@ -4,8 +4,9 @@ const crypto = require("crypto");
 const OpenAI = require("openai");
 const { getRedis } = require("../lib/redis.cjs");
 const prisma = require("../lib/prisma.cjs");
-
 const { sendNewLeadEmail } = require("../lib/mailerlead.cjs");
+const { tokensToCostCents } = require("../lib/aiCost.cjs");
+const { reserveCents, refundCents } = require("../lib/aiBudget.cjs");
 
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
 const OPENAI_MODEL = process.env.OPENAI_MODEL || "gpt-4o-mini";
@@ -75,6 +76,37 @@ const FUNCTION_DEFINITION = {
 // ======================================================
 // HELPERS
 // ======================================================
+
+async function reconcileAiCost({ redis, aiBudget, usage }) {
+  if (!aiBudget) return;
+
+  const actual = tokensToCostCents({
+    model: aiBudget.model,
+    inputTokens: usage?.prompt_tokens || 0,
+    outputTokens: usage?.completion_tokens || 0,
+  });
+
+  // If unknown pricing, just keep the reserve (safe).
+  if (actual == null) return;
+
+  const reserved = aiBudget.reserveCents;
+  const delta = actual - reserved;
+
+  // If actual > reserved, add extra charge.
+  // If actual < reserved, refund the difference.
+  const keys = aiBudget.keys;
+
+  if (delta > 0) {
+    await reserveCents(redis, keys.global, delta, Number(process.env.AI_COST_TTL_SECONDS || 90000));
+    await reserveCents(redis, keys.ip, delta, Number(process.env.AI_COST_TTL_SECONDS || 90000));
+    if (keys.user) await reserveCents(redis, keys.user, delta, Number(process.env.AI_COST_TTL_SECONDS || 90000));
+  } else if (delta < 0) {
+    const refund = Math.abs(delta);
+    await refundCents(redis, keys.global, refund);
+    await refundCents(redis, keys.ip, refund);
+    if (keys.user) await refundCents(redis, keys.user, refund);
+  }
+}
 
 function sanitizeSalesbotMessage(msg) {
   return msg.replace(/\s+/g, " ").trim().slice(0, 2000);
@@ -550,9 +582,50 @@ router.post("/", async (req, res) => {
         temperature: 0.4,
       });
 
+      // ⭐ NEW — reconcile AI cost against reserved budget
+      try {
+        if (req.aiBudget && promptResponse?.usage) {
+          const redis = await getRedis();
+
+          const usage = promptResponse.usage;
+
+          const actualCost = tokensToCostCents({
+            model: OPENAI_MODEL,
+            inputTokens: usage.prompt_tokens,
+            outputTokens: usage.completion_tokens,
+          });
+
+          const reserved = req.aiBudget.reserveCents;
+          const delta = actualCost - reserved;
+          const keys = req.aiBudget.keys;
+
+          if (delta > 0) {
+            await redis.incrBy(keys.global, delta);
+            await redis.incrBy(keys.ip, delta);
+
+            if (keys.user) {
+              await redis.incrBy(keys.user, delta);
+            }
+
+          } else if (delta < 0) {
+            const refund = Math.abs(delta);
+
+            await redis.decrBy(keys.global, refund);
+            await redis.decrBy(keys.ip, refund);
+
+            if (keys.user) {
+              await redis.decrBy(keys.user, refund);
+            }
+          }
+        }
+      } catch (costErr) {
+        console.error("[Salesbot] AI cost reconcile error:", costErr);
+      }
+
       reply =
         promptResponse.choices?.[0]?.message?.content?.trim() || reply;
-    } catch {}
+
+  } catch {}
 
     session.messages.push({ role: "assistant", content: reply });
 

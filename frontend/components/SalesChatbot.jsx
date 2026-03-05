@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
 
+import { v4 as uuidv4 } from "uuid";
+
 export default function SalesChatbot() {
 
   const [isOpen, setIsOpen] = useState(false);
@@ -48,9 +50,19 @@ export default function SalesChatbot() {
     abortControllerRef.current = controller;
 
     try {
+
+      const sessionKey = "salesbotSessionId";
+      let sessionId = localStorage.getItem(sessionKey);
+      if (!sessionId) {
+        sessionId = crypto.randomUUID();
+        localStorage.setItem(sessionKey, sessionId);
+      }
+
       const res = await fetch(`${backendUrl}/salesbot`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json",
+                    "X-Salesbot-Session": sessionId
+        },
         credentials: "include",
         body: JSON.stringify({ message: userMessage }),
         signal: controller.signal,

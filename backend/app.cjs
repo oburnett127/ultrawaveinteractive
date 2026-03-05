@@ -5,6 +5,8 @@ const cors = require("cors");
 const { getRedis } = require("./lib/redis.cjs");
 const { createLimiters } = require("./utils/limiters.cjs");
 const { rateLimit } = require("./middleware/rateLimit.cjs");
+const { makeAiCostLimiter } = require("./middleware/aiCostLimiter.cjs");
+const { slidingWindowLimit } = require("../lib/slidingLimiter.cjs");
 
 const {
   createRedisClient,
@@ -138,9 +140,9 @@ async function getLimiters() {
       salesbot: limiterFactory({
         redisClient: redis,
         keyPrefix: "rl:salesbot",
-        points: 30,
-        duration: 60,          // 30 messages per minute
-        blockDuration: 60,     // block 1 minute
+        points: 20,
+        duration: 60,
+        blockDuration: 60,
       }),
 
       leads: limiterFactory({
@@ -310,6 +312,32 @@ const waitForRedis = async (req, res, next) => {
   }
 };
 
+function getSalesbotSession(req) {
+  const id = req.headers["x-salesbot-session"];
+
+  if (!id || typeof id !== "string") {
+    return null;
+  }
+
+  return id;
+}
+
+function getSalesbotSessionId(req) {
+  const v = req.headers["x-salesbot-session"];
+  if (!v) return null;
+
+  const s = String(v).trim();
+
+  // Basic sanity limits (prevents huge header abuse)
+  if (s.length < 8 || s.length > 128) return null;
+
+  // Optional: allow only safe characters (uuid/base64url-ish)
+  // If you don’t want this restriction, delete this block.
+  if (!/^[a-zA-Z0-9._-]+$/.test(s)) return null;
+
+  return s;
+}
+
 // --------------------------------------------------
 // Rate limiting helpers (Redis-backed)
 // --------------------------------------------------
@@ -327,31 +355,82 @@ const rateLimit = (limiterName) =>
           }
 
           const ip = req.realIp || req.ip;
-          const key = `${limiterName}:${ip}`;
+
+          // ✅ Preserve your original keying (limiterName:ip)
+          // but for salesbot we prefer a conversation/session key.
+          let key = `${limiterName}:${ip}`;
+
+          // Improve login + OTP security using email + IP
+          if (
+            (limiterName === "login" ||
+            limiterName === "otpSend" ||
+            limiterName === "otpVerify" ||
+            limiterName === "otpStart") &&
+            typeof req.body?.email === "string"
+          ) {
+            const email = req.body.email.trim().toLowerCase();
+            key = `${limiterName}:${ip}:${email}`;
+          }
+
+          if (limiterName === "salesbot") {
+            const sessionId = getSalesbotSessionId(req);
+
+            if (sessionId) {
+              // Session-based token bucket key (recommended)
+              // Option A (pure session):
+              // key = `salesbot:${sessionId}`;
+
+              // ✅ Option B (stronger): session + IP prevents bypass via new session IDs
+              key = `salesbot:${sessionId}:${ip}`;
+            } else {
+              // No session id provided → fallback to original IP key
+              key = `salesbot:${ip}`;
+            }
+          }
+
+          // --------------------------------------------------
+          // Account-level protection against rotating IP attacks
+          // --------------------------------------------------
+          if (
+            (limiterName === "login" ||
+            limiterName === "otpSend" ||
+            limiterName === "otpVerify" ||
+            limiterName === "otpStart") &&
+            typeof req.body?.email === "string"
+          ) {
+            const email = req.body.email.trim().toLowerCase();
+
+            const accountKey = `acct:${limiterName}:${email}`;
+
+            // very small limiter just for account protection
+            const accountLimiter = limiters.account || limiter;
+
+            await accountLimiter.consume(accountKey);
+          }
 
           const result = await limiter.consume(key);
 
           // Helpful headers for debugging and monitoring
           res.setHeader("RateLimit-Limit", limiter.points);
           res.setHeader("RateLimit-Remaining", result.remainingPoints);
+          res.setHeader("RateLimit-Reset", Math.ceil(result.msBeforeNext / 1000));
+
+          // Optional debug headers you already expose in CORS
+          res.setHeader("X-RateLimit-Name", limiterName);
+          res.setHeader("X-RateLimit-IP", ip);
           res.setHeader(
-            "RateLimit-Reset",
-            Math.ceil(result.msBeforeNext / 1000)
+            "X-RateLimit-Source",
+            limiterName === "salesbot" && getSalesbotSessionId(req) ? "session+ip" : "ip"
           );
 
-          next();
+          return next();
         } catch (err) {
-
           // Legitimate rate limit exceeded
           if (typeof err?.msBeforeNext === "number") {
-
-            res.setHeader(
-              "Retry-After",
-              Math.ceil(err.msBeforeNext / 1000)
-            );
+            res.setHeader("Retry-After", Math.ceil(err.msBeforeNext / 1000));
 
             return res.status(429).json({
-              error: "Too many requests. Please try again shortly."
+              error: "Too many requests. Please try again shortly.",
             });
           }
 
@@ -359,29 +438,154 @@ const rateLimit = (limiterName) =>
           console.error(`[RateLimit:${limiterName}] fail-open`, err);
 
           // Fail open so legitimate users aren't blocked
-          next();
+          return next();
         }
       };
+
+async function slidingLoginLimiter(req, res, next) {
+
+  const redis = await getRedis();
+
+  const ip = req.realIp || req.ip;
+  const email = req.body?.email?.trim()?.toLowerCase() || "unknown";
+
+  const key = `login:${email}:${ip}`;
+
+  const result = await slidingWindowLimit({
+    redis,
+    key,
+    limit: 10,
+    windowSeconds: 300
+  });
+
+  if (!result.allowed) {
+    return res.status(429).json({
+      error: "Too many login attempts"
+    });
+  }
+
+  next();
+}
+
+async function slidingOtpSendLimiter(req, res, next) {
+
+  const redis = await getRedis();
+
+  const ip = req.realIp || req.ip;
+  const email = req.body?.email?.trim()?.toLowerCase() || "unknown";
+
+  const key = `otpSend:${email}:${ip}`;
+
+  const result = await slidingWindowLimit({
+    redis,
+    key,
+    limit: 5,
+    windowSeconds: 300
+  });
+
+  if (!result.allowed) {
+    return res.status(429).json({
+      error: "Too many OTP requests"
+    });
+  }
+
+  next();
+}
+
+async function slidingOtpVerifyLimiter(req, res, next) {
+
+  const redis = await getRedis();
+
+  const ip = req.realIp || req.ip;
+  const email = req.body?.email?.trim()?.toLowerCase() || "unknown";
+
+  const key = `otpVerify:${email}:${ip}`;
+
+  const result = await slidingWindowLimit({
+    redis,
+    key,
+    limit: 10,
+    windowSeconds: 300
+  });
+
+  if (!result.allowed) {
+    return res.status(429).json({
+      error: "Too many verification attempts"
+    });
+  }
+
+  next();
+}
+
+async function slidingRegisterLimiter(req, res, next) {
+
+  const redis = await getRedis();
+
+  const ip = req.realIp || req.ip;
+
+  const key = `register:${ip}`;
+
+  const result = await slidingWindowLimit({
+    redis,
+    key,
+    limit: 5,
+    windowSeconds: 3600
+  });
+
+  if (!result.allowed) {
+    return res.status(429).json({
+      error: "Too many registration attempts"
+    });
+  }
+
+  next();
+}
+
+async function slidingPaymentLimiter(req, res, next) {
+
+  const redis = await getRedis();
+
+  const ip = req.realIp || req.ip;
+
+  const key = `payment:${ip}`;
+
+  const result = await slidingWindowLimit({
+    redis,
+    key,
+    limit: 10,
+    windowSeconds: 60
+  });
+
+  if (!result.allowed) {
+    return res.status(429).json({
+      error: "Too many payment attempts"
+    });
+  }
+
+  next();
+}
+
+const aiCostLimiter = makeAiCostLimiter({ getRedis, isProd });
 
 // --------------------------------------------------
 // 🚏 Routes (scoped + safe)
 // --------------------------------------------------
 app.use("/api", waitForRedis);
 
-app.use("/api/register", rateLimit("register"), registerRoute);
-app.use("/api/salesbot", rateLimit("salesbot"), salesbotRoute);
+app.use("/api/register", slidingRegisterLimiter, registerRoute);
+app.use("/api/salesbot", aiCostLimiter, rateLimit("salesbot"), salesbotRoute);
 app.use("/api/leads", rateLimit("leads"), leadsRoute);
 app.use("/api/blog/create", rateLimit("blog-create"), blogCreateRoute);
 app.use("/api/change-password", rateLimit("change-password"), changePasswordRoute);
 app.use("/api/update-token", rateLimit("update-token"), updateTokenRoute);
 app.use("/api/contact", rateLimit("contact"), contactRoute);
-app.use("/api/payment", rateLimit("payment"), paymentRoute);
+app.use("/api/payment", slidingPaymentLimiter, paymentRoute);
 app.use("/api/blog", rateLimit("blog"), blogRoute);
 app.use("/api/list", rateLimit("list"), listRoute);
-app.use("/api/login", rateLimit("login"), loginRoute);
+app.use("/api/login", slidingLoginLimiter, loginRoute);
 app.use("/api/auth/status", rateLimit("auth-status"), authStatusRoute);
-app.use("/api/otp/send", rateLimit("otp-send"), otpSendRoute);
-app.use("/api/otp/verify", rateLimit("otp-verify"), otpVerifyRoute);
+app.use("/api/otp/send", slidingOtpSendLimiter, otpSendRoute);
+app.use("/api/otp/verify", slidingOtpVerifyLimiter, otpVerifyRoute);
 app.use("/api/otp/start", rateLimit("otp-start"), otpStartRoute);
 
 module.exports = app;
