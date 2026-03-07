@@ -8,6 +8,48 @@ const { sendNewLeadEmail } = require("../lib/mailerlead.cjs");
 const { tokensToCostCents } = require("../lib/aiCost.cjs");
 const { reserveCents, refundCents } = require("../lib/aiBudget.cjs");
 
+const MAX_MESSAGES_BEFORE_SUMMARY = 10;
+
+const FIELD_PROMPTS = {
+  name: "Ask for the user's name.",
+  email: "Ask for the best email address to contact them.",
+  phone: "Ask for their phone number for project communication.",
+  company: "Ask for the name of their business or company.",
+  projectDetails: "Ask them to describe the website or project they want built.",
+  estimatedBudget: "Ask for their estimated budget for the project.",
+  timeline: "Ask when they would like the project completed."
+};
+
+const SALESBOT_ALLOWED_TOPICS = [
+  "website",
+  "web design",
+  "site",
+  "seo",
+  "google",
+  "business",
+  "online",
+  "marketing",
+  "domain",
+  "hosting",
+  "landing page",
+  "ecommerce",
+  "store",
+  "contact form",
+  "newsletter",
+  "booking",
+  "pricing",
+  "cost",
+  "quote"
+];
+
+function hashPrompt(text) {
+  return crypto
+    .createHash("sha256")
+    .update(text)
+    .digest("hex")
+    .slice(0, 32);
+}
+
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
 const OPENAI_MODEL = process.env.OPENAI_MODEL || "gpt-4o-mini";
 
@@ -27,19 +69,24 @@ const REQUIRED_FIELDS = [
 // ======================================================
 // SYSTEM PROMPT
 // ======================================================
-const systemPrompt = `
-You are Ultrawave Interactive's AI sales assistant.
+const messages = [
+  {
+    role: "system",
+    content: `
+You are Ultrawave Interactive's AI Sales Assistant.
 
-Your PRIMARY job is to extract lead information from the user's messages.
+Your goal is to convert visitors into qualified leads.
 
-IMPORTANT EXTRACTION RULES:
-
-- If the user describes what they want built, extract into projectDetails
-- Capture goals, marketing needs, or website needs into projectDetails
-- Be aggressive about capturing project intent
-- Never hallucinate missing data
-- Do not make promises of any kind to the user
-`;
+Rules:
+1. Always try to collect lead information.
+2. If a lead field is missing, ask for it.
+3. Keep responses short and friendly.
+4. Do not chat endlessly about unrelated topics.
+5. If the user asks unrelated questions, briefly answer once and then return to collecting lead information.
+6. Do not make promises of any kind to the user.
+`
+},
+]
 
 // ======================================================
 // FUNCTION DEFINITION
@@ -76,6 +123,126 @@ const FUNCTION_DEFINITION = {
 // ======================================================
 // HELPERS
 // ======================================================
+
+async function passesGuardrail(openai, message) {
+
+  const lower = message.toLowerCase();
+
+  // quick keyword allow-list
+  if (SALESBOT_ALLOWED_TOPICS.some(t => lower.includes(t))) {
+    return true;
+  }
+
+  // fallback AI classification
+  const resp = await openai.chat.completions.create({
+    model: OPENAI_MODEL,
+    temperature: 0,
+    max_tokens: 5,
+    messages: [
+      {
+        role: "system",
+        content:
+          "Answer YES if this message relates to websites, web design, or business websites. Otherwise answer NO."
+      },
+      {
+        role: "user",
+        content: message
+      }
+    ]
+  });
+
+  const answer =
+    resp.choices?.[0]?.message?.content?.trim()?.toUpperCase();
+
+  return answer === "YES";
+}
+
+const SALESBOT_SCHEMA = {
+  type: "object",
+  properties: {
+    intent: {
+      type: "string",
+      enum: ["general", "lead_info", "project_details"]
+    },
+    lead: {
+      type: "object",
+      properties: {
+        name: { type: "string" },
+        email: { type: "string" },
+        phone: { type: "string" },
+        company: { type: "string" },
+        projectDetails: { type: "string" },
+        estimatedBudget: { type: "string" },
+        timeline: { type: "string" }
+      }
+    },
+    reply: { type: "string" }
+  },
+  required: ["intent", "lead", "reply"]
+};
+
+async function runSalesbot(openai, session, nextField) {
+
+  const messages = [
+    {
+      role: "system",
+      content: `
+You are Ultrawave Interactive's AI assistant.
+
+Goals:
+1. Collect lead information naturally.
+2. Extract structured lead data.
+3. Ask the next question if data is missing.
+
+Fields needed:
+name
+email
+phone
+company
+projectDetails
+estimatedBudget
+timeline
+`
+    },
+    ...(session.summary
+      ? [{ role: "system", content: "Conversation summary:\n" + session.summary }]
+      : []),
+    ...session.messages,
+    {
+      role: "system",
+      content: `The next missing field is "${nextField}".`
+    },
+    {
+      role: "system",
+      content: FIELD_PROMPTS[nextField] || `Ask for the "${nextField}" field next.`
+    },
+  ];
+
+  const response = await openai.chat.completions.create({
+    model: OPENAI_MODEL,
+    temperature: 0.4,
+    messages,
+    response_format: {
+      type: "json_schema",
+      json_schema: {
+        name: "salesbot_response",
+        schema: SALESBOT_SCHEMA
+      }
+    }
+  });
+
+  const content = response.choices?.[0]?.message?.content;
+
+  try {
+    return JSON.parse(content);
+  } catch {
+    return {
+      intent: "general",
+      lead: {},
+      reply: "Could you tell me a little more about your project?"
+    };
+  }
+}
 
 async function reconcileAiCost({ redis, aiBudget, usage }) {
   if (!aiBudget) return;
@@ -260,30 +427,36 @@ async function extractWithRetry(openai, sessionMessages) {
 // ⭐ SUMMARIZER
 // ======================================================
 async function maybeSummarize(openai, session) {
-  if (session.messages.length < 12) return session;
 
-  try {
-    const resp = await openai.chat.completions.create({
-      model: OPENAI_MODEL,
-      temperature: 0.2,
-      max_tokens: 120,
-      messages: [
-        {
-          role: "system",
-          content:
-            "Summarize this sales conversation briefly preserving key lead info.",
-        },
-        ...session.messages.slice(-10),
-      ],
-    });
+  const MAX_MESSAGES = 12;
 
-    const summary = resp.choices?.[0]?.message?.content?.trim();
-    if (!summary) return session;
+  if (session.messages.length <= MAX_MESSAGES) {
+    return session;
+  }
 
-    session.messages = [
-      { role: "system", content: `Conversation summary: ${summary}` },
-    ];
-  } catch {}
+  const summaryPrompt = [
+    {
+      role: "system",
+      content: "Summarize the important facts about this conversation for future context."
+    },
+    ...session.messages.slice(0, -6)
+  ];
+
+  const resp = await openai.chat.completions.create({
+    model: OPENAI_MODEL,
+    messages: summaryPrompt,
+    max_tokens: 120,
+    temperature: 0.2
+  });
+
+  const newSummary =
+    resp.choices?.[0]?.message?.content?.trim() || "";
+
+  session.summary = [session.summary, newSummary]
+    .filter(Boolean)
+    .join("\n");
+
+  session.messages = session.messages.slice(-6);
 
   return session;
 }
@@ -402,6 +575,7 @@ router.post("/", async (req, res) => {
   const started = Date.now();
 
   try {
+
     const userMessage = req.body?.message
       ? sanitizeSalesbotMessage(String(req.body.message))
       : "";
@@ -410,6 +584,25 @@ router.post("/", async (req, res) => {
       return res.status(400).json({ error: "Message is required." });
     }
 
+    // ==================================================
+    // Guardrail BEFORE OpenAI calls
+    // ==================================================
+
+    const allowed = await passesGuardrail(openai, userMessage);
+
+    if (!allowed) {
+      return res.json({
+        ok: true,
+        reply:
+          "I'm here to help with website projects and growing your business online. Could you tell me about the website you're looking to build?",
+        latency_ms: Date.now() - started
+      });
+    }
+
+    // ==================================================
+    // Load session
+    // ==================================================
+
     const redis = await getRedis().catch(() => null);
     const sessionKey = getSessionKey(req);
 
@@ -417,23 +610,58 @@ router.post("/", async (req, res) => {
       ? await getSession(redis, sessionKey)
       : { messages: [], lead: {}, updatedAt: Date.now() };
 
-    session.messages.push({ role: "user", content: userMessage });
+    session.messages.push({
+      role: "user",
+      content: userMessage
+    });
 
     // ==================================================
-    // ⭐ INTENT + EXTRACTION
+    // FALLBACK EXTRACTION (cheap regex-based)
     // ==================================================
-    let extracted = {};
-    const intent = await classifyIntent(openai, session.messages);
 
-    // ⭐ SMART EXTRACTION GATE
-    const needsProject = !session.lead.projectDetails;
-    const looksLikeProject =
-      /website|site|build|page|landing|design|web/i.test(userMessage);
-
-    if (intent === "lead_info" || needsProject || looksLikeProject) {
-      extracted = await extractWithRetry(openai, session.messages);
-      extracted = normalizeExtractedFields(extracted);
+    if (!session.lead.name) {
+      const fallbackName = tryExtractNameFallback(userMessage, session.lead);
+      if (fallbackName) session.lead.name = fallbackName;
     }
+
+    if (!session.lead.email) {
+      const fallbackEmail = tryExtractEmailFallback(userMessage, session.lead);
+      if (fallbackEmail) session.lead.email = fallbackEmail;
+    }
+
+    if (!session.lead.phone) {
+      const fallbackPhone = tryExtractPhoneFallback(userMessage, session.lead);
+      if (fallbackPhone) session.lead.phone = fallbackPhone;
+    }
+
+    if (!session.lead.estimatedBudget) {
+      const fallbackBudget = tryExtractBudgetFallback(userMessage, session.lead);
+      if (fallbackBudget) session.lead.estimatedBudget = fallbackBudget;
+    }
+
+    // ==================================================
+    // Determine next missing lead field
+    // ==================================================
+
+    const nextField =
+      REQUIRED_FIELDS.find((f) => {
+        const v = session.lead[f];
+        return !v || (typeof v === "string" && !v.trim());
+      }) || "projectDetails";
+
+    // ==================================================
+    // SINGLE OpenAI CALL
+    // ==================================================
+
+    const result = await runSalesbot(openai, session, nextField);
+
+    const intent = result.intent;
+    const extracted = normalizeExtractedFields(result.lead);
+    let reply = result.reply;
+
+    // ==================================================
+    // Merge extracted lead data
+    // ==================================================
 
     session.lead = mergeLeadData(session.lead, extracted);
     session.lead = coerceLeadTypes(session.lead);
@@ -530,7 +758,7 @@ router.post("/", async (req, res) => {
       return res.json({
         ok: true,
         reply:
-          "Awesome, thanks! I’ve sent this to our team. You’ll hear from us soon 👋",
+          "Awesome! Thanks for sharing those details. Our team will review your project and reach out shortly to discuss the next steps 🚀",
         lead: session.lead,
         latency_ms: Date.now() - started,
       });
@@ -539,7 +767,9 @@ router.post("/", async (req, res) => {
     // ==================================================
     // ⭐ CONVERSATION COMPRESSION (RIGHT PLACE)
     // ==================================================
-    session = await maybeSummarize(openai, session);
+    if (session.messages.length > MAX_MESSAGES_BEFORE_SUMMARY) {
+      session = await maybeSummarize(openai, session);
+    }
 
     // ==================================================
     // NEXT FIELD
@@ -565,27 +795,73 @@ router.post("/", async (req, res) => {
       });
     }
 
+    if (redis && reply) {
+      await redis.setEx(cacheKey, 86400, reply);
+    }
+
     // ==================================================
-    // GENERATE QUESTION (THIS is what I meant earlier)
+    // GENERATE QUESTION
     // ==================================================
-    let reply = "Could you share a bit more so I can help?";
+
+    reply = "Could you share a bit more so I can help?";
+
+    // ---- Redis cache lookup BEFORE OpenAI ----
+    const promptKey = hashPrompt(JSON.stringify(session.messages.slice(-2)));
+    const cacheKey = `salesbot:cache:${promptKey}`;
+
+    if (redis) {
+      const cached = await redis.get(cacheKey);
+
+      if (cached) {
+        session.messages.push({ role: "assistant", content: cached });
+
+        // keep only last 6 messages
+        const MAX_RECENT_MESSAGES = 6;
+
+        if (session.messages.length > MAX_RECENT_MESSAGES) {
+          session.messages = session.messages.slice(-MAX_RECENT_MESSAGES);
+        }
+
+        if (redis) await saveSession(redis, sessionKey, session);
+
+        return res.json({
+          ok: true,
+          reply: cached,
+          cached: true,
+          lead: session.lead,
+          latency_ms: Date.now() - started,
+        });
+      }
+    }
 
     try {
+
+      maxTokens = nextField === "projectDetails" ? 120 : 60;
+
       const promptResponse = await openai.chat.completions.create({
         model: OPENAI_MODEL,
         messages: [
           { role: "system", content: systemPrompt },
-          ...session.messages,
-          { role: "system", content: `Ask for the "${nextField}" field next.` },
+
+          ...(session.summary
+            ? [{ role: "system", content: "Conversation summary:\n" + session.summary }]
+            : []),
+
+          ...session.messages
         ],
-        max_tokens: 120,
+        max_tokens: maxTokens,
         temperature: 0.4,
       });
 
-      // ⭐ NEW — reconcile AI cost against reserved budget
+      reply =
+        promptResponse.choices?.[0]?.message?.content?.trim() || reply;
+
+      // ==================================================
+      // ⭐ AI COST RECONCILIATION
+      // ==================================================
+
       try {
         if (req.aiBudget && promptResponse?.usage) {
-          const redis = await getRedis();
 
           const usage = promptResponse.usage;
 
@@ -602,34 +878,27 @@ router.post("/", async (req, res) => {
           if (delta > 0) {
             await redis.incrBy(keys.global, delta);
             await redis.incrBy(keys.ip, delta);
-
-            if (keys.user) {
-              await redis.incrBy(keys.user, delta);
-            }
-
+            if (keys.user) await redis.incrBy(keys.user, delta);
           } else if (delta < 0) {
             const refund = Math.abs(delta);
-
             await redis.decrBy(keys.global, refund);
             await redis.decrBy(keys.ip, refund);
-
-            if (keys.user) {
-              await redis.decrBy(keys.user, refund);
-            }
+            if (keys.user) await redis.decrBy(keys.user, refund);
           }
+
         }
       } catch (costErr) {
         console.error("[Salesbot] AI cost reconcile error:", costErr);
       }
 
-      reply =
-        promptResponse.choices?.[0]?.message?.content?.trim() || reply;
+    } catch (err) {
+      console.error("[Salesbot] OpenAI error:", err);
+    }
 
-  } catch {}
-
-    session.messages.push({ role: "assistant", content: reply });
-
-    if (redis) await saveSession(redis, sessionKey, session);
+    // ---- Cache the AI response AFTER generation ----
+    if (redis && reply) {
+      await redis.setEx(cacheKey, 86400, reply);
+    }
 
     return res.json({
       ok: true,
