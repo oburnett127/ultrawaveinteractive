@@ -4,9 +4,8 @@ const bodyParser = require("body-parser");
 const cors = require("cors");
 const { getRedis } = require("./lib/redis.cjs");
 const { createLimiters } = require("./utils/limiters.cjs");
-const { rateLimit } = require("./middleware/rateLimit.cjs");
 const { makeAiCostLimiter } = require("./middleware/aiCostLimiter.cjs");
-const { slidingWindowLimit } = require("../lib/slidingLimiter.cjs");
+const { slidingWindowLimit } = require("./lib/slidingLimiter.cjs");
 
 const {
   createRedisClient,
@@ -91,6 +90,7 @@ const corsOptions = {
     "Content-Type",
     "Authorization",
     "X-Requested-With",
+    "x-salesbot-session",
   ],
 
   exposedHeaders: [
