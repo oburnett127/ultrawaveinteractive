@@ -187,6 +187,12 @@ const FUNCTION_DEFINITION = {
 // ======================================================
 // HELPERS
 // ======================================================
+function hashMessage(msg) {
+  return crypto
+    .createHash("sha256")
+    .update(msg.toLowerCase().trim())
+    .digest("hex");
+}
 
 async function passesGuardrail(openai, message) {
 
@@ -922,13 +928,45 @@ router.post("/", async (req, res) => {
     console.log('nextField is *** ', nextField);
 
     // ==================================================
-    // 13.1) Extract lead fields from user message
+    // Fast deterministic extraction
     // ==================================================
+
     let extractedRaw = fastExtractFields(userMessage, nextField);
 
-    // If fast extraction failed, fall back to OpenAI
+    // ==================================================
+    // Extraction cache lookup
+    // ==================================================
+
+    const extractionCacheKey = `salesbot:extract:${hashMessage(userMessage)}`;
+
     if (!extractedRaw || Object.keys(extractedRaw).length === 0) {
-      extractedRaw = await extractLeadData(openai, session, nextField);
+
+      let cachedExtraction = null;
+
+      if (redis) {
+        const cached = await redis.get(extractionCacheKey);
+        if (cached) {
+          try {
+            cachedExtraction = JSON.parse(cached);
+          } catch {}
+        }
+      }
+
+      if (cachedExtraction) {
+        extractedRaw = cachedExtraction;
+      } else {
+
+        // fallback to OpenAI extraction
+        extractedRaw = await extractLeadData(openai, session, nextField);
+
+        if (redis && extractedRaw) {
+          await redis.setEx(
+            extractionCacheKey,
+            86400,
+            JSON.stringify(extractedRaw)
+          );
+        }
+      }
     }
 
     const extracted = normalizeExtractedFields(extractedRaw || {});
