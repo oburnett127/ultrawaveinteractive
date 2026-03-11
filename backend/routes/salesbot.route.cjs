@@ -62,7 +62,223 @@ const SALESBOT_ALLOWED_TOPICS = [
   "pricing",
   "cost",
   "quote",
+  "web development",
+  "business website",
+  "online store",
+  "marketing website",
+  "redesign",
+  "business online",
+  "grow my business",
+  "company website",
+  "booking website",
+  "portfolio website",
 ];
+
+function isSimpleConfirmation(message) {
+  const text = String(message || "").trim().toLowerCase();
+
+  return [
+    "yes",
+    "yeah",
+    "yep",
+    "yup",
+    "no",
+    "nope",
+    "nah",
+    "ok",
+    "okay",
+    "sure",
+  ].includes(text);
+}
+
+function humanDelayPassed(session) {
+  const MIN_HUMAN_DELAY = 4000; // 4 seconds
+
+  if (!session.startedAt) {
+    session.startedAt = Date.now();
+    return false;
+  }
+
+  return Date.now() - session.startedAt > MIN_HUMAN_DELAY;
+}
+
+function looksHumanMessage(msg) {
+
+  const text = String(msg || "").trim();
+
+  if (text.length < 2) return false;
+
+  if (/^[a-zA-Z]+$/.test(text) && text.length < 3) {
+    return false;
+  }
+
+  return true;
+}
+
+function looksLikeBotOrSpam(message) {
+  const text = String(message || "").trim();
+
+  if (!text) return true;
+
+  if (text.length > 1000) return true;
+
+  if ((text.match(/https?:\/\//gi) || []).length >= 2) return true;
+
+  if (/(casino|viagra|crypto pump|forex signal|seo service|backlinks)/i.test(text)) {
+    return true;
+  }
+
+  if (/<script|<\/script>|javascript:/i.test(text)) {
+    return true;
+  }
+
+  if (/^[\W_]+$/.test(text)) {
+    return true;
+  }
+
+  return false;
+}
+
+function looksLikeLeadAnswer(message, nextField) {
+  const text = String(message || "").trim();
+
+  if (!text || !nextField) return false;
+
+  if (isSimpleConfirmation(text)) return true;
+
+  if (nextField === "name") {
+    return /^[A-Za-z]+(?:\s+[A-Za-z]+){0,2}$/.test(text);
+  }
+
+  if (nextField === "email") {
+    return /[^\s@]+@[^\s@]+\.[^\s@]+/.test(text);
+  }
+
+  if (nextField === "phone") {
+    return /(\+?\d[\d\s\-\(\)]{7,}\d)/.test(text);
+  }
+
+  if (nextField === "company") {
+    return text.length >= 2 && text.length <= 120;
+  }
+
+  if (nextField === "projectDetails") {
+    return text.length >= 2;
+  }
+
+  if (nextField === "estimatedBudget") {
+    return /(\$|usd|budget|[0-9,]+)/i.test(text) || text.length >= 2;
+  }
+
+  if (nextField === "timeline") {
+    return /(week|month|asap|soon|days|by|deadline|tomorrow|next)/i.test(text) || text.length >= 2;
+  }
+
+  return false;
+}
+
+function needsAIResponse(userMessage, nextField) {
+
+  const text = String(userMessage || "").toLowerCase();
+
+  // user asked a question
+  if (text.includes("?")) return true;
+
+  // long description
+  if (text.length > 120) return true;
+
+  // project explanation
+  if (/build|design|website|store|platform|app|system/.test(text)) return true;
+
+  // otherwise AI not needed
+  return false;
+}
+
+function matchesAllowedTopic(message) {
+  const text = String(message || "").toLowerCase();
+
+  return SALESBOT_ALLOWED_TOPICS.some((topic) => text.includes(topic));
+}
+
+async function passesGuardrail(openai, userMessage) {
+  const response = await openai.chat.completions.create({
+    model: OPENAI_MODEL,
+    temperature: 0,
+    messages: [
+      {
+        role: "system",
+        content:
+        `
+          You are a classifier for a website sales chatbot.
+
+          Answer YES if the message is any of the following:
+          - about a website, web design, web development, SEO, ecommerce, redesign, or growing a business online
+          - a normal answer to a lead collection question such as:
+            name, email, phone, company, project details, budget, or timeline
+          - a short confirmation or rejection such as:
+            yes, no, yeah, nope, yep, nah
+
+          Answer NO if the message is clearly unrelated, spam, malicious, or bot-like.
+
+          Reply with only YES or NO.
+        `
+      },
+      {
+        role: "user",
+        content: userMessage
+      }
+    ]
+  });
+
+  const text = response.choices?.[0]?.message?.content?.trim().toUpperCase();
+  return text === "YES";
+}
+
+async function evaluateSalesbotGuardrail({
+  openai,
+  userMessage,
+  nextField,
+  isCollectingLead
+}) {
+  const text = String(userMessage || "").trim();
+
+  // =========================
+  // Layer 1: cheap local rules
+  // =========================
+
+  if (looksLikeBotOrSpam(text)) {
+    return { allow: false, reason: "bot_or_spam" };
+  }
+
+  // If we are already collecting lead fields,
+  // allow normal answers without using AI.
+  if (isCollectingLead && looksLikeLeadAnswer(text, nextField)) {
+    return { allow: true, reason: "lead_answer" };
+  }
+
+  // Allow short confirmations during lead collection.
+  if (isCollectingLead && isSimpleConfirmation(text)) {
+    return { allow: true, reason: "simple_confirmation" };
+  }
+
+  // Allow obvious website/business-topic messages.
+  if (matchesAllowedTopic(text)) {
+    return { allow: true, reason: "topic_match" };
+  }
+
+  // =========================
+  // Layer 2: AI guardrail
+  // Only for ambiguous cases
+  // =========================
+
+  const allowedByAI = await passesGuardrail(openai, text);
+
+  if (allowedByAI) {
+    return { allow: true, reason: "ai_guardrail_allow" };
+  }
+
+  return { allow: false, reason: "ai_guardrail_block" };
+}
 
 function hashPrompt(text) {
   return crypto.createHash("sha256").update(text).digest("hex").slice(0, 32);
@@ -100,13 +316,13 @@ async function checkSalesbotAiBudget(redis, sessionKey) {
 }
 
 const FIELD_ORDER = [
-  "name",
-  "email",
-  "phone",
-  "company",
   "projectDetails",
+  "company",
   "estimatedBudget",
   "timeline",
+  "name",
+  "email",
+  "phone"
 ];
 
 const FIELD_PROMPTS = {
@@ -135,9 +351,6 @@ You are Ultrawave Interactive's AI Sales Assistant.
 
 Your goal is to convert visitors into qualified leads.
 
-Field collection order:
-name → email → phone → company → projectDetails → estimatedBudget → timeline
-
 Rules:
 1. Always try to collect lead information.
 2. If a lead field is missing, ask for it.
@@ -148,6 +361,9 @@ Rules:
 7. Do not make promises of any kind to the user.
 8. Users may respond with simple confirmations like: yes, yeah, yep, no, nope, nah. Treat these as valid answers when appropriate and continue the conversation. Do NOT reject these responses.
 9. For projectDetails: Accept short answers. Do not ask follow-up questions. Move on to the next field after receiving a response.
+10. If the message most likely answers the requested field, extract it even if the wording is short or informal.
+11. Never include fields with null values.
+12. Only include fields that appear in the message.
 `
 },
 ]
@@ -352,7 +568,7 @@ Output:
   }
 }
 
-async function generateSalesbotReply(openai, session, nextField) {
+async function generateSalesbotReply(openai, session, nextField, userMessage) {
 
   const messages = [
     {
@@ -372,13 +588,21 @@ Only ask ONE question at a time.
       ? [{ role: "system", content: "Conversation summary:\n" + session.summary }]
       : []),
 
-    ...session.messages,
-
     {
-      role: "system",
-      content: `The next missing field is "${nextField}".`
-    },
+        role: "system",
+        content: `
+          You are Ultrawave Interactive's AI assistant.
 
+          Collected lead data:
+          ${JSON.stringify(session.lead, null, 2)}
+
+          The next field to collect is: ${nextField}.
+          `
+    },
+    {
+      role: "user",
+      content: userMessage
+    },
     {
       role: "system",
       content: FIELD_PROMPTS[nextField] || `Ask for the "${nextField}" field next.`
@@ -678,31 +902,7 @@ router.post("/", async (req, res) => {
     if (!userMessage) {
       return res.status(400).json({ ok: false, error: "Message is required." });
     }
-
-    // ==================================================
-    // 1) Guardrail before expensive AI work
-    // ==================================================
-    let allowed = true;
-
-    /* If we are actively collecting lead fields, skip the guardrail entirely. */
-      if (!nextField) {
-        allowed = SALESBOT_ALLOWED_TOPICS.some((t) =>
-        userMessage.toLowerCase().includes(t)
-      );
-
-      if (!allowed) {
-        allowed = await passesGuardrail(openai, userMessage);
-      }
-
-      if (!allowed) {
-        return res.json({
-          ok: true,
-          reply:
-            "I'm here to help with website projects and growing your business online. Could you tell me about the website you're looking to build?",
-          latency_ms: Date.now() - started,
-        });
-      }
-    }
+  } catch(err) {}
 
     // ==================================================
     // 2) Cheap stage-1 local routing
@@ -751,6 +951,36 @@ router.post("/", async (req, res) => {
         summary: "",
         updatedAt: Date.now()
       };
+    }
+
+    // ==================================================
+    // 4.1) Determine next field
+    // ==================================================
+    let nextField = getNextField(session.lead);
+    const isCollectingLead = Boolean(nextField);
+
+    console.log("session.lead is", session.lead);
+    console.log("nextField is", nextField);
+
+    // ==================================================
+    // 4.2) Guardrail BEFORE expensive AI work
+    // ==================================================
+    const guardrailResult = await evaluateSalesbotGuardrail({
+      openai,
+      userMessage,
+      nextField,
+      isCollectingLead
+    });
+
+    console.log("[Salesbot] Guardrail:", guardrailResult);
+
+    if (!guardrailResult.allow) {
+      return res.json({
+        ok: true,
+        reply:
+          "I'm here to help with website projects and growing your business online. Could you tell me about the website you're looking to build?",
+        latency_ms: Date.now() - started,
+      });
     }
 
     // ==================================================
@@ -816,7 +1046,7 @@ router.post("/", async (req, res) => {
     // ==================================================
     // 8) Determine next field
     // ==================================================
-    let nextField = getNextField(session.lead);
+    nextField = getNextField(session.lead);
 
     console.log('session.lead is ', session.lead);
     console.log('nextField is ', nextField);
@@ -992,16 +1222,41 @@ router.post("/", async (req, res) => {
     // ==================================================
     // 13.4) Generate conversational reply
     // ==================================================
+    let reply = generateLeadQuestion(latestNextField, session.lead);
 
-    let reply = await generateSalesbotReply(openai, session, latestNextField);
+    if (!reply || needsAIResponse(userMessage, latestNextField)) {
+      const aiAllowed = allowAIConversation(session.lead);
+
+      if (!aiAllowed) {
+        reply = "Thanks! Could you tell me a little more about the website you want built?";
+      } else {
+
+        if (!humanDelayPassed(session)) {
+          return res.json({
+            ok: true,
+            reply:
+              "Thanks for your message! Tell me a bit about the website you'd like to build.",
+          });
+        }
+
+        if (!looksHumanMessage(userMessage)) {
+          return res.json({
+            ok: true,
+            reply:
+              "Could you tell me a little more about the website you want built?"
+          });
+        }
+
+        reply = await generateSalesbotReply(
+          openai,
+          session,
+          latestNextField,
+          userMessage
+        );
+      }
+    }
 
     reply = String(reply || "").trim() || "Could you share a bit more so I can help?";
-
-    session.lead = mergeLeadData(session.lead, extracted);
-    session.lead = coerceLeadTypes(session.lead);
-    session.lead = sanitizeLeadFields(session.lead);
-
-    console.log("EXTRACTED:", extracted);
 
     // ==================================================
     // Update existing lead with new fields
