@@ -35,11 +35,11 @@ const MAX_RECENT_MESSAGES = 6;
 
 const REQUIRED_FIELDS = [
   "projectDetails",
-  "email",
-  "name",
-  "phone",
   "estimatedBudget",
   "timeline",
+  "name",
+  "email",
+  "phone"
 ];
 
 const SALESBOT_ALLOWED_TOPICS = [
@@ -89,6 +89,48 @@ function isSimpleConfirmation(message) {
     "okay",
     "sure",
   ].includes(text);
+}
+
+function allowAIConversation(lead) {
+  return Boolean(
+    lead &&
+    lead.name &&
+    lead.email &&
+    lead.phone &&
+    lead.company &&
+    lead.projectDetails
+  );
+}
+
+function generateLeadQuestion(nextField, lead) {
+  const stepIndex = FIELD_ORDER.indexOf(nextField) + 1;
+  const totalSteps = FIELD_ORDER.length;
+
+  const prefix = `Step ${stepIndex} of ${totalSteps}: `;
+
+  switch (nextField) {
+
+    case "projectDetails":
+      return prefix + "What kind of website or project are you looking to build?";
+
+    case "company":
+      return prefix + "What business or company is this for?";
+
+    case "estimatedBudget":
+      return prefix + "Do you have a rough budget in mind for the project?";
+
+    case "timeline":
+      return prefix + "When would you ideally like the project completed?";
+
+    case "name":
+      return prefix + "Great! What is your name?";
+
+    case "email":
+      return prefix + "What is the best email address to contact you?";
+
+    case "phone":
+      return prefix + "What phone number is best for project communication?";
+  }
 }
 
 function humanDelayPassed(session) {
@@ -208,7 +250,7 @@ async function passesGuardrail(openai, userMessage) {
       {
         role: "system",
         content:
-        `
+          `
           You are a classifier for a website sales chatbot.
 
           Answer YES if the message is any of the following:
@@ -365,7 +407,7 @@ Rules:
 11. Never include fields with null values.
 12. Only include fields that appear in the message.
 `
-},
+  },
 ]
 
 // ======================================================
@@ -589,8 +631,8 @@ Only ask ONE question at a time.
       : []),
 
     {
-        role: "system",
-        content: `
+      role: "system",
+      content: `
           You are Ultrawave Interactive's AI assistant.
 
           Collected lead data:
@@ -892,17 +934,16 @@ function fastExtractFields(userMessage, nextField) {
 // ROUTE
 // ======================================================
 router.post("/", async (req, res) => {
-  const started = Date.now();
+    const started = Date.now();
 
-  try {
-    const userMessage = req.body?.message
-      ? sanitizeSalesbotMessage(String(req.body.message))
-      : "";
+    try {
+      const userMessage = req.body?.message
+        ? sanitizeSalesbotMessage(String(req.body.message))
+        : "";
 
-    if (!userMessage) {
-      return res.status(400).json({ ok: false, error: "Message is required." });
-    }
-  } catch(err) {}
+      if (!userMessage) {
+        return res.status(400).json({ ok: false, error: "Message is required." });
+      }
 
     // ==================================================
     // 2) Cheap stage-1 local routing
@@ -928,17 +969,17 @@ router.post("/", async (req, res) => {
       ? await getSession(redis, sessionKey)
       : null;
 
-    if ( !session ||
+    if (!session ||
       typeof session !== "object" ||
-      Array.isArray(session.messages) === false ) {
-        session = {
-          messages: [],
-          lead: {},
-          leadId: null,
-          summary: "",
-          updatedAt: Date.now()
-          }
-      };
+      Array.isArray(session.messages) === false) {
+      session = {
+        messages: [],
+        lead: {},
+        leadId: null,
+        summary: "",
+        updatedAt: Date.now()
+      }
+    };
 
     // ==================================================
     // 4) Conversation timeout
@@ -1121,10 +1162,10 @@ router.post("/", async (req, res) => {
     // ==================================================
     if (routeType === "ack") {
       const localReply = nextField === "projectDetails"
-          ? "Great! Could you tell me a little about the website or project you want built?"
-          : `Got it 👍 Could you tell me your ${nextField
-              .replace(/([A-Z])/g, " $1")
-              .toLowerCase()}?`;
+        ? "Great! Could you tell me a little about the website or project you want built?"
+        : `Got it 👍 Could you tell me your ${nextField
+          .replace(/([A-Z])/g, " $1")
+          .toLowerCase()}?`;
 
       session.messages.push({
         role: "assistant",
@@ -1328,7 +1369,7 @@ router.post("/", async (req, res) => {
     // 15) Duplicate-ask guard
     // ==================================================
 
-   if (latestNextField && alreadyAsked(session, latestNextField)) {
+    if (latestNextField && alreadyAsked(session, latestNextField)) {
       reply = `Got it 👍 Could you tell me your ${latestNextField
         .replace(/([A-Z])/g, " $1")
         .toLowerCase()}?`;
@@ -1368,13 +1409,13 @@ router.post("/", async (req, res) => {
       lead: session.lead,
       latency_ms: Date.now() - started,
     });
-  } catch (err) {
-    console.error("[Salesbot] Unhandled error:", err);
-    return res.status(500).json({
-      ok: false,
-      error: "Internal server error",
-    });
-  }
-});
+} catch (err) {
+  console.error("[Salesbot] Unhandled error:", err);
+  return res.status(500).json({
+    ok: false,
+    error: "Internal server error",
+  });
+}
+})
 
 module.exports = router;
