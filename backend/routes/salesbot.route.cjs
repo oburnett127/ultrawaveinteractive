@@ -33,13 +33,22 @@ const SESSION_TIMEOUT_MS = 30 * 60 * 1000;
 const MAX_MESSAGES_BEFORE_SUMMARY = 10;
 const MAX_RECENT_MESSAGES = 6;
 
-const REQUIRED_FIELDS = [
+const FIELD_ORDER = [
   "projectDetails",
+  "company",
   "estimatedBudget",
   "timeline",
   "name",
   "email",
   "phone"
+];
+
+const REQUIRED_FIELDS = [
+  "projectDetails",
+  "estimatedBudget",
+  "timeline",
+  "name",
+  "email"
 ];
 
 const SALESBOT_ALLOWED_TOPICS = [
@@ -91,6 +100,127 @@ function isSimpleConfirmation(message) {
   ].includes(text);
 }
 
+const FIELD_PROMPTS = {
+  name: "Ask for the user's name.",
+  email: "Ask for the best email address to contact them.",
+  phone: "Ask for their phone number for project communication.",
+  company: "Ask for the name of their business or company.",
+  projectDetails: "Ask them to describe the website or project they want built.",
+  estimatedBudget: "Ask for their estimated budget for the project.",
+  timeline: "Ask when they would like the project completed."
+};
+
+const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
+const OPENAI_MODEL = process.env.OPENAI_MODEL || "gpt-4o-mini";
+
+const openai = new OpenAI({ apiKey: OPENAI_API_KEY });
+
+// ======================================================
+// SYSTEM PROMPT
+// ======================================================
+const messages = [
+  {
+    role: "system",
+    content: `
+You are Ultrawave Interactive's AI Sales Assistant.
+
+Your goal is to convert visitors into qualified leads.
+
+Rules:
+1. Always try to collect lead information.
+2. If a lead field is missing, ask for it.
+3. Keep responses short and friendly.
+4. Do not chat endlessly about unrelated topics.
+5. If the user asks unrelated questions, briefly answer once and then return to collecting lead information.
+6. Do not ask the same question more than once.
+7. Do not make promises of any kind to the user.
+8. Users may respond with simple confirmations like: yes, yeah, yep, no, nope, nah. Treat these as valid answers when appropriate and continue the conversation. Do NOT reject these responses.
+9. For projectDetails: Accept short answers. Do not ask follow-up questions. Move on to the next field after receiving a response.
+10. If the message most likely answers the requested field, extract it even if the wording is short or informal.
+11. Never include fields with null values.
+12. Only include fields that appear in the message.
+`
+  },
+]
+
+const SALESBOT_SCHEMA = {
+  type: "object",
+  properties: {
+    intent: {
+      type: "string",
+      enum: ["general", "lead_info", "project_details"]
+    },
+    lead: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        name: {
+          type: "string",
+          minLength: 1,
+          description: "The user's full name"
+        },
+        email: {
+          type: "string",
+          minLength: 3,
+          description: "The user's email address for contacting them"
+        },
+        phone: {
+          type: "string",
+          minLength: 7,
+          description: "The user's phone number"
+        },
+        company: {
+          type: "string",
+          description: "The name of the user's company or business"
+        },
+        projectDetails: {
+          type: "string",
+          description: "Description of the website or project the user wants built"
+        },
+        estimatedBudget: {
+          type: "string",
+          description: "The user's estimated project budget"
+        },
+        timeline: {
+          type: "string",
+          description: "When the user would like the project completed"
+        }
+      }
+    },
+    reply: { type: "string" }
+  },
+  required: ["intent", "lead", "reply"]
+};
+
+const FUNCTION_DEFINITION = {
+  name: "extract_lead",
+  description: "Extract lead information from the conversation",
+  parameters: {
+    type: "object",
+    properties: {
+      name: { type: "string" },
+      fullName: { type: "string" },
+      firstName: { type: "string" },
+      lastName: { type: "string" },
+
+      email: { type: "string" },
+      phone: { type: "string" },
+      company: { type: "string" },
+
+      projectDetails: { type: "string" },
+      projectDescription: { type: "string" },
+      projectGoals: { type: "string" },
+      goals: { type: "string" },
+      details: { type: "string" },
+      project: { type: "string" },
+      websiteGoals: { type: "string" },
+
+      estimatedBudget: { type: "string" },
+      timeline: { type: "string" },
+    },
+  },
+};
+
 function allowAIConversation(lead) {
   return Boolean(
     lead &&
@@ -134,14 +264,36 @@ function generateLeadQuestion(nextField, lead) {
 }
 
 function humanDelayPassed(session) {
+
   const MIN_HUMAN_DELAY = 4000; // 4 seconds
+  const MIN_MESSAGES = 2;
 
   if (!session.startedAt) {
     session.startedAt = Date.now();
     return false;
   }
 
-  return Date.now() - session.startedAt > MIN_HUMAN_DELAY;
+  const elapsed = Date.now() - session.startedAt;
+  const messageCount = Array.isArray(session.messages)
+    ? session.messages.filter(m => m.role === "user").length
+    : 0;
+
+  return elapsed > MIN_HUMAN_DELAY && messageCount >= MIN_MESSAGES;
+}
+
+function messageBurstDetected(session) {
+
+  if (!Array.isArray(session.messages)) return false;
+
+  const last = session.messages.slice(-3);
+
+  if (last.length < 3) return false;
+
+  const timestamps = last.map(m => m.ts || 0);
+
+  return (
+    timestamps[2] - timestamps[0] < 800 // 3 messages < 800ms
+  );
 }
 
 function looksHumanMessage(msg) {
@@ -336,13 +488,39 @@ function classifyMessage(message) {
   return "complex";
 }
 
+function isFilled(value) {
+  if (value === null || value === undefined) return false;
+
+  if (typeof value === "string") {
+    const v = value.trim().toLowerCase();
+
+    if (!v) return false;
+
+    if (v === "n/a" || v === "none" || v === "unknown") return false;
+
+    return true;
+  }
+
+  return true;
+}
+
 function getNextField(lead) {
+
+  if (!lead || typeof lead !== "object") {
+    return FIELD_ORDER[0];
+  }
+
   for (const field of FIELD_ORDER) {
-    if (!lead[field]) {
+
+    const value = lead[field];
+
+    if (!isFilled(value)) {
       return field;
     }
+
   }
-  return null;
+
+  return null; // lead complete
 }
 
 async function checkSalesbotAiBudget(redis, sessionKey) {
@@ -357,94 +535,6 @@ async function checkSalesbotAiBudget(redis, sessionKey) {
   return count <= LIMIT;
 }
 
-const FIELD_ORDER = [
-  "projectDetails",
-  "company",
-  "estimatedBudget",
-  "timeline",
-  "name",
-  "email",
-  "phone"
-];
-
-const FIELD_PROMPTS = {
-  name: "Ask for the user's name.",
-  email: "Ask for the best email address to contact them.",
-  phone: "Ask for their phone number for project communication.",
-  company: "Ask for the name of their business or company.",
-  projectDetails: "Ask them to describe the website or project they want built.",
-  estimatedBudget: "Ask for their estimated budget for the project.",
-  timeline: "Ask when they would like the project completed."
-};
-
-const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
-const OPENAI_MODEL = process.env.OPENAI_MODEL || "gpt-4o-mini";
-
-const openai = new OpenAI({ apiKey: OPENAI_API_KEY });
-
-// ======================================================
-// SYSTEM PROMPT
-// ======================================================
-const messages = [
-  {
-    role: "system",
-    content: `
-You are Ultrawave Interactive's AI Sales Assistant.
-
-Your goal is to convert visitors into qualified leads.
-
-Rules:
-1. Always try to collect lead information.
-2. If a lead field is missing, ask for it.
-3. Keep responses short and friendly.
-4. Do not chat endlessly about unrelated topics.
-5. If the user asks unrelated questions, briefly answer once and then return to collecting lead information.
-6. Do not ask the same question more than once.
-7. Do not make promises of any kind to the user.
-8. Users may respond with simple confirmations like: yes, yeah, yep, no, nope, nah. Treat these as valid answers when appropriate and continue the conversation. Do NOT reject these responses.
-9. For projectDetails: Accept short answers. Do not ask follow-up questions. Move on to the next field after receiving a response.
-10. If the message most likely answers the requested field, extract it even if the wording is short or informal.
-11. Never include fields with null values.
-12. Only include fields that appear in the message.
-`
-  },
-]
-
-// ======================================================
-// FUNCTION DEFINITION
-// ======================================================
-const FUNCTION_DEFINITION = {
-  name: "extract_lead",
-  description: "Extract lead information from the conversation",
-  parameters: {
-    type: "object",
-    properties: {
-      name: { type: "string" },
-      fullName: { type: "string" },
-      firstName: { type: "string" },
-      lastName: { type: "string" },
-
-      email: { type: "string" },
-      phone: { type: "string" },
-      company: { type: "string" },
-
-      projectDetails: { type: "string" },
-      projectDescription: { type: "string" },
-      projectGoals: { type: "string" },
-      goals: { type: "string" },
-      details: { type: "string" },
-      project: { type: "string" },
-      websiteGoals: { type: "string" },
-
-      estimatedBudget: { type: "string" },
-      timeline: { type: "string" },
-    },
-  },
-};
-
-// ======================================================
-// HELPERS
-// ======================================================
 function hashMessage(msg) {
   return crypto
     .createHash("sha256")
@@ -453,7 +543,6 @@ function hashMessage(msg) {
 }
 
 async function passesGuardrail(openai, message) {
-
   const lower = message.toLowerCase();
 
   // quick keyword allow-list
@@ -484,55 +573,6 @@ async function passesGuardrail(openai, message) {
   return answer === "YES";
 }
 
-const SALESBOT_SCHEMA = {
-  type: "object",
-  properties: {
-    intent: {
-      type: "string",
-      enum: ["general", "lead_info", "project_details"]
-    },
-    lead: {
-      type: "object",
-      additionalProperties: false,
-      properties: {
-        name: {
-          type: "string",
-          minLength: 1,
-          description: "The user's full name"
-        },
-        email: {
-          type: "string",
-          minLength: 3,
-          description: "The user's email address for contacting them"
-        },
-        phone: {
-          type: "string",
-          minLength: 7,
-          description: "The user's phone number"
-        },
-        company: {
-          type: "string",
-          description: "The name of the user's company or business"
-        },
-        projectDetails: {
-          type: "string",
-          description: "Description of the website or project the user wants built"
-        },
-        estimatedBudget: {
-          type: "string",
-          description: "The user's estimated project budget"
-        },
-        timeline: {
-          type: "string",
-          description: "When the user would like the project completed"
-        }
-      }
-    },
-    reply: { type: "string" }
-  },
-  required: ["intent", "lead", "reply"]
-};
-
 async function extractLeadData(openai, session, nextField) {
 
   const messages = [
@@ -550,13 +590,13 @@ projectDetails
 estimatedBudget
 timeline
 
-Rules:
+• Rules:
 
-• Extract any field value present in the message.
-• Only include fields that exist in the message.
+• Only extract the field that corresponds to the user's message.
+• Prefer extracting the field currently being collected: ${nextField}.
+• Never include fields that do not appear in the message.
 • Never include null fields.
-• If the message contains one or two words that look like a human name,
-  extract it as the "name" field.
+• If the message is a company or business name, extract it as "company", not "name".
 
 Examples:
 
@@ -869,7 +909,7 @@ function tryExtractPhoneFallback(userMessage, sessionLead) {
 // ⭐ BUDGET FALLBACK EXTRACTOR (CRITICAL)
 // ======================================================
 function tryExtractBudgetFallback(userMessage, sessionLead) {
-  if (sessionLead.estimatedBudget) return null;
+  if (sessionLead?.estimatedBudget) return null;
 
   const msg = userMessage.toLowerCase();
 
@@ -900,31 +940,28 @@ function tryExtractBudgetFallback(userMessage, sessionLead) {
   return `$${Math.round(num).toLocaleString()}`;
 }
 
-function fastExtractFields(userMessage, nextField) {
-  const text = userMessage.trim();
+function fastExtractFields(message, nextField) {
+
   const extracted = {};
 
-  // Name detection (1–3 words)
   if (nextField === "name") {
-    const nameMatch = text.match(/^[A-Za-z]+(?:\s+[A-Za-z]+){0,2}$/);
-    if (nameMatch) {
-      extracted.name = text;
-      return extracted;
-    }
+    const name = tryExtractNameFallback(message);
+    if (name) extracted.name = name;
   }
 
-  // Email detection
-  const emailMatch = text.match(/[^\s@]+@[^\s@]+\.[^\s@]+/);
-  if (emailMatch) {
-    extracted.email = emailMatch[0];
-    return extracted;
+  if (nextField === "email") {
+    const email = tryExtractEmailFallback(message);
+    if (email) extracted.email = email;
   }
 
-  // Phone detection
-  const phoneMatch = text.match(/(\+?\d[\d\s\-\(\)]{7,}\d)/);
-  if (phoneMatch) {
-    extracted.phone = phoneMatch[0];
-    return extracted;
+  if (nextField === "phone") {
+    const phone = tryExtractPhoneFallback(message);
+    if (phone) extracted.phone = phone;
+  }
+
+  if (nextField === "estimatedBudget") {
+    const budget = tryExtractBudgetFallback(message);
+    if (budget) extracted.estimatedBudget = budget;
   }
 
   return extracted;
@@ -977,9 +1014,14 @@ router.post("/", async (req, res) => {
         lead: {},
         leadId: null,
         summary: "",
+        startedAt: Date.now(),
         updatedAt: Date.now()
       }
     };
+
+    if (!session.startedAt) {
+      session.startedAt = Date.now();
+    }
 
     // ==================================================
     // 4) Conversation timeout
@@ -990,6 +1032,7 @@ router.post("/", async (req, res) => {
         lead: {},
         leadId: null,
         summary: "",
+        startedAt: Date.now(),
         updatedAt: Date.now()
       };
     }
@@ -1240,9 +1283,26 @@ router.post("/", async (req, res) => {
       }
     }
 
-    const extracted = normalizeExtractedFields(extractedRaw || {});
+    let extracted = normalizeExtractedFields(extractedRaw || {});
+
+    if (extracted.name && nextField !== "name") {
+      delete extracted.name;
+    }
+
+    if (extracted.company && nextField !== "company") {
+      delete extracted.company;
+    }
+
+    // Prevent company names from being interpreted as human names
+    if (extracted.name && latestNextField !== "name") {
+      delete extracted.name;
+    }
 
     console.log("EXTRACTED:", extracted);
+
+    if (extracted.name && !looksLikeHumanName(extracted.name)) {
+     delete extracted.name;
+    }
 
     // ==================================================
     // 13.2) Merge extracted fields into session lead
@@ -1251,6 +1311,8 @@ router.post("/", async (req, res) => {
     session.lead = mergeLeadData(session.lead, extracted);
     session.lead = coerceLeadTypes(session.lead);
     session.lead = sanitizeLeadFields(session.lead);
+
+    console.log("[Salesbot lead state]", session.lead);
 
     // ==================================================
     // 13.3) Determine the next field AFTER merging data
@@ -1263,16 +1325,25 @@ router.post("/", async (req, res) => {
     // ==================================================
     // 13.4) Generate conversational reply
     // ==================================================
-    let reply = generateLeadQuestion(latestNextField, session.lead);
 
-    if (!reply || needsAIResponse(userMessage, latestNextField)) {
+    let reply = null;
+
+    if (latestNextField) {
+      reply = generateLeadQuestion(latestNextField, session.lead);
+    }
+
+    // Only escalate to AI if there is no template reply
+    if (!reply && needsAIResponse(userMessage, latestNextField)) {
+
       const aiAllowed = allowAIConversation(session.lead);
 
       if (!aiAllowed) {
+
         reply = "Thanks! Could you tell me a little more about the website you want built?";
+
       } else {
 
-        if (!humanDelayPassed(session)) {
+        if (!humanDelayPassed(session) && !session.lead.projectDetails) {
           return res.json({
             ok: true,
             reply:
@@ -1288,13 +1359,23 @@ router.post("/", async (req, res) => {
           });
         }
 
+        if (messageBurstDetected(session)) {
+          return res.json({
+            ok: true,
+            reply:
+              "Could you tell me a little more about the website you want built?"
+          });
+        }
+
         reply = await generateSalesbotReply(
           openai,
           session,
           latestNextField,
           userMessage
         );
+
       }
+
     }
 
     reply = String(reply || "").trim() || "Could you share a bit more so I can help?";
@@ -1325,6 +1406,7 @@ router.post("/", async (req, res) => {
     // 14) Lead complete? save final + notify + clear session
     // ==================================================
     if (isLeadComplete(session.lead)) {
+
       let savedLead = null;
 
       try {
@@ -1346,12 +1428,12 @@ router.post("/", async (req, res) => {
       try {
         if (savedLead) {
           await sendNewLeadEmail(savedLead);
-          await redis.del(sessionKey);
         }
       } catch (err) {
         console.error("[Salesbot] Lead email error:", err);
       }
 
+      // Clear session once
       if (redis) {
         await redis.del(sessionKey);
       }
