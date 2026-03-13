@@ -5,8 +5,7 @@ const OpenAI = require("openai");
 const { getRedis } = require("../lib/redis.cjs");
 const prisma = require("../lib/prisma.cjs");
 const { sendNewLeadEmail } = require("../lib/mailerlead.cjs");
-const { tokensToCostCents } = require("../lib/aiCost.cjs");
-const { reserveCents, refundCents } = require("../lib/aiBudget.cjs");
+const { runSalesbotConversation } = require("../services/runSalesbotConversation.cjs");
 
 //===========================================================================
 /* The salesbot behaves like this
@@ -108,19 +107,6 @@ function isSimpleConfirmation(message) {
     "okay",
     "sure",
   ].includes(text);
-}
-
-function advanceStep(session, extracted) {
-
-  const step = session.currentStep || 0;
-  const field = SALESBOT_STEPS[step];
-
-  if (extracted[field]) {
-    session.lead[field] = extracted[field];
-    session.currentStep = step + 1;
-  }
-
-  return SALESBOT_STEPS[session.currentStep] || null;
 }
 
 const FIELD_PROMPTS = {
@@ -244,17 +230,6 @@ const FUNCTION_DEFINITION = {
   },
 };
 
-function allowAIConversation(lead) {
-  return Boolean(
-    lead &&
-    lead.name &&
-    lead.email &&
-    lead.phone &&
-    lead.company &&
-    lead.projectDetails
-  );
-}
-
 function generateLeadQuestion(nextField, lead) {
   const order = [
     "name",
@@ -280,52 +255,6 @@ function generateLeadQuestion(nextField, lead) {
 
   const step = order.indexOf(nextField) + 1;
   return `Step ${step} of ${order.length}: ${prompts[nextField]}`;
-}
-
-function humanDelayPassed(session) {
-
-  const MIN_HUMAN_DELAY = 4000; // 4 seconds
-  const MIN_MESSAGES = 2;
-
-  if (!session.startedAt) {
-    session.startedAt = Date.now();
-    return false;
-  }
-
-  const elapsed = Date.now() - session.startedAt;
-  const messageCount = Array.isArray(session.messages)
-    ? session.messages.filter(m => m.role === "user").length
-    : 0;
-
-  return elapsed > MIN_HUMAN_DELAY && messageCount >= MIN_MESSAGES;
-}
-
-function messageBurstDetected(session) {
-
-  if (!Array.isArray(session.messages)) return false;
-
-  const last = session.messages.slice(-3);
-
-  if (last.length < 3) return false;
-
-  const timestamps = last.map(m => m.ts || 0);
-
-  return (
-    timestamps[2] - timestamps[0] < 800 // 3 messages < 800ms
-  );
-}
-
-function looksHumanMessage(msg) {
-
-  const text = String(msg || "").trim();
-
-  if (text.length < 2) return false;
-
-  if (/^[a-zA-Z]+$/.test(text) && text.length < 3) {
-    return false;
-  }
-
-  return true;
 }
 
 function looksLikeBotOrSpam(message) {
@@ -387,23 +316,6 @@ function looksLikeLeadAnswer(message, nextField) {
     return /(week|month|asap|soon|days|by|deadline|tomorrow|next)/i.test(text) || text.length >= 2;
   }
 
-  return false;
-}
-
-function needsAIResponse(userMessage, nextField) {
-
-  const text = String(userMessage || "").toLowerCase();
-
-  // user asked a question
-  if (text.includes("?")) return true;
-
-  // long description
-  if (text.length > 120) return true;
-
-  // project explanation
-  if (/build|design|website|store|platform|app|system/.test(text)) return true;
-
-  // otherwise AI not needed
   return false;
 }
 
@@ -507,42 +419,6 @@ function classifyMessage(message) {
   return "complex";
 }
 
-function isFilled(value) {
-  if (value === null || value === undefined) return false;
-
-  if (typeof value === "string") {
-    const v = value.trim().toLowerCase();
-
-    if (!v) return false;
-
-    if (v === "n/a" || v === "none" || v === "unknown") return false;
-
-    return true;
-  }
-
-  return true;
-}
-
-function getNextField(lead) {
-  const fields = [
-    "name",
-    "email",
-    "phone",
-    "company",
-    "projectDetails",
-    "estimatedBudget",
-    "timeline"
-  ];
-
-  for (const field of fields) {
-    if (!lead[field] || String(lead[field]).trim() === "") {
-      return field;
-    }
-  }
-
-  return null;
-}
-
 async function checkSalesbotAiBudget(redis, sessionKey) {
   const key = `salesbot:ai:${sessionKey}`;
   const count = await redis.incr(key);
@@ -553,13 +429,6 @@ async function checkSalesbotAiBudget(redis, sessionKey) {
 
   const LIMIT = 8;
   return count <= LIMIT;
-}
-
-function hashMessage(msg) {
-  return crypto
-    .createHash("sha256")
-    .update(msg.toLowerCase().trim())
-    .digest("hex");
 }
 
 async function passesGuardrail(openai, message) {
@@ -591,106 +460,6 @@ async function passesGuardrail(openai, message) {
   const answer = resp.choices?.[0]?.message?.content?.trim()?.toUpperCase();
 
   return answer === "YES";
-}
-
-function extractFieldWithRegex(message, nextField) {
-
-  const text = String(message || "").trim();
-
-  switch (nextField) {
-
-    case "email": {
-      const m = text.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
-      return m ? { email: m[0] } : {};
-    }
-
-    case "phone": {
-
-      const m = text.match(/^\+?\d[\d\s\-()]{7,}$/);
-
-      if (m) return { phone: m[0] };
-
-      return {};
-    }
-
-    case "estimatedBudget": {
-
-      // Reject phone numbers
-      if (/^\+?\d[\d\s\-()]{6,}$/.test(text.trim())) {
-        return {};
-      }
-
-      const m =
-        text.match(/\$\s?\d+(?:,\d{3})*/i) ||      // $5000
-        text.match(/\b\d+\s?k\b/i) ||              // 5k
-        text.match(/\b\d+\s*(thousand|k)\b/i) ||   // 5 thousand
-        text.match(/\b\d+\s*(to|-)\s*\d+\s*(k|thousand)\b/i);
-
-      if (m) return { estimatedBudget: m[0] };
-
-      return {};
-    }
-
-    case "timeline": {
-
-      const m =
-        text.match(/\b\d+\s*(day|days|week|weeks|month|months)\b/i) ||
-        text.match(/\bwithin\s+\w+\s*(day|days|week|weeks|month|months)\b/i) ||
-        text.match(/\babout\s+\w+\s*(day|days|week|weeks|month|months)\b/i) ||
-        text.match(/\b(asap|soon|immediately)\b/i);
-
-      if (m) return { timeline: m[0] };
-
-      return {};
-    }
-
-    case "company": {
-
-      const cleaned = text.trim();
-
-      if (cleaned.length < 2) return {};
-
-      if (/^\d+$/.test(cleaned)) return {};
-
-      return { company: cleaned };
-    }
-    
-    case "company": {
-
-      const cleaned = text.trim();
-
-      if (cleaned.length < 2) return {};
-
-      if (/^\d+$/.test(cleaned)) return {};
-
-      return { company: cleaned };
-    }
-
-    case "projectDetails": {
-      if (text.length < 10) return {};
-      return { projectDetails: text };
-    }
-
-    default:
-      return {};
-  }
-}
-
-function humanizeReply(field, value) {
-
-  const firstName = value?.split(" ")[0];
-
-  const responses = {
-    name: `Nice to meet you, ${firstName}.`,
-    email: `Great, I'll use ${value} to contact you.`,
-    phone: `Perfect, thanks for sharing your number.`,
-    company: `Got it — ${value}.`,
-    projectDetails: `That sounds like a great project.`,
-    estimatedBudget: `Thanks, that helps us scope the project.`,
-    timeline: `Great, that timeline works well.`
-  };
-
-  return responses[field] || "";
 }
 
 // async function extractLeadData(openai, session, nextField) {
@@ -801,57 +570,6 @@ function humanizeReply(field, value) {
 //   }
 // }
 
-async function generateSalesbotReply(openai, session, nextField, userMessage) {
-
-  const messages = [
-    {
-      role: "system",
-      content: `
-You are Ultrawave Interactive's AI assistant.
-
-Your job is to collect lead information for a website project.
-
-Be friendly, short, and professional.
-
-Only ask ONE question at a time.
-`
-    },
-
-    ...(session.summary
-      ? [{ role: "system", content: "Conversation summary:\n" + session.summary }]
-      : []),
-
-    {
-      role: "system",
-      content: `
-          You are Ultrawave Interactive's AI assistant.
-
-          Collected lead data:
-          ${JSON.stringify(session.lead, null, 2)}
-
-          The next field to collect is: ${nextField}.
-          `
-    },
-    {
-      role: "user",
-      content: userMessage
-    },
-    {
-      role: "system",
-      content: FIELD_PROMPTS[nextField] || `Ask for the "${nextField}" field next.`
-    }
-  ];
-
-  const response = await openai.chat.completions.create({
-    model: OPENAI_MODEL,
-    temperature: 0.4,
-    messages
-  });
-
-  return response.choices?.[0]?.message?.content ||
-    "Could you tell me a little more about your project?";
-}
-
 function sanitizeSalesbotMessage(msg) {
   return msg.replace(/\s+/g, " ").trim().slice(0, 2000);
 }
@@ -884,45 +602,6 @@ async function getSession(redis, key) {
 
 async function saveSession(redis, key, session) {
   await redis.set(key, JSON.stringify(session), { EX: 60 * 60 * 24 });
-}
-
-// ---------- normalization ----------
-function normalizeExtractedFields(extracted) {
-  if (!extracted) return extracted;
-
-  if (!extracted.name) {
-    if (extracted.fullName) extracted.name = extracted.fullName;
-    else if (extracted.firstName && extracted.lastName) {
-      extracted.name = `${extracted.firstName} ${extracted.lastName}`;
-    }
-  }
-
-  if (!extracted.projectDetails) {
-    extracted.projectDetails =
-      extracted.projectDescription ||
-      extracted.project ||
-      extracted.details ||
-      extracted.goals ||
-      extracted.projectGoals ||
-      extracted.websiteGoals ||
-      null;
-  }
-
-  return extracted;
-}
-
-function mergeLeadData(sessionLead, extracted) {
-  Object.entries(extracted).forEach(([k, v]) => {
-    if (v == null) return;
-    if (typeof v === "string") {
-      const cleaned = v.trim();
-      if (!cleaned) return;
-      sessionLead[k] = cleaned;
-      return;
-    }
-    sessionLead[k] = v;
-  });
-  return sessionLead;
 }
 
 function coerceLeadTypes(lead) {
@@ -982,19 +661,6 @@ async function maybeSummarize(openai, session) {
   session.messages = session.messages.slice(-6);
 
   return session;
-}
-
-// ======================================================
-// ⭐ DUPLICATE GUARD
-// ======================================================
-function alreadyAsked(session, field) {
-  const last = session.messages.slice(-6);
-  return last.some(
-    (m) =>
-      m.role === "assistant" &&
-      m.content &&
-      m.content.toLowerCase().includes(field.toLowerCase())
-  );
 }
 
 // ======================================================
@@ -1091,33 +757,6 @@ function tryExtractBudgetFallback(userMessage, sessionLead) {
   return `$${Math.round(num).toLocaleString()}`;
 }
 
-function fastExtractFields(message, nextField) {
-
-  const extracted = {};
-
-  if (nextField === "name") {
-    const name = tryExtractNameFallback(message);
-    if (name) extracted.name = name;
-  }
-
-  if (nextField === "email") {
-    const email = tryExtractEmailFallback(message);
-    if (email) extracted.email = email;
-  }
-
-  if (nextField === "phone") {
-    const phone = tryExtractPhoneFallback(message);
-    if (phone) extracted.phone = phone;
-  }
-
-  if (nextField === "estimatedBudget") {
-    const budget = tryExtractBudgetFallback(message);
-    if (budget) extracted.estimatedBudget = budget;
-  }
-
-  return extracted;
-}
-
 // ======================================================
 // ROUTE
 // ======================================================
@@ -1166,6 +805,7 @@ router.post("/", async (req, res) => {
         leadId: null,
         summary: "",
         currentStep: 0,
+        introShown: false,
         updatedAt: Date.now()
       };
     };
@@ -1184,18 +824,17 @@ router.post("/", async (req, res) => {
         leadId: null,
         summary: "",
         currentStep: 0,
+        introShown: false,
         updatedAt: Date.now()
       };
     }
 
-    // ==================================================
-    // 4.1) Determine next field
-    // ==================================================
-    let nextField = getNextField(session.lead);
-    const isCollectingLead = Boolean(nextField);
+  // ==================================================
+  // 4.1) Determine next field from step engine
+  // ==================================================
 
-    console.log("session.lead is", session.lead);
-    console.log("nextField is", nextField);
+    const nextField = SALESBOT_STEPS[session.currentStep] || null;
+    const isCollectingLead = Boolean(nextField);
 
     // ==================================================
     // 4.2) Guardrail BEFORE expensive AI work
@@ -1281,10 +920,9 @@ router.post("/", async (req, res) => {
     // ==================================================
     // 8) Determine next field
     // ==================================================
-    nextField = getNextField(session.lead);
 
-    console.log('session.lead is ', session.lead);
-    console.log('nextField is ', nextField);
+    // console.log('session.lead is ', session.lead);
+    // console.log('nextField is ', nextField);
 
     // ==================================================
     // 9) Cache lookup BEFORE any expensive AI call
@@ -1385,249 +1023,12 @@ router.post("/", async (req, res) => {
       });
     }
 
-    // ==================================================
-    // 13) Extraction, merge and reply
-    // ==================================================
-    console.log('openai is ', !!openai);
-    console.log('session is ', !!session);
-    console.log('nextField is *** ', nextField);
+    const result = await runSalesbotConversation({
+  session,
+  userMessage
+});
 
-    const normalized = userMessage.trim().toLowerCase();
-
-    if (["no", "nah", "nope"].includes(normalized)) {
-      extractedRaw = {};
-    }
-
-    // ==================================================
-    // Fast deterministic extraction
-    // ==================================================
-
-    let extractedRaw = extractFieldWithRegex(userMessage, nextField);
-
-    // ==================================================
-    // Extraction cache lookup
-    // ==================================================
-
-    const extractionCacheKey = `salesbot:extract:${hashMessage(userMessage)}`;
-
-    if (!extractedRaw || Object.keys(extractedRaw).length === 0) {
-
-      let cachedExtraction = null;
-
-      if (redis) {
-        const cached = await redis.get(extractionCacheKey);
-        if (cached) {
-          try {
-            cachedExtraction = JSON.parse(cached);
-          } catch {}
-        }
-      }
-
-      if (cachedExtraction) {
-        extractedRaw = cachedExtraction;
-      } else {
-
-        // fallback to OpenAI extraction
-        //extractedRaw = await extractLeadData(openai, session, nextField);
-
-        if (redis && extractedRaw) {
-          await redis.setEx(
-            extractionCacheKey,
-            86400,
-            JSON.stringify(extractedRaw)
-          );
-        }
-      }
-    }
-
-    let extracted = normalizeExtractedFields(extractedRaw || {});
-
-    const allowedField = nextField;
-
-    for (const key of Object.keys(extracted)) {
-      if (key !== allowedField) {
-        delete extracted[key];
-      }
-    }
-
-    if (extracted.name && nextField !== "name") {
-      delete extracted.name;
-    }
-
-    if (extracted.company && nextField !== "company") {
-      delete extracted.company;
-    }
-
-    // Prevent company names from being interpreted as human names
-    if (extracted.name && latestNextField !== "name") {
-      delete extracted.name;
-    }
-
-    console.log("EXTRACTED:", extracted);
-
-    if (extracted.name && !looksLikeHumanName(extracted.name)) {
-     delete extracted.name;
-    }
-
-    // ==================================================
-    // 13.2) Merge extracted fields into session lead
-    // ==================================================
-
-    //session.lead = mergeLeadData(session.lead, extracted);
-    session.lead = coerceLeadTypes(session.lead);
-    session.lead = sanitizeLeadFields(session.lead);
-
-    console.log("[Salesbot lead state]", session.lead);
-
-    // ==================================================
-    // 13.3) Determine the next field AFTER merging data
-    // ==================================================
-
-    //const latestNextField = getNextField(session.lead);
-
-    console.log("latestNextField is", latestNextField);
-
-    // ==================================================
-    // 13.4) Generate conversational reply
-    // ==================================================
-
-    let reply = null;
-
-    if (latestNextField) {
-      const latestNextField = advanceStep(session, extracted);
-
-      let reply = generateLeadQuestion(latestNextField, session.lead);
-      //reply = generateLeadQuestion(latestNextField, session.lead);
-    }
-
-    // Only escalate to AI if there is no template reply
-    if (!reply && needsAIResponse(userMessage, latestNextField)) {
-
-      const aiAllowed = allowAIConversation(session.lead);
-
-      if (!aiAllowed) {
-
-        reply = "Thanks! Could you tell me a little more about the website you want built?";
-
-      } else {
-
-        if (!humanDelayPassed(session) && !session.lead.projectDetails) {
-          return res.json({
-            ok: true,
-            reply:
-              "Thanks for your message! Tell me a bit about the website you'd like to build.",
-          });
-        }
-
-        if (!looksHumanMessage(userMessage)) {
-          return res.json({
-            ok: true,
-            reply:
-              "Could you tell me a little more about the website you want built?"
-          });
-        }
-
-        if (messageBurstDetected(session)) {
-          return res.json({
-            ok: true,
-            reply:
-              "Could you tell me a little more about the website you want built?"
-          });
-        }
-
-        reply = await generateSalesbotReply(
-          openai,
-          session,
-          latestNextField,
-          userMessage
-        );
-
-      }
-
-    }
-
-    reply = String(reply || "").trim() || "Could you share a bit more so I can help?";
-
-    // ==================================================
-    // Update existing lead with new fields
-    // ==================================================
-
-    if (session.leadId) {
-      try {
-        await prisma.lead.update({
-          where: { id: session.leadId },
-          data: {
-            name: session.lead.name || null,
-            phone: session.lead.phone || null,
-            company: session.lead.company || null,
-            projectDetails: session.lead.projectDetails || null,
-            estimatedBudget: session.lead.estimatedBudget || null,
-            timeline: session.lead.timeline || null,
-          },
-        });
-      } catch (err) {
-        console.error("[Salesbot] Lead update error:", err);
-      }
-    }
-
-    // ==================================================
-    // 14) Lead complete? save final + notify + clear session
-    // ==================================================
-    if (isLeadComplete(session.lead)) {
-
-      let savedLead = null;
-
-      try {
-        savedLead = await prisma.lead.create({
-          data: {
-            name: session.lead.name,
-            email: session.lead.email,
-            phone: session.lead.phone,
-            company: session.lead.company || null,
-            projectDetails: session.lead.projectDetails,
-            estimatedBudget: session.lead.estimatedBudget,
-            timeline: session.lead.timeline || null,
-          },
-        });
-      } catch (err) {
-        console.error("[Salesbot] Lead save error:", err);
-      }
-
-      try {
-        if (savedLead) {
-          await sendNewLeadEmail(savedLead);
-        }
-      } catch (err) {
-        console.error("[Salesbot] Lead email error:", err);
-      }
-
-      // Clear session once
-      if (redis) {
-        await redis.del(sessionKey);
-      }
-
-      return res.json({
-        ok: true,
-        reply:
-          "Awesome! Thanks for sharing those details. Our team will review your project and reach out shortly to discuss the next steps 🚀",
-        lead: session.lead,
-        latency_ms: Date.now() - started,
-      });
-    }
-
-    // ==================================================
-    // 15) Duplicate-ask guard
-    // ==================================================
-
-    if (
-      latestNextField &&
-      !session.lead[latestNextField] &&
-      alreadyAsked(session, latestNextField)
-    ) {
-      reply = `Got it 👍 Could you tell me your ${latestNextField
-        .replace(/([A-Z])/g, " $1")
-        .toLowerCase()}?`;
-    }
+let reply = result.reply;   
 
     // ==================================================
     // 16) Save assistant message + trim session
