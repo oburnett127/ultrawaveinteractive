@@ -51,6 +51,16 @@ const REQUIRED_FIELDS = [
   "email"
 ];
 
+const SALESBOT_STEPS = [
+  "name",
+  "email",
+  "phone",
+  "company",
+  "projectDetails",
+  "estimatedBudget",
+  "timeline"
+];
+
 const SALESBOT_ALLOWED_TOPICS = [
   "website",
   "web design",
@@ -98,6 +108,19 @@ function isSimpleConfirmation(message) {
     "okay",
     "sure",
   ].includes(text);
+}
+
+function advanceStep(session, extracted) {
+
+  const step = session.currentStep || 0;
+  const field = SALESBOT_STEPS[step];
+
+  if (extracted[field]) {
+    session.lead[field] = extracted[field];
+    session.currentStep = step + 1;
+  }
+
+  return SALESBOT_STEPS[session.currentStep] || null;
 }
 
 const FIELD_PROMPTS = {
@@ -233,34 +256,30 @@ function allowAIConversation(lead) {
 }
 
 function generateLeadQuestion(nextField, lead) {
-  const stepIndex = FIELD_ORDER.indexOf(nextField) + 1;
-  const totalSteps = FIELD_ORDER.length;
+  const order = [
+    "name",
+    "email",
+    "phone",
+    "company",
+    "projectDetails",
+    "estimatedBudget",
+    "timeline"
+  ];
 
-  const prefix = `Step ${stepIndex} of ${totalSteps}: `;
+  const prompts = {
+    name: "Great! Let's get a few quick details so we can plan your project. What is your name?",
+    email: "Excellent. What is the best email address to contact you so we can send you project details and next steps?",
+    phone: "Wonderful. What is the best phone number to reach you in case we need to clarify anything quickly?",
+    company: "What business or company is this for?",
+    projectDetails: "Could you describe the website or project you want built?",
+    estimatedBudget: "Do you have a rough budget in mind for the project?",
+    timeline: "When would you ideally like the project completed?"
+  };
 
-  switch (nextField) {
+  if (!nextField) return null;
 
-    case "projectDetails":
-      return prefix + "What kind of website or project are you looking to build?";
-
-    case "company":
-      return prefix + "What business or company is this for?";
-
-    case "estimatedBudget":
-      return prefix + "Do you have a rough budget in mind for the project?";
-
-    case "timeline":
-      return prefix + "When would you ideally like the project completed?";
-
-    case "name":
-      return prefix + "Great! What is your name?";
-
-    case "email":
-      return prefix + "What is the best email address to contact you?";
-
-    case "phone":
-      return prefix + "What phone number is best for project communication?";
-  }
+  const step = order.indexOf(nextField) + 1;
+  return `Step ${step} of ${order.length}: ${prompts[nextField]}`;
 }
 
 function humanDelayPassed(session) {
@@ -505,22 +524,23 @@ function isFilled(value) {
 }
 
 function getNextField(lead) {
+  const fields = [
+    "name",
+    "email",
+    "phone",
+    "company",
+    "projectDetails",
+    "estimatedBudget",
+    "timeline"
+  ];
 
-  if (!lead || typeof lead !== "object") {
-    return FIELD_ORDER[0];
-  }
-
-  for (const field of FIELD_ORDER) {
-
-    const value = lead[field];
-
-    if (!isFilled(value)) {
+  for (const field of fields) {
+    if (!lead[field] || String(lead[field]).trim() === "") {
       return field;
     }
-
   }
 
-  return null; // lead complete
+  return null;
 }
 
 async function checkSalesbotAiBudget(redis, sessionKey) {
@@ -573,82 +593,213 @@ async function passesGuardrail(openai, message) {
   return answer === "YES";
 }
 
-async function extractLeadData(openai, session, nextField) {
+function extractFieldWithRegex(message, nextField) {
 
-  const messages = [
-    {
-      role: "system",
-      content: `
-You extract structured lead data from user messages.
+  const text = String(message || "").trim();
 
-Fields:
-name
-email
-phone
-company
-projectDetails
-estimatedBudget
-timeline
+  switch (nextField) {
 
-• Rules:
-
-• Only extract the field that corresponds to the user's message.
-• Prefer extracting the field currently being collected: ${nextField}.
-• Never include fields that do not appear in the message.
-• Never include null fields.
-• If the message is a company or business name, extract it as "company", not "name".
-
-Examples:
-
-User: Josh Daniels
-Output:
-{ "lead": { "name": "Josh Daniels" } }
-
-User: josh@example.com
-Output:
-{ "lead": { "email": "josh@example.com" } }
-
-User: 555-123-4567
-Output:
-{ "lead": { "phone": "555-123-4567" } }
-`
-    },
-
-    ...(session.summary
-      ? [{ role: "system", content: "Conversation summary:\n" + session.summary }]
-      : []),
-
-    ...session.messages
-  ];
-
-  const response = await openai.chat.completions.create({
-    model: OPENAI_MODEL,
-    temperature: 0,
-    messages,
-    response_format: {
-      type: "json_schema",
-      json_schema: {
-        name: "salesbot_extract",
-        schema: {
-          type: "object",
-          additionalProperties: false,
-          properties: {
-            lead: SALESBOT_SCHEMA.properties.lead
-          }
-        }
-      }
+    case "email": {
+      const m = text.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+      return m ? { email: m[0] } : {};
     }
-  });
 
-  const content = response.choices?.[0]?.message?.content;
+    case "phone": {
 
-  try {
-    const parsed = JSON.parse(content);
-    return parsed.lead || {};
-  } catch {
-    return {};
+      const m = text.match(/^\+?\d[\d\s\-()]{7,}$/);
+
+      if (m) return { phone: m[0] };
+
+      return {};
+    }
+
+    case "estimatedBudget": {
+
+      // Reject phone numbers
+      if (/^\+?\d[\d\s\-()]{6,}$/.test(text.trim())) {
+        return {};
+      }
+
+      const m =
+        text.match(/\$\s?\d+(?:,\d{3})*/i) ||      // $5000
+        text.match(/\b\d+\s?k\b/i) ||              // 5k
+        text.match(/\b\d+\s*(thousand|k)\b/i) ||   // 5 thousand
+        text.match(/\b\d+\s*(to|-)\s*\d+\s*(k|thousand)\b/i);
+
+      if (m) return { estimatedBudget: m[0] };
+
+      return {};
+    }
+
+    case "timeline": {
+
+      const m =
+        text.match(/\b\d+\s*(day|days|week|weeks|month|months)\b/i) ||
+        text.match(/\bwithin\s+\w+\s*(day|days|week|weeks|month|months)\b/i) ||
+        text.match(/\babout\s+\w+\s*(day|days|week|weeks|month|months)\b/i) ||
+        text.match(/\b(asap|soon|immediately)\b/i);
+
+      if (m) return { timeline: m[0] };
+
+      return {};
+    }
+
+    case "company": {
+
+      const cleaned = text.trim();
+
+      if (cleaned.length < 2) return {};
+
+      if (/^\d+$/.test(cleaned)) return {};
+
+      return { company: cleaned };
+    }
+    
+    case "company": {
+
+      const cleaned = text.trim();
+
+      if (cleaned.length < 2) return {};
+
+      if (/^\d+$/.test(cleaned)) return {};
+
+      return { company: cleaned };
+    }
+
+    case "projectDetails": {
+      if (text.length < 10) return {};
+      return { projectDetails: text };
+    }
+
+    default:
+      return {};
   }
 }
+
+function humanizeReply(field, value) {
+
+  const firstName = value?.split(" ")[0];
+
+  const responses = {
+    name: `Nice to meet you, ${firstName}.`,
+    email: `Great, I'll use ${value} to contact you.`,
+    phone: `Perfect, thanks for sharing your number.`,
+    company: `Got it — ${value}.`,
+    projectDetails: `That sounds like a great project.`,
+    estimatedBudget: `Thanks, that helps us scope the project.`,
+    timeline: `Great, that timeline works well.`
+  };
+
+  return responses[field] || "";
+}
+
+// async function extractLeadData(openai, session, nextField) {
+
+//   const messages = [
+//     {
+//       role: "system",
+//       content: `
+// You extract structured lead data from user messages.
+
+// IMPORTANT EXTRACTION RULES:
+
+// 1. Only extract the field currently being collected: ${nextField}.
+// 2. Never extract any other field.
+// 3. If the message does not answer the current field, return an empty object.
+// 4. Do not guess values.
+// 5. Never map company names to the "name" field.
+// 6. Only extract fields that are explicitly present in the message.
+
+// Field currently being collected:
+// ${nextField}
+
+// Allowed output format:
+
+// {
+//   "lead": {
+//     "${nextField}": "value"
+//   }
+// }
+
+// If the message does not answer the field "${nextField}", return:
+
+// {
+//   "lead": {}
+// }
+
+// Examples:
+
+// User: Josh Daniels
+// Output:
+// { "lead": { "name": "Josh Daniels" } }
+
+// User: josh@example.com
+// Output:
+// { "lead": { "email": "josh@example.com" } }
+
+// User: 555-123-4567
+// Output:
+// { "lead": { "phone": "555-123-4567" } }
+
+// Examples:
+
+// Current field: company
+// User: Technical Solutions
+// Output:
+// { "lead": { "company": "Technical Solutions" } }
+
+// Current field: company
+// User: John Smith
+// Output:
+// { "lead": {} }
+
+// Current field: name
+// User: John Smith
+// Output:
+// { "lead": { "name": "John Smith" } }
+
+// Current field: estimatedBudget
+// User: around $4000
+// Output:
+// { "lead": { "estimatedBudget": "$4000" } }
+// `
+//     },
+
+//     ...(session.summary
+//       ? [{ role: "system", content: "Conversation summary:\n" + session.summary }]
+//       : []),
+
+//     ...session.messages
+//   ];
+
+//   const response = await openai.chat.completions.create({
+//     model: OPENAI_MODEL,
+//     temperature: 0,
+//     messages,
+//     response_format: {
+//       type: "json_schema",
+//       json_schema: {
+//         name: "salesbot_extract",
+//         schema: {
+//           type: "object",
+//           additionalProperties: false,
+//           properties: {
+//             lead: SALESBOT_SCHEMA.properties.lead
+//           }
+//         }
+//       }
+//     }
+//   });
+
+//   const content = response.choices?.[0]?.message?.content;
+
+//   try {
+//     const parsed = JSON.parse(content);
+//     return parsed.lead || {};
+//   } catch {
+//     return {};
+//   }
+// }
 
 async function generateSalesbotReply(openai, session, nextField, userMessage) {
 
@@ -1014,9 +1165,9 @@ router.post("/", async (req, res) => {
         lead: {},
         leadId: null,
         summary: "",
-        startedAt: Date.now(),
+        currentStep: 0,
         updatedAt: Date.now()
-      }
+      };
     };
 
     if (!session.startedAt) {
@@ -1032,7 +1183,7 @@ router.post("/", async (req, res) => {
         lead: {},
         leadId: null,
         summary: "",
-        startedAt: Date.now(),
+        currentStep: 0,
         updatedAt: Date.now()
       };
     }
@@ -1241,11 +1392,17 @@ router.post("/", async (req, res) => {
     console.log('session is ', !!session);
     console.log('nextField is *** ', nextField);
 
+    const normalized = userMessage.trim().toLowerCase();
+
+    if (["no", "nah", "nope"].includes(normalized)) {
+      extractedRaw = {};
+    }
+
     // ==================================================
     // Fast deterministic extraction
     // ==================================================
 
-    let extractedRaw = fastExtractFields(userMessage, nextField);
+    let extractedRaw = extractFieldWithRegex(userMessage, nextField);
 
     // ==================================================
     // Extraction cache lookup
@@ -1271,7 +1428,7 @@ router.post("/", async (req, res) => {
       } else {
 
         // fallback to OpenAI extraction
-        extractedRaw = await extractLeadData(openai, session, nextField);
+        //extractedRaw = await extractLeadData(openai, session, nextField);
 
         if (redis && extractedRaw) {
           await redis.setEx(
@@ -1284,6 +1441,14 @@ router.post("/", async (req, res) => {
     }
 
     let extracted = normalizeExtractedFields(extractedRaw || {});
+
+    const allowedField = nextField;
+
+    for (const key of Object.keys(extracted)) {
+      if (key !== allowedField) {
+        delete extracted[key];
+      }
+    }
 
     if (extracted.name && nextField !== "name") {
       delete extracted.name;
@@ -1308,7 +1473,7 @@ router.post("/", async (req, res) => {
     // 13.2) Merge extracted fields into session lead
     // ==================================================
 
-    session.lead = mergeLeadData(session.lead, extracted);
+    //session.lead = mergeLeadData(session.lead, extracted);
     session.lead = coerceLeadTypes(session.lead);
     session.lead = sanitizeLeadFields(session.lead);
 
@@ -1318,7 +1483,7 @@ router.post("/", async (req, res) => {
     // 13.3) Determine the next field AFTER merging data
     // ==================================================
 
-    const latestNextField = getNextField(session.lead);
+    //const latestNextField = getNextField(session.lead);
 
     console.log("latestNextField is", latestNextField);
 
@@ -1329,7 +1494,10 @@ router.post("/", async (req, res) => {
     let reply = null;
 
     if (latestNextField) {
-      reply = generateLeadQuestion(latestNextField, session.lead);
+      const latestNextField = advanceStep(session, extracted);
+
+      let reply = generateLeadQuestion(latestNextField, session.lead);
+      //reply = generateLeadQuestion(latestNextField, session.lead);
     }
 
     // Only escalate to AI if there is no template reply
@@ -1451,7 +1619,11 @@ router.post("/", async (req, res) => {
     // 15) Duplicate-ask guard
     // ==================================================
 
-    if (latestNextField && alreadyAsked(session, latestNextField)) {
+    if (
+      latestNextField &&
+      !session.lead[latestNextField] &&
+      alreadyAsked(session, latestNextField)
+    ) {
       reply = `Got it 👍 Could you tell me your ${latestNextField
         .replace(/([A-Z])/g, " $1")
         .toLowerCase()}?`;
