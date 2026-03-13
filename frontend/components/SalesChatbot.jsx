@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
-
 import { v4 as uuidv4 } from "uuid";
+import { solvePuzzle } from "../lib/solvePuzzle.js";
 
 export default function SalesChatbot() {
 
@@ -58,13 +58,17 @@ export default function SalesChatbot() {
         localStorage.setItem(sessionKey, sessionId);
       }
 
+      const seed = sessionId;
+
+      const nonce = await solvePuzzle(seed);
+
       const res = await fetch(`${backendUrl}/salesbot`, {
         method: "POST",
         headers: { "Content-Type": "application/json",
                     "X-Salesbot-Session": sessionId
         },
         credentials: "include",
-        body: JSON.stringify({ message: userMessage }),
+        body: JSON.stringify({ message: userMessage, nonce }),
         signal: controller.signal,
       });
 

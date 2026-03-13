@@ -1,32 +1,11 @@
 const express = require("express");
-const crypto = require("crypto");
 const router = express.Router();
 const OpenAI = require("openai");
 const { getRedis } = require("../lib/redis.cjs");
 const prisma = require("../lib/prisma.cjs");
 const { sendNewLeadEmail } = require("../lib/mailerlead.cjs");
 const { runSalesbotConversation } = require("../services/runSalesbotConversation.cjs");
-
-//===========================================================================
-/* The salesbot behaves like this
-
-    User conversation
-    ↓
-    Redis session stores lead progress
-    ↓
-    Email captured
-    ↓
-    Create lead row once
-    ↓
-    Update same row with new fields
-    ↓
-    Lead complete
-    ↓
-    Notify you
-    ↓
-    Clear Redis session
-*/
-//===========================================================================
+const crypto = require("crypto");
 
 const SESSION_TIMEOUT_MS = 30 * 60 * 1000;
 const MAX_MESSAGES_BEFORE_SUMMARY = 10;
@@ -230,31 +209,81 @@ const FUNCTION_DEFINITION = {
   },
 };
 
-function generateLeadQuestion(nextField, lead) {
-  const order = [
-    "name",
-    "email",
-    "phone",
-    "company",
-    "projectDetails",
-    "estimatedBudget",
-    "timeline"
-  ];
+function verifyPuzzle(seed, nonce, difficulty = 4) {
 
-  const prompts = {
-    name: "Great! Let's get a few quick details so we can plan your project. What is your name?",
-    email: "Excellent. What is the best email address to contact you so we can send you project details and next steps?",
-    phone: "Wonderful. What is the best phone number to reach you in case we need to clarify anything quickly?",
-    company: "What business or company is this for?",
-    projectDetails: "Could you describe the website or project you want built?",
-    estimatedBudget: "Do you have a rough budget in mind for the project?",
-    timeline: "When would you ideally like the project completed?"
-  };
+  const hash = crypto
+    .createHash("sha256")
+    .update(seed + nonce)
+    .digest("hex");
 
-  if (!nextField) return null;
+  return hash.startsWith("0".repeat(difficulty));
+}
 
-  const step = order.indexOf(nextField) + 1;
-  return `Step ${step} of ${order.length}: ${prompts[nextField]}`;
+function messageTooFast(session) {
+
+  const MIN_HUMAN_DELAY = 1200;
+
+  if (!session.lastMessageAt) {
+    session.lastMessageAt = Date.now();
+    return false;
+  }
+
+  const delta = Date.now() - session.lastMessageAt;
+  session.lastMessageAt = Date.now();
+
+  return delta < MIN_HUMAN_DELAY;
+}
+
+function messageBurstDetected(session) {
+
+  const WINDOW = 10000; // 10 seconds
+  const LIMIT = 6;
+
+  if (!session.messageTimes) session.messageTimes = [];
+
+  const now = Date.now();
+
+  session.messageTimes.push(now);
+
+  session.messageTimes =
+    session.messageTimes.filter(t => now - t < WINDOW);
+
+  return session.messageTimes.length > LIMIT;
+}
+
+function repeatedMessage(session, userMessage) {
+
+  if (!session.lastMessages) session.lastMessages = [];
+
+  const normalized = userMessage.trim().toLowerCase();
+
+  session.lastMessages.push(normalized);
+
+  if (session.lastMessages.length > 5) {
+    session.lastMessages.shift();
+  }
+
+  const duplicates =
+    session.lastMessages.filter(m => m === normalized).length;
+
+  return duplicates >= 3;
+}
+
+function detectBotTraffic(session, userMessage) {
+
+  if (messageTooFast(session)) {
+    return true;
+  }
+
+  if (messageBurstDetected(session)) {
+    return true;
+  }
+
+  if (repeatedMessage(session, userMessage)) {
+    return true;
+  }
+
+  return false;
 }
 
 function looksLikeBotOrSpam(message) {
@@ -772,6 +801,8 @@ router.post("/", async (req, res) => {
         return res.status(400).json({ ok: false, error: "Message is required." });
       }
 
+      
+
     // ==================================================
     // 2) Cheap stage-1 local routing
     // ==================================================
@@ -827,6 +858,26 @@ router.post("/", async (req, res) => {
         introShown: false,
         updatedAt: Date.now()
       };
+    }
+
+    if (detectBotTraffic(session, userMessage)) {
+
+        return res.json({
+          ok: true,
+          reply:
+            "Please take a moment before sending another message so I can assist you properly.",
+          blocked: true
+        });
+
+    }
+
+    if (!verifyPuzzle(sessionKey, nonce)) {
+
+      return res.json({
+        ok: false,
+        reply: "Verification failed."
+      });
+
     }
 
   // ==================================================
@@ -1023,12 +1074,9 @@ router.post("/", async (req, res) => {
       });
     }
 
-    const result = await runSalesbotConversation({
-  session,
-  userMessage
-});
+    const result = await runSalesbotConversation({ session, userMessage });
 
-let reply = result.reply;   
+    let reply = result.reply;   
 
     // ==================================================
     // 16) Save assistant message + trim session
