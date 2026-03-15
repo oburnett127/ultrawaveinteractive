@@ -304,6 +304,9 @@ function looksLikeBotOrSpam(message) {
 function looksLikeLeadAnswer(message, nextField) {
   const text = String(message || "").trim();
 
+  console.log('text entered: ', text);
+  console.log('nextField: ', nextField);
+
   if (!text || !nextField) return false;
 
   if (isSimpleConfirmation(text)) return true;
@@ -317,10 +320,25 @@ function looksLikeLeadAnswer(message, nextField) {
   }
 
   if (nextField === "phone") {
-    return /(\+?\d[\d\s\-\(\)]{7,}\d)/.test(text);
+    return /^\+?\d[\d\s\-\(\)]{7,}\d$/.test(text);
   }
 
   if (nextField === "company") {
+
+    // Reject email-like strings
+    if (/@/.test(text)) return false;
+
+    // Reject phone-like strings
+    if (/^\+?\d[\d\s\-\(\)]{7,}\d$/.test(text)) return false;
+
+    // Reject mostly-numeric input
+    const digitCount = (text.match(/\d/g) || []).length;
+    
+    if (digitCount > 3) return false;
+
+    // must contain at least one letter
+    if (!/[a-zA-Z]/.test(text)) return false;
+
     return text.length >= 2 && text.length <= 120;
   }
 
@@ -383,7 +401,9 @@ async function evaluateSalesbotGuardrail({
   openai,
   userMessage,
   nextField,
-  isCollectingLead
+  isCollectingLead,
+  sessionHeader,
+  redis
 }) {
   const text = String(userMessage || "").trim();
 
@@ -415,6 +435,24 @@ async function evaluateSalesbotGuardrail({
   // Layer 2: AI guardrail
   // Only for ambiguous cases
   // =========================
+
+  // --------------------------------------------------
+  // AI COST PROTECTION
+  // --------------------------------------------------
+
+  const aiKey = `salesbotAI:${sessionHeader}`;
+
+  const aiCount = await redis.incr(aiKey);
+
+  if (aiCount === 1) {
+    await redis.expire(aiKey, 600);
+  }
+
+  if (aiCount > 5) {
+    console.warn("[Salesbot] AI limit reached");
+
+    return { allow: true, reason: "ai_limit_reached" };
+  }
 
   const allowedByAI = await passesGuardrail(openai, text);
 
@@ -482,114 +520,6 @@ async function passesGuardrail(openai, message) {
   return answer === "YES";
 }
 
-// async function extractLeadData(openai, session, nextField) {
-
-//   const messages = [
-//     {
-//       role: "system",
-//       content: `
-// You extract structured lead data from user messages.
-
-// IMPORTANT EXTRACTION RULES:
-
-// 1. Only extract the field currently being collected: ${nextField}.
-// 2. Never extract any other field.
-// 3. If the message does not answer the current field, return an empty object.
-// 4. Do not guess values.
-// 5. Never map company names to the "name" field.
-// 6. Only extract fields that are explicitly present in the message.
-
-// Field currently being collected:
-// ${nextField}
-
-// Allowed output format:
-
-// {
-//   "lead": {
-//     "${nextField}": "value"
-//   }
-// }
-
-// If the message does not answer the field "${nextField}", return:
-
-// {
-//   "lead": {}
-// }
-
-// Examples:
-
-// User: Josh Daniels
-// Output:
-// { "lead": { "name": "Josh Daniels" } }
-
-// User: josh@example.com
-// Output:
-// { "lead": { "email": "josh@example.com" } }
-
-// User: 555-123-4567
-// Output:
-// { "lead": { "phone": "555-123-4567" } }
-
-// Examples:
-
-// Current field: company
-// User: Technical Solutions
-// Output:
-// { "lead": { "company": "Technical Solutions" } }
-
-// Current field: company
-// User: John Smith
-// Output:
-// { "lead": {} }
-
-// Current field: name
-// User: John Smith
-// Output:
-// { "lead": { "name": "John Smith" } }
-
-// Current field: estimatedBudget
-// User: around $4000
-// Output:
-// { "lead": { "estimatedBudget": "$4000" } }
-// `
-//     },
-
-//     ...(session.summary
-//       ? [{ role: "system", content: "Conversation summary:\n" + session.summary }]
-//       : []),
-
-//     ...session.messages
-//   ];
-
-//   const response = await openai.chat.completions.create({
-//     model: OPENAI_MODEL,
-//     temperature: 0,
-//     messages,
-//     response_format: {
-//       type: "json_schema",
-//       json_schema: {
-//         name: "salesbot_extract",
-//         schema: {
-//           type: "object",
-//           additionalProperties: false,
-//           properties: {
-//             lead: SALESBOT_SCHEMA.properties.lead
-//           }
-//         }
-//       }
-//     }
-//   });
-
-//   const content = response.choices?.[0]?.message?.content;
-
-//   try {
-//     const parsed = JSON.parse(content);
-//     return parsed.lead || {};
-//   } catch {
-//     return {};
-//   }
-// }
-
 function sanitizeSalesbotMessage(msg) {
   return msg.replace(/\s+/g, " ").trim().slice(0, 2000);
 }
@@ -636,13 +566,6 @@ function sanitizeLeadFields(lead) {
   const out = { ...lead };
   if (out.email) out.email = out.email.toLowerCase();
   return out;
-}
-
-function isLeadComplete(lead) {
-  return REQUIRED_FIELDS.every((field) => {
-    const v = lead[field];
-    return typeof v === "string" ? v.trim().length > 0 : !!v;
-  });
 }
 
 // ======================================================
@@ -829,26 +752,6 @@ router.post("/", async (req, res) => {
       return res.status(400).json({ ok: false, error: "Message is required." });
     }
 
-    // --------------------------------------------------
-    // AI COST PROTECTION
-    // --------------------------------------------------
-
-    const aiKey = `salesbotAI:${sessionHeader}`;
-
-    const aiCount = await redis.incr(aiKey);
-
-    if (aiCount === 1) {
-      await redis.expire(aiKey, 600);
-    }
-
-    if (aiCount > 5) {
-      console.warn("[Salesbot] AI limit reached");
-
-      return res.json({
-        reply: "I’d love to help! Could you tell me more about your project?"
-      });
-    }
-
     // ==================================================
     // 2) Cheap stage-1 local routing
     // ==================================================
@@ -902,14 +805,12 @@ router.post("/", async (req, res) => {
     }
 
     if (detectBotTraffic(session, userMessage)) {
-
         return res.json({
           ok: true,
           reply:
             "Please take a moment before sending another message so I can assist you properly.",
           blocked: true
         });
-
     }
 
     const sessionId = req.get("X-Salesbot-Session");
@@ -928,12 +829,7 @@ router.post("/", async (req, res) => {
     // ==================================================
     // 4.2) Guardrail BEFORE expensive AI work
     // ==================================================
-    const guardrailResult = await evaluateSalesbotGuardrail({
-      openai,
-      userMessage,
-      nextField,
-      isCollectingLead
-    });
+    const guardrailResult = await evaluateSalesbotGuardrail({ openai, userMessage, nextField, isCollectingLead, sessionHeader, redis });
 
     console.log("[Salesbot] Guardrail:", guardrailResult);
 
@@ -980,6 +876,24 @@ router.post("/", async (req, res) => {
     session.lead = coerceLeadTypes(session.lead);
     session.lead = sanitizeLeadFields(session.lead);
 
+
+    // ==================================================
+    // 6.5) Advance FSM step if expected field captured
+    // ==================================================
+
+    const expectedField = SALESBOT_STEPS[session.currentStep];
+
+    if (expectedField && session.lead[expectedField]) {
+
+      console.log("[Salesbot] Captured field:", expectedField);
+
+      session.currentStep += 1;
+
+      console.log("[Salesbot] FSM advanced →", session.currentStep);
+
+      await redis.set(`salesbotSession:${sessionHeader}`, JSON.stringify(session), "EX", 600);
+
+    }
 
     // ==================================================
     // 7) Fast lead capture: create DB row once email exists
