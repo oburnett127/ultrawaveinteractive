@@ -1,25 +1,14 @@
-async function solvePuzzle(seed) {
-  let nonce = 0;
+function solvePuzzle(seed) {
+  return new Promise((resolve) => {
+    const worker = new Worker("/puzzleWorker.js");
 
-  while (true) {
-    const text = seed + nonce;
+    worker.postMessage({ seed });
 
-    const hashBuffer = await crypto.subtle.digest(
-      "SHA-256",
-      new TextEncoder().encode(text)
-    );
-
-    const hashArray = Array.from(new Uint8Array(hashBuffer));
-    const hashHex = hashArray
-      .map((b) => b.toString(16).padStart(2, "0"))
-      .join("");
-
-    if (hashHex.startsWith("0000")) {
-      return nonce;
-    }
-
-    nonce++;
-  }
+    worker.onmessage = (e) => {
+      resolve(e.data);
+      worker.terminate();
+    };
+  });
 }
 
 module.exports = {

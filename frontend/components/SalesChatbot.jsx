@@ -1,18 +1,19 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { v4 as uuidv4 } from "uuid";
 import { solvePuzzle } from "../lib/solvePuzzle.js";
 
 export default function SalesChatbot() {
-
   const [isOpen, setIsOpen] = useState(false);
+
   const [messages, setMessages] = useState([
     { role: "assistant", content: "Hi 👋 How can I help grow your business today?" },
   ]);
+
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
+
   const messagesEndRef = useRef(null);
   const abortControllerRef = useRef(null);
 
@@ -30,45 +31,109 @@ export default function SalesChatbot() {
     setMessages((prev) => [...prev, { role, content }]);
   }, []);
 
+  /*
+  --------------------------------------------------
+  SESSION MANAGEMENT
+  --------------------------------------------------
+  */
+
+  const getSessionId = () => {
+    const key = "salesbotSessionId";
+
+    let sessionId = localStorage.getItem(key);
+
+    if (!sessionId) {
+      sessionId = crypto.randomUUID();
+      localStorage.setItem(key, sessionId);
+    }
+
+    return sessionId;
+  };
+
+  /*
+  --------------------------------------------------
+  PUZZLE INIT (RUNS ONLY ONCE)
+  --------------------------------------------------
+  */
+
+  const getSalesbotToken = async (backendUrl, sessionId) => {
+    const tokenKey = "salesbotToken";
+
+    let token = localStorage.getItem(tokenKey);
+
+    if (token) return token;
+
+    // solve puzzle only once
+    const seed = sessionId;
+
+    const nonce = await solvePuzzle(seed);
+
+    const initRes = await fetch(`${backendUrl}/salesbot/init`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Salesbot-Session": sessionId,
+      },
+      body: JSON.stringify({ nonce }),
+    });
+
+    if (!initRes.ok) {
+      throw new Error("Puzzle verification failed");
+    }
+
+    const data = await initRes.json();
+
+    token = data.token;
+
+    localStorage.setItem(tokenKey, token);
+
+    return token;
+  };
+
+  /*
+  --------------------------------------------------
+  SEND MESSAGE
+  --------------------------------------------------
+  */
+
   const sendMessage = useCallback(async () => {
     if (!input.trim() || isLoading) return;
 
     const backendUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
 
     if (!backendUrl) {
-      throw new Error("NEXT_PUBLIC_API_BASE_URL is missing in client bundle");
+      throw new Error("NEXT_PUBLIC_API_BASE_URL is missing");
     }
 
     const userMessage = input.trim();
+
     appendMessage("user", userMessage);
+
     setInput("");
     setIsLoading(true);
     setErrorMsg("");
 
     abortControllerRef.current?.abort();
+
     const controller = new AbortController();
     abortControllerRef.current = controller;
 
     try {
+      const sessionId = getSessionId();
 
-      const sessionKey = "salesbotSessionId";
-      let sessionId = localStorage.getItem(sessionKey);
-      if (!sessionId) {
-        sessionId = crypto.randomUUID();
-        localStorage.setItem(sessionKey, sessionId);
-      }
-
-      const seed = sessionId;
-
-      const nonce = await solvePuzzle(seed);
+      const token = await getSalesbotToken(backendUrl, sessionId);
 
       const res = await fetch(`${backendUrl}/salesbot`, {
         method: "POST",
-        headers: { "Content-Type": "application/json",
-                    "X-Salesbot-Session": sessionId
+        headers: {
+          "Content-Type": "application/json",
+          "X-Salesbot-Session": sessionId,
+          "X-Salesbot-Token": token,
         },
+        body: JSON.stringify({
+          message: userMessage,
+        }),
         credentials: "include",
-        body: JSON.stringify({ message: userMessage, nonce }),
         signal: controller.signal,
       });
 
@@ -85,6 +150,7 @@ export default function SalesChatbot() {
       }
 
       const data = await res.json();
+
       const reply = data?.reply?.trim();
 
       appendMessage(
@@ -95,7 +161,9 @@ export default function SalesChatbot() {
       if (error.name === "AbortError") return;
 
       console.error("Salesbot error:", error);
+
       setErrorMsg("Something went wrong. Please try again later.");
+
       appendMessage(
         "assistant",
         "⚠️ I'm having trouble connecting right now. Please try again in a few seconds."
@@ -140,6 +208,7 @@ export default function SalesChatbot() {
                 {msg.content}
               </div>
             ))}
+
             {isLoading && (
               <div className="chatbot-msg assistant typing">
                 <span className="dot"></span>
@@ -147,7 +216,9 @@ export default function SalesChatbot() {
                 <span className="dot"></span>
               </div>
             )}
+
             {errorMsg && <div className="chatbot-error">{errorMsg}</div>}
+
             <div ref={messagesEndRef} />
           </div>
 
@@ -160,6 +231,7 @@ export default function SalesChatbot() {
               onKeyDown={handleKeyPress}
               disabled={isLoading}
             />
+
             <button
               className="chatbot-send"
               onClick={sendMessage}

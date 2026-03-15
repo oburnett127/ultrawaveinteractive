@@ -29,6 +29,7 @@ const authStatusRoute = require("./routes/authStatus.route.cjs");
 const otpSendRoute = require("./routes/otpSend.route.cjs");
 const otpVerifyRoute = require("./routes/otpVerify.route.cjs");
 const otpStartRoute = require("./routes/otpStart.route.cjs");
+const salesbotInitRoute = require("./routes/salesbotInit.route.cjs");
 
 const app = express();
 const isProd = process.env.NODE_ENV === "production";
@@ -91,6 +92,7 @@ const corsOptions = {
     "Authorization",
     "X-Requested-With",
     "x-salesbot-session",
+    "X-Salesbot-Token",
   ],
 
   exposedHeaders: [
@@ -143,6 +145,14 @@ async function getLimiters() {
         points: 20,
         duration: 60,
         blockDuration: 60,
+      }),
+
+      salesbotInit: limiterFactory({
+        redisClient: redis,
+        keyPrefix: "rl:salesbot-init",
+        points: 5,
+        duration: 60,
+        blockDuration: 120,
       }),
 
       leads: limiterFactory({
@@ -375,13 +385,17 @@ const rateLimit = (limiterName) =>
           if (limiterName === "salesbot") {
             const sessionId = getSalesbotSessionId(req);
 
+            if (!sessionId && limiterName === "salesbot") {
+              return res.status(400).json({ error: "Missing session header" });
+            }
+
             if (sessionId) {
               // Session-based token bucket key (recommended)
               // Option A (pure session):
               // key = `salesbot:${sessionId}`;
 
               // ✅ Option B (stronger): session + IP prevents bypass via new session IDs
-              key = `salesbot:${sessionId}:${ip}`;
+              key = `salesbot:${ip}:${sessionId}`;
             } else {
               // No session id provided → fallback to original IP key
               key = `salesbot:${ip}`;
@@ -573,6 +587,7 @@ const aiCostLimiter = makeAiCostLimiter({ getRedis, isProd });
 app.use("/api", waitForRedis);
 
 app.use("/api/register", slidingRegisterLimiter, registerRoute);
+app.use("/api/salesbot/init", rateLimit("salesbotInit"), salesbotInitRoute); //must be before salesbot route
 app.use("/api/salesbot", aiCostLimiter, rateLimit("salesbot"), salesbotRoute);
 app.use("/api/leads", rateLimit("leads"), leadsRoute);
 app.use("/api/blog/create", rateLimit("blog-create"), blogCreateRoute);

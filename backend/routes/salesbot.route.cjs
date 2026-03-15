@@ -6,6 +6,7 @@ const prisma = require("../lib/prisma.cjs");
 const { sendNewLeadEmail } = require("../lib/mailerlead.cjs");
 const { runSalesbotConversation } = require("../services/runSalesbotConversation.cjs");
 const crypto = require("crypto");
+const verifyPuzzle = require('../lib/verifyPuzzle.cjs');
 
 const SESSION_TIMEOUT_MS = 30 * 60 * 1000;
 const MAX_MESSAGES_BEFORE_SUMMARY = 10;
@@ -208,16 +209,6 @@ const FUNCTION_DEFINITION = {
     },
   },
 };
-
-function verifyPuzzle(seed, nonce, difficulty = 4) {
-
-  const hash = crypto
-    .createHash("sha256")
-    .update(seed + nonce)
-    .digest("hex");
-
-  return hash.startsWith("0".repeat(difficulty));
-}
 
 function messageTooFast(session) {
 
@@ -790,18 +781,73 @@ function tryExtractBudgetFallback(userMessage, sessionLead) {
 // ROUTE
 // ======================================================
 router.post("/", async (req, res) => {
-    const started = Date.now();
+  const started = Date.now();
 
-    try {
-      const userMessage = req.body?.message
-        ? sanitizeSalesbotMessage(String(req.body.message))
-        : "";
+  try {
+    const { message } = req.body;
 
-      if (!userMessage) {
-        return res.status(400).json({ ok: false, error: "Message is required." });
-      }
+    const token = req.get("X-Salesbot-Token");
+    const sessionHeader = req.get("X-Salesbot-Session");
 
-      
+    if (!token) {
+      return res.status(403).json({ error: "missing token" });
+    }
+
+    if (!sessionHeader) {
+      return res.status(400).json({ error: "missing session header" });
+    }
+
+    if (!message || typeof message !== "string") {
+      return res.status(400).json({ error: "invalid message" });
+    }
+
+    const redis = await getRedis();
+
+    // token → stored session
+    const storedSession = await redis.get(`salesbotToken:${token}`);
+
+    if (!storedSession) {
+      return res.status(403).json({ error: "invalid token" });
+    }
+
+    // prevent token reuse across sessions
+    if (storedSession !== sessionHeader) {
+      return res.status(403).json({ error: "session mismatch" });
+    }
+
+    redis.expire(`salesbotToken:${token}`, 600).catch(() => {});
+
+    const cleanMessage = message.trim();
+
+    if (!cleanMessage) {
+      return res.status(400).json({ error: "empty message" });
+    }
+  
+    const userMessage = message ? sanitizeSalesbotMessage(String(message)) : "";
+
+    if (!userMessage) {
+      return res.status(400).json({ ok: false, error: "Message is required." });
+    }
+
+    // --------------------------------------------------
+    // AI COST PROTECTION
+    // --------------------------------------------------
+
+    const aiKey = `salesbotAI:${sessionHeader}`;
+
+    const aiCount = await redis.incr(aiKey);
+
+    if (aiCount === 1) {
+      await redis.expire(aiKey, 600);
+    }
+
+    if (aiCount > 5) {
+      console.warn("[Salesbot] AI limit reached");
+
+      return res.json({
+        reply: "I’d love to help! Could you tell me more about your project?"
+      });
+    }
 
     // ==================================================
     // 2) Cheap stage-1 local routing
@@ -820,16 +866,11 @@ router.post("/", async (req, res) => {
     // ==================================================
     // 3) Load Redis + session
     // ==================================================
-    const redis = await getRedis().catch(() => null);
     const sessionKey = getSessionKey(req);
 
-    let session = redis
-      ? await getSession(redis, sessionKey)
-      : null;
+    let session = redis ? await getSession(redis, sessionKey) : null;
 
-    if (!session ||
-      typeof session !== "object" ||
-      Array.isArray(session.messages) === false) {
+    if (!session || typeof session !== "object" || Array.isArray(session.messages) === false) {
       session = {
         messages: [],
         lead: {},
@@ -871,13 +912,10 @@ router.post("/", async (req, res) => {
 
     }
 
-    if (!verifyPuzzle(sessionKey, nonce)) {
+    const sessionId = req.get("X-Salesbot-Session");
 
-      return res.json({
-        ok: false,
-        reply: "Verification failed."
-      });
-
+    if (!sessionId) {
+      return res.status(400).json({ error: "Missing session" });
     }
 
   // ==================================================
