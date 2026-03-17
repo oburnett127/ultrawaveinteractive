@@ -80,8 +80,14 @@ function humanizeReply(field, value) {
 }
 
 async function runSalesbotConversation({ session, userMessage }) {
-  if (!session.currentStep) session.currentStep = 0;
-  if (!session.lead) session.lead = {};
+
+  if (typeof session.currentStep !== "number") {
+    session.currentStep = 0;
+  }
+
+  if (!session.lead || typeof session.lead !== "object") {
+    session.lead = {};
+  }
 
   // INTRO MESSAGE IMPROVEMENT
   if (!session.introShown) {

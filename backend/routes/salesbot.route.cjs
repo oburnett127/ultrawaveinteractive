@@ -8,7 +8,7 @@ const { runSalesbotConversation } = require("../services/runSalesbotConversation
 const crypto = require("crypto");
 const verifyPuzzle = require('../lib/verifyPuzzle.cjs');
 
-const SESSION_TIMEOUT_MS = 30 * 60 * 1000;
+const SESSION_TIMEOUT_MS = 10 * 60 * 1000
 const MAX_MESSAGES_BEFORE_SUMMARY = 10;
 const MAX_RECENT_MESSAGES = 6;
 
@@ -415,6 +415,10 @@ async function evaluateSalesbotGuardrail({
     return { allow: false, reason: "bot_or_spam" };
   }
 
+  console.log('isCollectingLead: ', isCollectingLead);
+  console.log('text: ', text);
+  console.log('nextField: ', nextField);
+
   // If we are already collecting lead fields,
   // allow normal answers without using AI.
   if (isCollectingLead && looksLikeLeadAnswer(text, nextField)) {
@@ -524,13 +528,13 @@ function sanitizeSalesbotMessage(msg) {
   return msg.replace(/\s+/g, " ").trim().slice(0, 2000);
 }
 
-function getSessionKey(req) {
+function getSessionKey(req, res) {
   if (req.cookies?.salesbotSession) {
     return `salesbot:${req.cookies.salesbotSession}`;
   }
 
   const id = crypto.randomBytes(16).toString("hex");
-  req.res.cookie("salesbotSession", id, {
+  res.cookie("salesbotSession", id, {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
@@ -540,18 +544,12 @@ function getSessionKey(req) {
 }
 
 async function getSession(redis, key) {
-  const raw = await redis.get(key);
-  if (!raw) return { messages: [], lead: {}, updatedAt: Date.now() };
-
-  try {
-    return JSON.parse(raw);
-  } catch {
-    return { messages: [], lead: {}, updatedAt: Date.now() };
-  }
+  const raw = await redis.get(`salesbotSession:${key}`);
+  return raw ? JSON.parse(raw) : null;
 }
 
-async function saveSession(redis, key, session) {
-  await redis.set(key, JSON.stringify(session), { EX: 60 * 60 * 24 });
+async function saveSession(redis, sessionKey, session) {
+  await redis.set(sessionKey, JSON.stringify(session), { EX: 3600 });
 }
 
 function coerceLeadTypes(lead) {
@@ -769,11 +767,22 @@ router.post("/", async (req, res) => {
     // ==================================================
     // 3) Load Redis + session
     // ==================================================
-    const sessionKey = getSessionKey(req);
+    const sessionId = req.get("X-Salesbot-Session");
+    
+    const sessionKey = getSessionKey(req, res);
 
     let session = redis ? await getSession(redis, sessionKey) : null;
 
+    console.log('redis: ', !!redis);
+    console.log('sessionKey: ', sessionKey);
+    console.log('session: ', session);
+
     if (!session || typeof session !== "object" || Array.isArray(session.messages) === false) {
+      
+      console.log('session inside if: ', session);
+      console.log('typeof session: ', typeof session);
+      //console.log('Array.isArray(session.messages): ', Array.isArray(session.messages));
+
       session = {
         messages: [],
         lead: {},
@@ -785,6 +794,24 @@ router.post("/", async (req, res) => {
       };
     };
 
+    console.log("LOADED STEP:", session.currentStep);
+
+    // =============================
+    // Repair session schema
+    // =============================
+
+    if (typeof session.currentStep !== "number") {
+      session.currentStep = 0;
+    }
+
+    if (!session.lead || typeof session.lead !== "object") {
+      session.lead = {};
+    }
+
+    if (!Array.isArray(session.messages)) {
+      session.messages = [];
+    }
+
     if (!session.startedAt) {
       session.startedAt = Date.now();
     }
@@ -793,6 +820,7 @@ router.post("/", async (req, res) => {
     // 4) Conversation timeout
     // ==================================================
     if (Date.now() - (session.updatedAt || 0) > SESSION_TIMEOUT_MS) {
+      console.log('session timeout');
       session = {
         messages: [],
         lead: {},
@@ -813,8 +841,6 @@ router.post("/", async (req, res) => {
         });
     }
 
-    const sessionId = req.get("X-Salesbot-Session");
-
     if (!sessionId) {
       return res.status(400).json({ error: "Missing session" });
     }
@@ -823,7 +849,11 @@ router.post("/", async (req, res) => {
   // 4.1) Determine next field from step engine
   // ==================================================
 
-    const nextField = SALESBOT_STEPS[session.currentStep] || null;
+    console.log('session.currentStep: ', session.currentStep);
+    console.log('SALESBOT_STEPS[session.currentStep]: ', SALESBOT_STEPS[session.currentStep]);
+
+    const step = Number.isInteger(session.currentStep) ? session.currentStep : 0;
+    const nextField = SALESBOT_STEPS[step] || null;
     const isCollectingLead = Boolean(nextField);
 
     // ==================================================
@@ -891,8 +921,7 @@ router.post("/", async (req, res) => {
 
       console.log("[Salesbot] FSM advanced →", session.currentStep);
 
-      await redis.set(`salesbotSession:${sessionHeader}`, JSON.stringify(session), "EX", 600);
-
+      await saveSession(redis, sessionKey, session);
     }
 
     // ==================================================
@@ -919,13 +948,6 @@ router.post("/", async (req, res) => {
         console.error("[Salesbot] Lead create error:", err);
       }
     }
-
-    // ==================================================
-    // 8) Determine next field
-    // ==================================================
-
-    // console.log('session.lead is ', session.lead);
-    // console.log('nextField is ', nextField);
 
     // ==================================================
     // 9) Cache lookup BEFORE any expensive AI call
@@ -1015,7 +1037,7 @@ router.post("/", async (req, res) => {
 
       if (redis) {
         await saveSession(redis, sessionKey, session);
-        await redis.setEx(cacheKey, 86400, localReply);
+        await redis.setEx(cacheKey, 600, localReply);
       }
 
       return res.json({
@@ -1028,7 +1050,11 @@ router.post("/", async (req, res) => {
 
     const result = await runSalesbotConversation({ session, userMessage });
 
-    let reply = result.reply;   
+    session.updatedAt = Date.now();
+
+    let reply = result.reply;
+    
+    console.log("AFTER FSM STEP:", session.currentStep);
 
     // ==================================================
     // 16) Save assistant message + trim session
@@ -1048,15 +1074,13 @@ router.post("/", async (req, res) => {
     // 17) Cache reply
     // ==================================================
     if (redis && reply) {
-      await redis.setEx(cacheKey, 86400, reply);
+      await redis.setEx(cacheKey, 600, reply);
     }
 
     // ==================================================
     // 18) Save session
     // ==================================================
-    if (redis) {
-      await saveSession(redis, sessionKey, session);
-    }
+    await saveSession(redis, sessionKey, session);
 
     return res.json({
       ok: true,
