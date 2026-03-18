@@ -6,29 +6,10 @@ const prisma = require("../lib/prisma.cjs");
 const { sendNewLeadEmail } = require("../lib/mailerlead.cjs");
 const { runSalesbotConversation } = require("../services/runSalesbotConversation.cjs");
 const crypto = require("crypto");
-const verifyPuzzle = require('../lib/verifyPuzzle.cjs');
 
 const SESSION_TIMEOUT_MS = 10 * 60 * 1000
 const MAX_MESSAGES_BEFORE_SUMMARY = 10;
 const MAX_RECENT_MESSAGES = 6;
-
-const FIELD_ORDER = [
-  "projectDetails",
-  "company",
-  "estimatedBudget",
-  "timeline",
-  "name",
-  "email",
-  "phone"
-];
-
-const REQUIRED_FIELDS = [
-  "projectDetails",
-  "estimatedBudget",
-  "timeline",
-  "name",
-  "email"
-];
 
 const SALESBOT_STEPS = [
   "name",
@@ -304,8 +285,8 @@ function looksLikeBotOrSpam(message) {
 function looksLikeLeadAnswer(message, nextField) {
   const text = String(message || "").trim();
 
-  console.log('text entered: ', text);
-  console.log('nextField: ', nextField);
+  // console.log('text entered: ', text);
+  // console.log('nextField: ', nextField);
 
   if (!text || !nextField) return false;
 
@@ -351,7 +332,7 @@ function looksLikeLeadAnswer(message, nextField) {
   }
 
   if (nextField === "timeline") {
-    return /(week|month|asap|soon|days|by|deadline|tomorrow|next)/i.test(text) || text.length >= 2;
+    return /(week|month|asap|soon|days|by|deadline|tomorrow|next|year)/i.test(text) || text.length >= 2;
   }
 
   return false;
@@ -412,15 +393,16 @@ async function evaluateSalesbotGuardrail({
   // =========================
 
   if (looksLikeBotOrSpam(text)) {
+    console.log('bot or spam detected');
+
     return { allow: false, reason: "bot_or_spam" };
   }
 
   console.log('isCollectingLead: ', isCollectingLead);
-  console.log('text: ', text);
-  console.log('nextField: ', nextField);
+  // console.log('text: ', text);
+  // console.log('nextField: ', nextField);
 
-  // If we are already collecting lead fields,
-  // allow normal answers without using AI.
+  // If we are already collecting lead fields, allow normal answers without using AI.
   if (isCollectingLead && looksLikeLeadAnswer(text, nextField)) {
     return { allow: true, reason: "lead_answer" };
   }
@@ -475,7 +457,7 @@ function classifyMessage(message) {
   const m = String(message || "").toLowerCase().trim();
 
   if (/^(hi|hello|hey|yo)$/i.test(m)) return "greeting";
-  if (/^(ok|okay|thanks|thank you|cool|sounds good)$/i.test(m)) return "ack";
+  if (/^(ok|okay|thanks|thank you|cool|sounds good|ty|great)$/i.test(m)) return "ack";
   if (m.length < 4) return "short";
 
   return "complex";
@@ -541,11 +523,6 @@ function getSessionKey(req, res) {
   });
 
   return `salesbot:${id}`;
-}
-
-async function getSession(redis, key) {
-  const raw = await redis.get(`salesbotSession:${key}`);
-  return raw ? JSON.parse(raw) : null;
 }
 
 async function saveSession(redis, sessionKey, session) {
@@ -768,59 +745,58 @@ router.post("/", async (req, res) => {
     // 3) Load Redis + session
     // ==================================================
     const sessionId = req.get("X-Salesbot-Session");
-    
     const sessionKey = getSessionKey(req, res);
 
-    let session = redis ? await getSession(redis, sessionKey) : null;
+    // -----------------------------
+    // Load session
+    // -----------------------------
+    let session = null;
 
-    console.log('redis: ', !!redis);
-    console.log('sessionKey: ', sessionKey);
-    console.log('session: ', session);
+    const raw = await redis.get(sessionKey);
 
-    if (!session || typeof session !== "object" || Array.isArray(session.messages) === false) {
-      
-      console.log('session inside if: ', session);
-      console.log('typeof session: ', typeof session);
-      //console.log('Array.isArray(session.messages): ', Array.isArray(session.messages));
-
-      session = {
-        messages: [],
-        lead: {},
-        leadId: null,
-        summary: "",
-        currentStep: 0,
-        introShown: false,
-        updatedAt: Date.now()
-      };
-    };
-
-    console.log("LOADED STEP:", session.currentStep);
-
-    // =============================
-    // Repair session schema
-    // =============================
-
-    if (typeof session.currentStep !== "number") {
-      session.currentStep = 0;
+    if (raw) {
+      session = JSON.parse(raw);
     }
 
-    if (!session.lead || typeof session.lead !== "object") {
-      session.lead = {};
+    // -----------------------------
+    // Normalize session (NO reset)
+    // -----------------------------
+    if (!session || typeof session !== "object") {
+      session = {};
     }
 
     if (!Array.isArray(session.messages)) {
       session.messages = [];
     }
 
+    if (!session.lead || typeof session.lead !== "object") {
+      session.lead = {};
+    }
+
+    if (typeof session.currentStep !== "number") {
+      session.currentStep = 0;
+    }
+
+    if (typeof session.introShown !== "boolean") {
+      session.introShown = false;
+    }
+
+    if (typeof session.summary !== "string") {
+      session.summary = "";
+    }
+
     if (!session.startedAt) {
       session.startedAt = Date.now();
     }
 
-    // ==================================================
-    // 4) Conversation timeout
-    // ==================================================
-    if (Date.now() - (session.updatedAt || 0) > SESSION_TIMEOUT_MS) {
-      console.log('session timeout');
+    // -----------------------------
+    // Conversation timeout (FIXED)
+    // -----------------------------
+    const now = Date.now();
+
+    if (now - (session.updatedAt || 0) > SESSION_TIMEOUT_MS) {
+      console.log("[Salesbot] Session expired → resetting");
+
       session = {
         messages: [],
         lead: {},
@@ -828,9 +804,15 @@ router.post("/", async (req, res) => {
         summary: "",
         currentStep: 0,
         introShown: false,
-        updatedAt: Date.now()
+        updatedAt: now,
+        startedAt: now
       };
     }
+
+    // IMPORTANT: update AFTER timeout check
+    session.updatedAt = now;
+
+    //console.log("LOADED STEP:", session.currentStep);
 
     if (detectBotTraffic(session, userMessage)) {
         return res.json({
@@ -849,11 +831,17 @@ router.post("/", async (req, res) => {
   // 4.1) Determine next field from step engine
   // ==================================================
 
+    // console.log('SALESBOT_STEPS[session.currentStep]: ', SALESBOT_STEPS[session.currentStep]);
     console.log('session.currentStep: ', session.currentStep);
-    console.log('SALESBOT_STEPS[session.currentStep]: ', SALESBOT_STEPS[session.currentStep]);
 
     const step = Number.isInteger(session.currentStep) ? session.currentStep : 0;
+
+    console.log('SALESBOT_STEPS[step]: ', SALESBOT_STEPS[step]);
+
     const nextField = SALESBOT_STEPS[step] || null;
+
+    console.log('nextField: ', nextField);
+
     const isCollectingLead = Boolean(nextField);
 
     // ==================================================
@@ -861,7 +849,7 @@ router.post("/", async (req, res) => {
     // ==================================================
     const guardrailResult = await evaluateSalesbotGuardrail({ openai, userMessage, nextField, isCollectingLead, sessionHeader, redis });
 
-    console.log("[Salesbot] Guardrail:", guardrailResult);
+    //console.log("[Salesbot] Guardrail:", guardrailResult);
 
     if (!guardrailResult.allow) {
       return res.json({
@@ -906,29 +894,11 @@ router.post("/", async (req, res) => {
     session.lead = coerceLeadTypes(session.lead);
     session.lead = sanitizeLeadFields(session.lead);
 
-
-    // ==================================================
-    // 6.5) Advance FSM step if expected field captured
-    // ==================================================
-
-    const expectedField = SALESBOT_STEPS[session.currentStep];
-
-    if (expectedField && session.lead[expectedField]) {
-
-      console.log("[Salesbot] Captured field:", expectedField);
-
-      session.currentStep += 1;
-
-      console.log("[Salesbot] FSM advanced →", session.currentStep);
-
-      await saveSession(redis, sessionKey, session);
-    }
-
     // ==================================================
     // 7) Fast lead capture: create DB row once email exists
     // ==================================================
 
-    if (session.lead.email && !session.leadId) {
+    if (session.lead.email || !session.leadId) {
       try {
         const newLead = await prisma.lead.create({
           data: {
@@ -950,7 +920,7 @@ router.post("/", async (req, res) => {
     }
 
     // ==================================================
-    // 9) Cache lookup BEFORE any expensive AI call
+    // 8) Cache lookup BEFORE any expensive AI call
     // ==================================================
     const promptKey = hashPrompt(
       JSON.stringify({
@@ -990,7 +960,7 @@ router.post("/", async (req, res) => {
     }
 
     // ==================================================
-    // 10) Per-session AI gate
+    // 9) Per-session AI gate
     // ==================================================
     if (redis) {
       const aiAllowed = await checkSalesbotAiBudget(redis, sessionKey);
@@ -1008,14 +978,14 @@ router.post("/", async (req, res) => {
     }
 
     // ==================================================
-    // 11) Optional summarization before long prompts
+    // 10) Optional summarization before long prompts
     // ==================================================
     if (session.messages.length > MAX_MESSAGES_BEFORE_SUMMARY) {
       session = await maybeSummarize(openai, session);
     }
 
     // ==================================================
-    // 12) Stage-1 local handling for tiny acknowledgements
+    // 11) Stage-1 local handling for tiny acknowledgements
     // ==================================================
     if (routeType === "ack") {
       const localReply = nextField === "projectDetails"
@@ -1054,10 +1024,10 @@ router.post("/", async (req, res) => {
 
     let reply = result.reply;
     
-    console.log("AFTER FSM STEP:", session.currentStep);
+    //console.log("AFTER FSM STEP:", session.currentStep);
 
     // ==================================================
-    // 16) Save assistant message + trim session
+    // 12) Save assistant message + trim session
     // ==================================================
     session.messages.push({
       role: "assistant",
@@ -1071,14 +1041,14 @@ router.post("/", async (req, res) => {
     session.updatedAt = Date.now();
 
     // ==================================================
-    // 17) Cache reply
+    // 13) Cache reply
     // ==================================================
     if (redis && reply) {
       await redis.setEx(cacheKey, 600, reply);
     }
 
     // ==================================================
-    // 18) Save session
+    // 14) Save session
     // ==================================================
     await saveSession(redis, sessionKey, session);
 
