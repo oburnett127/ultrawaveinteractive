@@ -11,6 +11,16 @@ const SESSION_TIMEOUT_MS = 10 * 60 * 1000
 const MAX_MESSAGES_BEFORE_SUMMARY = 10;
 const MAX_RECENT_MESSAGES = 6;
 
+const SALESBOT_FLOW = [
+  { field: "name", question: "Step 1 of 7: What is your name?" },
+  { field: "email", question: "Step 2 of 7: What is the best email address to contact you?" },
+  { field: "phone", question: "Step 3 of 7: What is the best phone number to reach you?" },
+  { field: "company", question: "Step 4 of 7: What business or company is this for?" },
+  { field: "projectDetails", question: "Step 5 of 7: Could you describe the website or project you want built (min. of 40 characters)?" },
+  { field: "estimatedBudget", question: "Step 6 of 7: Do you have a rough budget in mind for the project?" },
+  { field: "timeline", question: "Step 7 of 7: When would you ideally like the project completed?" }
+];
+
 const SALESBOT_STEPS = [
   "name",
   "email",
@@ -52,6 +62,22 @@ const SALESBOT_ALLOWED_TOPICS = [
   "booking website",
   "portfolio website",
 ];
+
+function normalizeMessage(msg) {
+  return msg
+    .toLowerCase()
+    .replace(/\bone\b/g, "1")
+    .replace(/\btwo\b/g, "2")
+    .replace(/\bthree\b/g, "3")
+    .replace(/\bfour\b/g, "4")
+    .replace(/\bfive\b/g, "5")
+    .replace(/\bsix\b/g, "6")
+    .replace(/\bseven\b/g, "7")
+    .replace(/\beight\b/g, "8")
+    .replace(/\bnine\b/g, "9")
+    .replace(/\bten\b/g, "10")
+    .trim();
+}
 
 function isSimpleConfirmation(message) {
   const text = String(message || "").trim().toLowerCase();
@@ -471,7 +497,7 @@ async function checkSalesbotAiBudget(redis, sessionKey) {
     await redis.expire(key, 60);
   }
 
-  const LIMIT = 8;
+  const LIMIT = 11;
   return count <= LIMIT;
 }
 
@@ -511,18 +537,19 @@ function sanitizeSalesbotMessage(msg) {
 }
 
 function getSessionKey(req, res) {
-  if (req.cookies?.salesbotSession) {
-    return `salesbot:${req.cookies.salesbotSession}`;
+  let sessionId = req.cookies?.salesbot_session;
+
+  if (!sessionId) {
+    sessionId = require("crypto").randomUUID();
+
+    res.cookie("salesbot_session", sessionId, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production"
+    });
   }
 
-  const id = crypto.randomBytes(16).toString("hex");
-  res.cookie("salesbotSession", id, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-  });
-
-  return `salesbot:${id}`;
+  return `salesbot:${sessionId}`;
 }
 
 async function saveSession(redis, sessionKey, session) {
@@ -581,98 +608,219 @@ async function maybeSummarize(openai, session) {
   return session;
 }
 
-// ======================================================
-// ⭐ NAME FALLBACK EXTRACTOR (CRITICAL)
-// ======================================================
-function tryExtractNameFallback(userMessage, sessionLead) {
-  // only run if name missing
-  if (sessionLead.name) return null;
-
+function extractLeadFields(userMessage, sessionLead = {}) {
   const msg = userMessage.trim();
+  const lower = msg.toLowerCase();
 
-  // simple "First Last" pattern
-  const nameMatch = msg.match(
-    /^[A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,2}$/
-  );
+  const out = {};
 
-  if (nameMatch) {
-    return nameMatch[0].trim();
+  // =========================
+  // EMAIL
+  // =========================
+  if (!sessionLead.email) {
+    const m = msg.match(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i);
+    if (m) out.email = m[0].toLowerCase();
   }
 
-  return null;
+  // =========================
+  // PHONE
+  // =========================
+  if (!sessionLead.phone) {
+    const m = msg.match(/(\+?\d[\d\-\(\) ]{7,}\d)/);
+    if (m) out.phone = m[0].trim();
+  }
+
+  // =========================
+  // NAME (simple "First Last")
+  // =========================
+  if (!sessionLead.name) {
+    const m = msg.match(/^[A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,2}$/);
+    if (m) out.name = m[0].trim();
+  }
+
+  // =========================
+  // COMPANY
+  // =========================
+  if (!sessionLead.company) {
+    let m = msg.match(
+      /\b(my company is|company is|it'?s called|we'?re called)\s+(.{2,60})$/i
+    );
+    if (m) {
+      out.company = m[2].trim();
+    }
+  }
+
+  // =========================
+  // BUDGET
+  // =========================
+  if (!sessionLead.estimatedBudget) {
+    let m = msg.match(/\$\s?\d{3,6}/);
+    if (m) out.estimatedBudget = m[0];
+
+    m = msg.match(/\b(\d{3,6})\s?(usd|dollars)?\b/i);
+    if (!out.estimatedBudget && m) out.estimatedBudget = m[1];
+  }
+
+  // =========================
+  // TIMELINE
+  // =========================
+  if (!sessionLead.timeline) {
+    if (/\b(asap|urgent|immediately)\b/i.test(msg)) {
+      out.timeline = "ASAP";
+    } else {
+      let m = msg.match(/\b\d{1,2}\s*(days?|weeks?|months?)\b/i);
+      if (m) out.timeline = m[0];
+
+      m = msg.match(/\b\d{1,2}\s*-\s*\d{1,2}\s*(days?|weeks?|months?)\b/i);
+      if (!out.timeline && m) out.timeline = m[0];
+
+      m = msg.match(/\bby\s+(next\s+)?(week|month|year|[a-z]+)\b/i);
+      if (!out.timeline && m) out.timeline = m[0];
+    }
+  }
+
+ // =========================
+  // PROJECT DETAILS (FIXED)
+  // =========================
+  if (!sessionLead.projectDetails) {
+    if (
+      /\b(i need|i want|looking for|build|create|develop)\b/i.test(msg) ||
+      (msg.length > 40 && msg.split(" ").length > 6)
+    ) {
+      out.projectDetails = msg;
+    }
+  }
+
+  return out;
 }
 
-// ======================================================
-// ⭐ EMAIL FALLBACK EXTRACTOR
-// ======================================================
-function tryExtractEmailFallback(userMessage, sessionLead) {
-  if (sessionLead.email) return null;
+function applyStepFallback({ session, userMessage }) {
+  if (!session || !session.lead) return;
 
-  const msg = userMessage.trim();
+  const step = SALESBOT_FLOW[session.currentStep];
+  if (!step) return;
 
-  const emailMatch = msg.match(
-    /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i
-  );
+  const field = step.field;
+  const rawMsg = userMessage.trim();
+  const msg = normalizeMessage(rawMsg);
 
-  if (emailMatch) {
-    return emailMatch[0].toLowerCase();
+  // If already filled → do nothing
+  if (session.lead[field]) return;
+
+  switch (field) {
+    case "name": {
+      const raw = userMessage.trim();
+
+      // Reject obvious bad inputs
+      if (
+        raw.includes("@") ||
+        /\d/.test(raw) ||
+        raw.length < 2 ||
+        raw.length > 50
+      ) {
+        break;
+      }
+
+      // Accept ANY reasonable human name input
+      const parts = raw.split(/\s+/).filter(Boolean);
+
+      if (parts.length >= 1 && parts.length <= 4) {
+        session.lead.name = parts
+          .map(p => p.charAt(0).toUpperCase() + p.slice(1).toLowerCase())
+          .join(" ");
+      }
+
+      break;
+    }
+
+    case "email": {
+      const m = msg.match(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i);
+      if (m) session.lead.email = m[0].toLowerCase();
+      break;
+    }
+
+    case "phone": {
+      const m = msg.match(/(\+?\d[\d\-\(\) ]{7,}\d)/);
+      if (m) session.lead.phone = m[0].trim();
+      break;
+    }
+
+    case "company": {
+      if (
+        msg.length >= 2 &&
+        msg.length <= 80 &&
+        !msg.includes("@") &&
+        !/\d{3}[-.\s]?\d{3}/.test(msg)
+      ) {
+        session.lead.company = msg.replace(/[.,!?]+$/, "");
+      }
+      break;
+    }
+
+    case "projectDetails": {
+      if (msg.length > 20) {
+        session.lead.projectDetails = msg;
+      }
+      break;
+    }
+
+    case "estimatedBudget": {
+      let m;
+
+      // $6000
+      m = msg.match(/\$\s?\d{3,6}/);
+      if (m) {
+        session.lead.estimatedBudget = m[0];
+        break;
+      }
+
+      // 6k / 2.5k
+      m = msg.match(/\b(\d+(?:\.\d+)?)\s*k\b/);
+      if (m) {
+        const num = Math.round(parseFloat(m[1]) * 1000);
+        session.lead.estimatedBudget = num.toString();
+        break;
+      }
+
+      // 6000
+      m = msg.match(/\b\d{3,6}\b/);
+      if (m) {
+        session.lead.estimatedBudget = m[0];
+        break;
+      }
+
+      break;
+    }
+
+    case "timeline": {
+      let m;
+
+      // ASAP
+      if (/\b(asap|urgent|immediately)\b/.test(msg)) {
+        session.lead.timeline = "ASAP";
+        break;
+      }
+
+      // within 1 month / 1 month / 2 weeks
+      m = msg.match(/\b(\d{1,2})\s*(day|days|week|weeks|month|months)\b/);
+      if (m) {
+        session.lead.timeline = `${m[1]} ${m[2]}`;
+        break;
+      }
+
+      // "within X"
+      m = msg.match(/\bwithin\s+(\d{1,2})\s*(day|days|week|weeks|month|months)\b/);
+      if (m) {
+        session.lead.timeline = `within ${m[1]} ${m[2]}`;
+        break;
+      }
+
+      break;
+    }
+
+    default:
+      break;
   }
-
-  return null;
-}
-
-// ======================================================
-// ⭐ PHONE FALLBACK EXTRACTOR
-// ======================================================
-function tryExtractPhoneFallback(userMessage, sessionLead) {
-  if (sessionLead.phone) return null;
-
-  const msg = userMessage.trim();
-
-  const phoneMatch = msg.match(
-    /(\+?\d[\d\s().-]{7,}\d)/
-  );
-
-  if (phoneMatch) {
-    return phoneMatch[0].trim();
-  }
-
-  return null;
-}
-
-// ======================================================
-// ⭐ BUDGET FALLBACK EXTRACTOR (CRITICAL)
-// ======================================================
-function tryExtractBudgetFallback(userMessage, sessionLead) {
-  if (sessionLead?.estimatedBudget) return null;
-
-  const msg = userMessage.toLowerCase();
-
-  // Match patterns like:
-  // $3000, 3000, 3k, 3 k, 3,000, under $5k, etc.
-  const match = msg.match(
-    /\$?\s*(\d{1,3}(?:[,\d]{0,6})|\d+(?:\.\d+)?)\s*(k|grand|thousand)?/i
-  );
-
-  if (!match) return null;
-
-  let value = match[1].replace(/,/g, "");
-  const suffix = match[2];
-
-  let num = parseFloat(value);
-  if (isNaN(num)) return null;
-
-  // normalize k/grand/thousand
-  if (suffix) {
-    if (suffix.toLowerCase() === "k") num *= 1000;
-    if (suffix.toLowerCase() === "grand") num *= 1000;
-    if (suffix.toLowerCase() === "thousand") num *= 1000;
-  }
-
-  // sanity guard
-  if (num < 50 || num > 10000000) return null;
-
-  return `$${Math.round(num).toLocaleString()}`;
 }
 
 // ======================================================
@@ -790,7 +938,7 @@ router.post("/", async (req, res) => {
     }
 
     // -----------------------------
-    // Conversation timeout (FIXED)
+    // Conversation timeout
     // -----------------------------
     const now = Date.now();
 
@@ -871,38 +1019,41 @@ router.post("/", async (req, res) => {
     // ==================================================
     // 6) Cheap fallback extraction
     // ==================================================
-    if (!session.lead.name) {
-      const fallbackName = tryExtractNameFallback(userMessage, session.lead);
-      if (fallbackName) session.lead.name = fallbackName;
-    }
+    const extracted = extractLeadFields(userMessage, session.lead);
 
-    if (!session.lead.email) {
-      const fallbackEmail = tryExtractEmailFallback(userMessage, session.lead);
-      if (fallbackEmail) session.lead.email = fallbackEmail;
-    }
+    // merge (this is your "merge logic")
+    Object.assign(session.lead, extracted);
 
-    if (!session.lead.phone) {
-      const fallbackPhone = tryExtractPhoneFallback(userMessage, session.lead);
-      if (fallbackPhone) session.lead.phone = fallbackPhone;
-    }
+    const currentStep = SALESBOT_FLOW[session.currentStep];
+    const field = currentStep?.field;
 
-    if (!session.lead.estimatedBudget) {
-      const fallbackBudget = tryExtractBudgetFallback(userMessage, session.lead);
-      if (fallbackBudget) session.lead.estimatedBudget = fallbackBudget;
+    if (field === "company" && !session.lead.company) {
+      const msg = userMessage.trim();
+
+      // Accept simple company names ONLY when we are on company step
+      if (
+        msg.length >= 2 &&
+        msg.length <= 80 &&
+        !msg.includes("@") &&
+        !/\d{3}[-.\s]?\d{3}/.test(msg)
+      ) {
+        session.lead.company = msg;
+      }
     }
 
     session.lead = coerceLeadTypes(session.lead);
     session.lead = sanitizeLeadFields(session.lead);
 
     // ==================================================
-    // 7) Fast lead capture: create DB row once email exists
+    // 7) Fast lead capture: create once, then update
     // ==================================================
 
-    if (session.lead.email || !session.leadId) {
+    // 7.1 CREATE (only once)
+    if (!session.leadId && session.lead.email) {
       try {
         const newLead = await prisma.lead.create({
           data: {
-            email: session.lead.email,
+            email: session.lead.email || undefined,
             name: session.lead.name || null,
             phone: session.lead.phone || null,
             company: session.lead.company || null,
@@ -916,6 +1067,29 @@ router.post("/", async (req, res) => {
 
       } catch (err) {
         console.error("[Salesbot] Lead create error:", err);
+      }
+    }
+
+    // 7.2 UPDATE (after create)
+    if (session.leadId) {
+      try {
+        const hasNewData = Object.keys({
+          name: session.lead.name,
+          phone: session.lead.phone,
+          company: session.lead.company,
+          projectDetails: session.lead.projectDetails,
+          estimatedBudget: session.lead.estimatedBudget,
+          timeline: session.lead.timeline,
+        }).some(Boolean);
+
+        if (session.leadId && hasNewData) {
+          await prisma.lead.update({
+            where: { id: session.leadId },
+            data: session.lead
+          });
+        }
+      } catch (err) {
+        console.error("[Salesbot] Lead update error:", err);
       }
     }
 
@@ -1018,9 +1192,15 @@ router.post("/", async (req, res) => {
       });
     }
 
+    // 2. Step-aware fallback (NEW)
+    applyStepFallback({ session, userMessage });
+
     const result = await runSalesbotConversation({ session, userMessage });
 
     session.updatedAt = Date.now();
+
+    // ✅ SAVE SESSION
+    await redis.set(sessionKey, JSON.stringify(session), "EX", 60 * 60 * 24);
 
     let reply = result.reply;
     

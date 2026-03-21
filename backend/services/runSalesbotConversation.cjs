@@ -8,44 +8,6 @@ const SALESBOT_FLOW = [
   { field: "timeline", question: "Step 7 of 7: When would you ideally like the project completed?" }
 ];
 
-function extractFieldWithRegex(message, field) {
-
-  if (field === "email") {
-    const m = message.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
-    if (m) return { email: m[0] };
-  }
-
-  if (field === "phone") {
-    const m = message.match(/(\+?\d[\d\-\(\) ]{7,}\d)/);
-    if (m) return { phone: m[0] };
-  }
-
-  if (field === "name") {
-    if (message.split(" ").length <= 3) {
-      return { name: message.trim() };
-    }
-  }
-
-  if (field === "company") {
-    return { company: message.trim() };
-  }
-
-  if (field === "projectDetails") {
-    return { projectDetails: message.trim() };
-  }
-
-  if (field === "estimatedBudget") {
-    const m = message.match(/\$?\d+(k|000)?/i);
-    if (m) return { estimatedBudget: m[0] };
-  }
-
-  if (field === "timeline") {
-    return { timeline: message.trim() };
-  }
-
-  return {};
-}
-
 function humanizeReply(field, value) {
 
   if (field === "name") {
@@ -79,7 +41,7 @@ function humanizeReply(field, value) {
   return "Got it 👍";
 }
 
-async function runSalesbotConversation({ session, userMessage }) {
+async function runSalesbotConversation({ session }) {
 
   if (typeof session.currentStep !== "number") {
     session.currentStep = 0;
@@ -89,7 +51,9 @@ async function runSalesbotConversation({ session, userMessage }) {
     session.lead = {};
   }
 
-  // INTRO MESSAGE IMPROVEMENT
+  console.log('session.introShown: ', session.introShown);
+
+  // Intro
   if (!session.introShown) {
     session.introShown = true;
 
@@ -102,48 +66,39 @@ async function runSalesbotConversation({ session, userMessage }) {
     };
   }
 
-  const step = SALESBOT_FLOW[session.currentStep];
-
-  if (!step) {
+  // Prevent overflow
+  if (session.currentStep >= SALESBOT_FLOW.length) {
     return {
-      done: true,
       reply:
-        "Awesome! Thanks for sharing those details. Our team will review your project and reach out shortly."
+        "Awesome! Thanks for sharing those details. Our team will review your project and reach out shortly 🚀",
+      lead: session.lead,
+      done: true
     };
   }
-
-  // ==================================================
-  // Extract current field
-  // ==================================================
-
-  const extracted = extractFieldWithRegex(userMessage, step.field);
 
   let capturedField = null;
   let capturedValue = null;
 
-  if (extracted[step.field]) {
-    capturedField = step.field;
-    capturedValue = extracted[step.field];
+  // ✅ ONLY check session.lead (no extraction)
+  while (session.currentStep < SALESBOT_FLOW.length) {
+    const currentField = SALESBOT_FLOW[session.currentStep].field;
 
-    session.lead[capturedField] = capturedValue;
-    session.currentStep++;
+    if (session.lead[currentField]) {
+      capturedField = currentField;
+      capturedValue = session.lead[currentField];
+      session.currentStep++;
+    } else {
+      break;
+    }
   }
 
   const nextStep = SALESBOT_FLOW[session.currentStep];
 
   let reply = "";
 
-  // ==================================================
-  // Human acknowledgement
-  // ==================================================
-
-  if (capturedField) {
+  if (capturedField && capturedValue) {
     reply += humanizeReply(capturedField, capturedValue) + " ";
   }
-
-  // ==================================================
-  // Ask next question
-  // ==================================================
 
   if (nextStep) {
     reply += nextStep.question;
