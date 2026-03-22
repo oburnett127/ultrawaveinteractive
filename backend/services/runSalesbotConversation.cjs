@@ -57,6 +57,8 @@ async function runSalesbotConversation({ session }) {
   if (!session.introShown) {
     session.introShown = true;
 
+    console.log('session.introShown: ', session.introShown);
+
     return {
       reply:
         "Great — I can help with that. I just need a few quick details so we can recommend the right solution for your business.\n\n" +

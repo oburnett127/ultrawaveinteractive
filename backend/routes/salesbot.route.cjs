@@ -795,23 +795,17 @@ function applyStepFallback({ session, userMessage }) {
     case "timeline": {
       let m;
 
-      // ASAP
-      if (/\b(asap|urgent|immediately)\b/.test(msg)) {
-        session.lead.timeline = "ASAP";
-        break;
-      }
-
-      // within 1 month / 1 month / 2 weeks
-      m = msg.match(/\b(\d{1,2})\s*(day|days|week|weeks|month|months)\b/);
-      if (m) {
-        session.lead.timeline = `${m[1]} ${m[2]}`;
-        break;
-      }
-
-      // "within X"
-      m = msg.match(/\bwithin\s+(\d{1,2})\s*(day|days|week|weeks|month|months)\b/);
+      // within 1 week
+      m = msg.match(/within\s+(\d+)\s*(week|weeks|month|months|day|days)/i);
       if (m) {
         session.lead.timeline = `within ${m[1]} ${m[2]}`;
+        break;
+      }
+
+      // 1 week
+      m = msg.match(/(\d+)\s*(week|weeks|month|months|day|days)/i);
+      if (m) {
+        session.lead.timeline = `${m[1]} ${m[2]}`;
         break;
       }
 

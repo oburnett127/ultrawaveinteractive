@@ -3,11 +3,7 @@ const { PrismaClient } = require("@prisma/client");
 let prisma;
 
 if (!global.__backend_prisma) {
-  global.__backend_prisma = new PrismaClient({
-    log: process.env.NODE_ENV === "development"
-      ? ["query", "warn", "error"]
-      : ["error"],
-  });
+  global.__backend_prisma = new PrismaClient();
 }
 
 prisma = global.__backend_prisma;
