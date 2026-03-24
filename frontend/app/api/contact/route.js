@@ -1,9 +1,9 @@
 export const runtime = "nodejs";
 
 export async function POST(req) {
-  // console.error("🔥 FRONTEND /api/contact route HIT");
+  // logger.error("🔥 FRONTEND /api/contact route HIT");
 
-  // console.error(
+  // logger.error(
   //   "🔍 BACKEND_INTERNAL_URL =",
   //   process.env.BACKEND_INTERNAL_URL
   // );
@@ -25,10 +25,10 @@ export async function POST(req) {
     }
   );
 
-  //console.error("🔁 Backend response status:", response.status);
+  //logger.error("🔁 Backend response status:", response.status);
 
   const text = await response.text();
-  //console.error("🔁 Backend raw response:", text);
+  //logger.error("🔁 Backend raw response:", text);
 
   return new Response(text, { status: response.status });
 }

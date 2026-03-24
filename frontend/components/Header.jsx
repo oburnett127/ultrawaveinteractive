@@ -15,7 +15,7 @@ class HeaderErrorBoundary extends React.Component {
     return { hasError: true };
   }
   componentDidCatch(error, info) {
-    console.error("Header error:", error, info);
+    logger.error("Header error:", error, info);
   }
   render() {
     if (this.state.hasError) {
@@ -42,7 +42,7 @@ export default function Header() {
       setSigningOut(true);
       await signOut({ redirect: true, callbackUrl: "/" });
     } catch (err) {
-      console.error("Sign-out error:", err);
+      logger.error("Sign-out error:", err);
       alert("Sign-out failed.");
     } finally {
       setSigningOut(false);

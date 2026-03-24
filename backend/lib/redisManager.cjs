@@ -14,7 +14,7 @@ async function getClient() {
     });
 
     redisClient.on("error", (err) => {
-      console.error("❌ Redis Client Error:", err.message);
+      logger.error("❌ Redis Client Error:", err.message);
     });
 
     await redisClient.connect();
@@ -27,9 +27,9 @@ async function ensureRedisConnected() {
   try {
     const client = await getClient();
     await client.ping();
-    console.log("✅ Redis connected");
+    logger.info("✅ Redis connected");
   } catch (err) {
-    console.error("❌ Failed to connect to Redis:", err.message);
+    logger.error("❌ Failed to connect to Redis:", err.message);
     throw err;
   }
 }

@@ -61,26 +61,26 @@ router.post("/", async (req, res) => {
     try {
       recaptchaResult = await verifyV3(recaptchaToken);
     } catch (recaptchaErr) {
-      console.error("[ContactRoute] ❌ reCAPTCHA API error:", recaptchaErr);
+      logger.error("[ContactRoute] ❌ reCAPTCHA API error:", recaptchaErr);
       return res.status(503).json({
         error: "Verification service unavailable. Please try again later.",
       });
     }
 
-    // console.log("[ContactRoute] reCAPTCHA:", {
+    // logger.info("[ContactRoute] reCAPTCHA:", {
     //   score: recaptchaResult.score,
     //   action: recaptchaResult.action,
     //   hostname: recaptchaResult.hostname,
     // });
 
     if (!recaptchaResult?.success) {
-      //console.warn("[ContactRoute] ⚠️ reCAPTCHA verification failed:", recaptchaResult);
+      //logger.warn("[ContactRoute] ⚠️ reCAPTCHA verification failed:", recaptchaResult);
       return res.status(403).json({ error: "Failed reCAPTCHA verification." });
     }
 
     // Optional: reCAPTCHA score threshold
     if (typeof recaptchaResult.score === "number" && recaptchaResult.score < 0.2) {
-      //console.warn(`[ContactRoute] Low score: ${recaptchaResult.score}`);
+      //logger.warn(`[ContactRoute] Low score: ${recaptchaResult.score}`);
       return res.status(403).json({ error: "Suspicious activity detected. Please try again later." });
     }
 
@@ -97,7 +97,7 @@ router.post("/", async (req, res) => {
         message: contactMessageSanitized,
       });
     } catch (emailErr) {
-      console.error("[ContactRoute] ❌ Email send failure:", emailErr);
+      logger.error("[ContactRoute] ❌ Email send failure:", emailErr);
       // Still respond with 200 to avoid spam retries from bots
       return res.status(200).json({
         ok: false,
@@ -106,16 +106,16 @@ router.post("/", async (req, res) => {
     }
 
     const duration = Date.now() - startTime;
-    console.info(
-      `[ContactRoute] ✅ Message from '${fromEmail}' processed in ${duration}ms.`
-    );
+    //logger.info(
+    //  `[ContactRoute] ✅ Message from '${fromEmail}' processed in ${duration}ms.`
+    //);
 
     return res.status(200).json({
       ok: true,
       message: "Your message was sent successfully!",
     });
   } catch (err) {
-    console.error("[ContactRoute] ❌ Unexpected error:", err);
+    logger.error("[ContactRoute] ❌ Unexpected error:", err);
 
     return res.status(500).json({
       error: "Internal server error.",

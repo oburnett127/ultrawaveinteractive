@@ -34,7 +34,7 @@ async function getPosts() {
   const backendUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
 
   if (!backendUrl) {
-    console.error("BACKEND_API_URL is not defined");
+    logger.error("BACKEND_API_URL is not defined");
     return [];
   }
 
@@ -48,7 +48,7 @@ async function getPosts() {
     const data = await res.json();
     return Array.isArray(data.posts) ? data.posts : [];
   } catch (err) {
-    console.error("❌ Failed to load posts:", err);
+    logger.error("❌ Failed to load posts:", err);
     return [];
   }
 }

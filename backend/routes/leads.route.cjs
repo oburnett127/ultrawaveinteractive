@@ -56,7 +56,7 @@ router.post("/", async (req, res) => {
         );
 
       if (!tokensMatch) {
-        console.warn("[LeadsRoute] ⚠️ Invalid API key attempt.");
+        logger.warn("[LeadsRoute] ⚠️ Invalid API key attempt.");
         return res.status(403).json({ success: false, message: "Forbidden: Invalid API Key" });
       }
     }
@@ -123,7 +123,7 @@ router.post("/", async (req, res) => {
       },
     });
 
-    console.info(
+    logger.info(
       `[LeadsRoute] ✅ New lead stored (ID: ${lead.id}) in ${Date.now() - startTime}ms`
     );
 
@@ -139,7 +139,7 @@ router.post("/", async (req, res) => {
       },
     });
   } catch (err) {
-    console.error("[LeadsRoute] ❌ Lead creation error:", err);
+    logger.error("[LeadsRoute] ❌ Lead creation error:", err);
 
     // Prisma unique constraint or validation errors
     if (err.code === "P2002") {

@@ -70,7 +70,7 @@ router.post(
       // 2) Validate user auth context
       // --------------------------------------------------
       if (!userId) {
-        console.warn("[ChangePassword] Missing authenticated user context.");
+        logger.warn("[ChangePassword] Missing authenticated user context.");
         return res.status(401).json({ error: "Unauthorized." });
       }
 
@@ -122,7 +122,7 @@ router.post(
       });
 
       if (!user) {
-        console.warn(
+        logger.warn(
           `[ChangePassword] No user found for ID: ${userId}`
         );
         return res.status(404).json({ error: "User not found." });
@@ -137,7 +137,7 @@ router.post(
       );
 
       if (!isMatch) {
-        console.warn(
+        logger.warn(
           `[ChangePassword] Incorrect password for user ID: ${userId}`
         );
         return res
@@ -152,7 +152,7 @@ router.post(
       try {
         hashedPassword = await bcrypt.hash(newPassword, 12);
       } catch (hashErr) {
-        console.error(
+        logger.error(
           "[ChangePassword] Error hashing password:",
           hashErr
         );
@@ -169,14 +169,14 @@ router.post(
         data: { hashedPassword },
       });
 
-      console.info(
+      logger.info(
         `[ChangePassword] ✅ Password updated for user ID: ${userId}`
       );
       return res
         .status(200)
         .json({ message: "Password updated successfully!" });
     } catch (error) {
-      console.error("[ChangePassword] ❌ Unexpected error:", error);
+      logger.error("[ChangePassword] ❌ Unexpected error:", error);
 
       // Prisma known errors
       if (error.code === "P2025") {

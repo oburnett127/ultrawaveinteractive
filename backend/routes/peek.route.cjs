@@ -36,7 +36,7 @@ router.get("/", requireOtpVerified, async (req, res) => {
           : `Expires in ${ttl} seconds`,
     });
   } catch (e) {
-    console.error("[otp/peek] error:", e);
+    logger.error("[otp/peek] error:", e);
     return res.status(500).json({ error: "peek failed" });
   }
 });

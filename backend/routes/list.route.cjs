@@ -39,7 +39,7 @@ router.get("/list", async (req, res) => {
       }
     } catch (cacheErr) {
       // Cache failures should NEVER break the request
-      console.warn("[BlogList] Redis cache miss/error:", cacheErr.message);
+      logger.warn("[BlogList] Redis cache miss/error:", cacheErr.message);
     }
 
     // --- 2️⃣ DB query ---
@@ -58,13 +58,13 @@ router.get("/list", async (req, res) => {
           EX: 60, // cache TTL (seconds) — adjust as desired
         });
       } catch (cacheWriteErr) {
-        console.warn("[BlogList] Redis cache write failed:", cacheWriteErr.message);
+        //logger.warn("[BlogList] Redis cache write failed:", cacheWriteErr.message);
       }
     }
 
     res.json(responsePayload);
   } catch (err) {
-    console.error("[BlogList] error:", err);
+    logger.error("[BlogList] error:", err);
     res.status(500).json({ error: "Failed to load blog posts." });
   }
 });

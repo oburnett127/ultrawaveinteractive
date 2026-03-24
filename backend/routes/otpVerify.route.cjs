@@ -15,19 +15,6 @@ const {
 const { getRedis } = require("../lib/redis.cjs");
 
 /* --------------------------------------------------
-   Rate limiter (IP-level flood protection)
--------------------------------------------------- */
-// const otpLimiter = rateLimit({
-//   windowMs: 60 * 1000,
-//   max: 5,
-//   handler: (req, res) => {
-//     return res
-//       .status(429)
-//       .json({ error: "Too many OTP requests. Try again later." });
-//   },
-// });
-
-/* --------------------------------------------------
    OTP verification helper
    ✅ RETURNS BOOLEAN ONLY
    ❌ DOES NOT TOUCH res
@@ -69,7 +56,7 @@ async function verifyOtp(email, otp, recaptchaToken) {
 
     return true;
   } catch (err) {
-    console.error("[otp/verify] verifyOtp error:", err);
+    logger.error("[otp/verify] verifyOtp error:", err);
     return false;
   }
 }
@@ -146,7 +133,7 @@ router.post("/", async (req, res) => {
 
     return res.json({ ok: true });
   } catch (e) {
-    console.error("[otp/verify] route error:", e);
+    logger.error("[otp/verify] route error:", e);
     return res.status(500).json({ error: "OTP verification failed." });
   }
 });

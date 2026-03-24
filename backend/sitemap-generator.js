@@ -16,9 +16,9 @@ const generateSitemap = async () => {
 
   const sitemapXml = await streamToPromise(sitemap).then((data) => data.toString());
   fs.writeFileSync('./public/sitemap.xml', sitemapXml);
-  //console.log('Sitemap generated successfully!');
+  //logger.info('Sitemap generated successfully!');
 };
 
 generateSitemap().catch((err) => {
-  console.error('Error generating sitemap:', err);
+  logger.error('Error generating sitemap:', err);
 });

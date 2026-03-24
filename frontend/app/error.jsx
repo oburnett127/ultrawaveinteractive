@@ -5,7 +5,7 @@ import "@/styles/error.css";
 
 export default function Error({ error, reset }) {
   useEffect(() => {
-    console.error("[App Router Error Boundary]", error);
+    logger.error("[App Router Error Boundary]", error);
   }, [error]);
 
   return (

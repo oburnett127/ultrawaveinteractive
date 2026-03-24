@@ -26,7 +26,7 @@ router.post("/", async (req, res) => {
 
     return res.json({ ok: true });
   } catch (e) {
-    console.error("[otp/start] error:", e);
+    logger.error("[otp/start] error:", e);
     return res.status(500).json({ error: "Failed to start OTP session." });
   }
 });

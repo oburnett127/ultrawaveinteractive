@@ -10,11 +10,9 @@ async function verifyRecaptchaToken(token, expectedAction = null) {
   }
 
   const secret = process.env.RECAPTCHA_SECRET_KEY;
-  
-  //console.log("🔍 Secret exists:", !!secret);
 
   if (!secret) {
-    console.error("Missing RECAPTCHA_SECRET_KEY");
+    logger.error("Missing RECAPTCHA_SECRET_KEY");
     return { success: false, error: "missing-secret-key" };
   }
 
@@ -33,16 +31,16 @@ async function verifyRecaptchaToken(token, expectedAction = null) {
     });
 
     if (!res.ok) {
-      console.error(`reCAPTCHA HTTP error: ${res.status}`);
+      logger.error(`reCAPTCHA HTTP error: ${res.status}`);
       return { success: false, error: "http-failure" };
     }
 
     const data = await res.json();
   
-    //console.log("🔍 Google response data:", data);
+    //logger.info("🔍 Google response data:", data);
 
     if (!data.success) {
-      console.error(
+      logger.error(
         "[verifyRecaptchaToken] ❌ Google rejected token:",
         JSON.stringify(data, null, 2)
       );
@@ -50,7 +48,7 @@ async function verifyRecaptchaToken(token, expectedAction = null) {
     }
 
     if (expectedAction && data.action !== expectedAction) {
-      console.error("[verifyRecaptchaToken] ❌ data.action !== expectedAction", " " + data.action + " " + expectedAction);
+      logger.error("[verifyRecaptchaToken] ❌ data.action !== expectedAction", " " + data.action + " " + expectedAction);
       return { success: false, error: "invalid-action" };
     }
 
@@ -62,7 +60,7 @@ async function verifyRecaptchaToken(token, expectedAction = null) {
     };
 
   } catch (err) {
-    console.error("Error verifying reCAPTCHA:", err);
+    logger.error("Error verifying reCAPTCHA:", err);
     return { success: false, error: "verify-failed" };
   }
 }

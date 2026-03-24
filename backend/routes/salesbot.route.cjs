@@ -311,8 +311,8 @@ function looksLikeBotOrSpam(message) {
 function looksLikeLeadAnswer(message, nextField) {
   const text = String(message || "").trim();
 
-  // console.log('text entered: ', text);
-  // console.log('nextField: ', nextField);
+  // logger.info('text entered: ', text);
+  // logger.info('nextField: ', nextField);
 
   if (!text || !nextField) return false;
 
@@ -419,14 +419,14 @@ async function evaluateSalesbotGuardrail({
   // =========================
 
   if (looksLikeBotOrSpam(text)) {
-    console.log('bot or spam detected');
+    logger.info('bot or spam detected');
 
     return { allow: false, reason: "bot_or_spam" };
   }
 
-  console.log('isCollectingLead: ', isCollectingLead);
-  // console.log('text: ', text);
-  // console.log('nextField: ', nextField);
+  logger.info('isCollectingLead: ', isCollectingLead);
+  // logger.info('text: ', text);
+  // logger.info('nextField: ', nextField);
 
   // If we are already collecting lead fields, allow normal answers without using AI.
   if (isCollectingLead && looksLikeLeadAnswer(text, nextField)) {
@@ -461,7 +461,7 @@ async function evaluateSalesbotGuardrail({
   }
 
   if (aiCount > 5) {
-    console.warn("[Salesbot] AI limit reached");
+    logger.warn("[Salesbot] AI limit reached");
 
     return { allow: true, reason: "ai_limit_reached" };
   }
@@ -937,7 +937,7 @@ router.post("/", async (req, res) => {
     const now = Date.now();
 
     if (now - (session.updatedAt || 0) > SESSION_TIMEOUT_MS) {
-      console.log("[Salesbot] Session expired → resetting");
+      logger.info("[Salesbot] Session expired → resetting");
 
       session = {
         messages: [],
@@ -954,7 +954,7 @@ router.post("/", async (req, res) => {
     // IMPORTANT: update AFTER timeout check
     session.updatedAt = now;
 
-    //console.log("LOADED STEP:", session.currentStep);
+    //logger.info("LOADED STEP:", session.currentStep);
 
     if (detectBotTraffic(session, userMessage)) {
         return res.json({
@@ -973,16 +973,16 @@ router.post("/", async (req, res) => {
   // 4.1) Determine next field from step engine
   // ==================================================
 
-    // console.log('SALESBOT_STEPS[session.currentStep]: ', SALESBOT_STEPS[session.currentStep]);
-    console.log('session.currentStep: ', session.currentStep);
+    // logger.info('SALESBOT_STEPS[session.currentStep]: ', SALESBOT_STEPS[session.currentStep]);
+    logger.info('session.currentStep: ', session.currentStep);
 
     const step = Number.isInteger(session.currentStep) ? session.currentStep : 0;
 
-    console.log('SALESBOT_STEPS[step]: ', SALESBOT_STEPS[step]);
+    logger.info('SALESBOT_STEPS[step]: ', SALESBOT_STEPS[step]);
 
     const nextField = SALESBOT_STEPS[step] || null;
 
-    console.log('nextField: ', nextField);
+    logger.info('nextField: ', nextField);
 
     const isCollectingLead = Boolean(nextField);
 
@@ -991,7 +991,7 @@ router.post("/", async (req, res) => {
     // ==================================================
     const guardrailResult = await evaluateSalesbotGuardrail({ openai, userMessage, nextField, isCollectingLead, sessionHeader, redis });
 
-    //console.log("[Salesbot] Guardrail:", guardrailResult);
+    //logger.info("[Salesbot] Guardrail:", guardrailResult);
 
     if (!guardrailResult.allow) {
       return res.json({
@@ -1060,7 +1060,7 @@ router.post("/", async (req, res) => {
         session.leadId = newLead.id;
 
       } catch (err) {
-        console.error("[Salesbot] Lead create error:", err);
+        logger.error("[Salesbot] Lead create error:", err);
       }
     }
 
@@ -1083,7 +1083,7 @@ router.post("/", async (req, res) => {
           });
         }
       } catch (err) {
-        console.error("[Salesbot] Lead update error:", err);
+        logger.error("[Salesbot] Lead update error:", err);
       }
     }
 
@@ -1198,7 +1198,7 @@ router.post("/", async (req, res) => {
 
     let reply = result.reply;
     
-    //console.log("AFTER FSM STEP:", session.currentStep);
+    //logger.info("AFTER FSM STEP:", session.currentStep);
 
     // ==================================================
     // 12) Save assistant message + trim session
@@ -1233,7 +1233,7 @@ router.post("/", async (req, res) => {
       latency_ms: Date.now() - started,
     });
 } catch (err) {
-  console.error("[Salesbot] Unhandled error:", err);
+  logger.error("[Salesbot] Unhandled error:", err);
   return res.status(500).json({
     ok: false,
     error: "Internal server error",

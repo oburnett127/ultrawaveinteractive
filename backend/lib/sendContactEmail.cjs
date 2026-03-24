@@ -43,10 +43,9 @@ ${message}
       html,
     });
 
-    //console.log("Contact email sent:", info.messageId);
     return true;
   } catch (err) {
-    //console.error("Error in sendContactEmail:", err);
+    logger.error("Error in sendContactEmail:", err);
     throw err;
   }
 }

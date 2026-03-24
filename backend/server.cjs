@@ -20,7 +20,7 @@ let activeWebhooks = 0;
 const server = http.createServer(app);
 
 server.listen(PORT, () => {
-  console.log(`✅ Backend API server running on port ${PORT}`);
+  logger.info(`✅ Backend API server running on port ${PORT}`);
 });
 
 // --------------------------------------------------
@@ -30,17 +30,17 @@ async function shutdown(signal) {
   if (shuttingDown) return;
   shuttingDown = true;
 
-  console.log(`🛑 ${signal} received. Draining connections...`);
+  logger.info(`🛑 ${signal} received. Draining connections...`);
 
   // Stop accepting new connections
   server.close(async (err) => {
     if (err) {
-      console.error("❌ Error closing server", err);
+      logger.error("❌ Error closing server", err);
       process.exit(1);
     }
 
     try {
-      console.log("⏳ Waiting for in-flight Square webhooks...");
+      logger.info("⏳ Waiting for in-flight Square webhooks...");
       while (activeWebhooks > 0) {
         await new Promise((r) => setTimeout(r, 100));
       }
@@ -48,20 +48,20 @@ async function shutdown(signal) {
       try {
         await disconnectRedisClient();
       } catch (err) {
-        console.error("[Redis shutdown error]", err);
+        logger.error("[Redis shutdown error]", err);
       }
 
-      console.log("✅ Shutdown complete");
+      logger.info("✅ Shutdown complete");
       process.exit(0);
     } catch (err) {
-      console.error("❌ Shutdown error", err);
+      logger.error("❌ Shutdown error", err);
       process.exit(1);
     }
   });
 
   // Hard kill fallback
   setTimeout(() => {
-    console.error("⏰ Forced shutdown");
+    logger.error("⏰ Forced shutdown");
     process.exit(1);
   }, 20_000).unref();
 }
@@ -74,12 +74,12 @@ process.on("SIGINT", shutdown);
 
 // ❗ These should NOT call shutdown directly
 process.on("uncaughtException", (err) => {
-  console.error("❌ Uncaught exception", err);
+  logger.error("❌ Uncaught exception", err);
   shutdown("uncaughtException");
 });
 
 process.on("unhandledRejection", (err) => {
-  console.error("❌ Unhandled rejection", err);
+  logger.error("❌ Unhandled rejection", err);
   shutdown("unhandledRejection");
 });
 

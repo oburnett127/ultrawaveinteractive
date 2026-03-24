@@ -26,19 +26,19 @@ router.post("/square/webhook", async (req, res) => {
 
     // --- Basic validation before crypto ---
     if (!sigKey) {
-      console.error(
+      logger.error(
         "[SquareWebhook] ❌ Missing SQUARE_WEBHOOK_SIGNATURE_KEY environment variable."
       );
       return res.status(500).json({ error: "Server misconfiguration" });
     }
 
     if (!sigHdr) {
-      console.warn("[SquareWebhook] ⚠️ Missing x-square-hmacsha256 header.");
+      logger.warn("[SquareWebhook] ⚠️ Missing x-square-hmacsha256 header.");
       return res.status(401).json({ error: "Missing signature header" });
     }
 
     if (!Buffer.isBuffer(rawBody)) {
-      console.error(
+      logger.error(
         "[SquareWebhook] ❌ Webhook body not received as Buffer. Ensure express.raw() middleware is used."
       );
       return res.status(400).json({ error: "Invalid body type" });
@@ -60,14 +60,14 @@ router.post("/square/webhook", async (req, res) => {
         );
 
       if (!match) {
-        console.error("[SquareWebhook] ❌ Signature mismatch.", {
+        logger.error("[SquareWebhook] ❌ Signature mismatch.", {
           received: sigHdr,
           computed: computedSig,
         });
         return res.status(401).json({ error: "Invalid signature" });
       }
     } catch (err) {
-      console.error("[SquareWebhook] ❌ Signature verification error:", err);
+      logger.error("[SquareWebhook] ❌ Signature verification error:", err);
       return res.status(500).json({ error: "Signature verification failed" });
     }
 
@@ -76,13 +76,13 @@ router.post("/square/webhook", async (req, res) => {
     try {
       event = JSON.parse(rawBody.toString("utf8"));
     } catch (err) {
-      console.error("[SquareWebhook] ❌ Failed to parse JSON:", err);
+      logger.error("[SquareWebhook] ❌ Failed to parse JSON:", err);
       return res.status(400).json({ error: "Malformed JSON body" });
     }
 
     // --- Sanity check event object ---
     if (!event || typeof event !== "object" || !event.type) {
-      console.warn(
+      logger.warn(
         "[SquareWebhook] ⚠️ Missing event type or invalid payload:",
         event
       );
@@ -94,7 +94,7 @@ router.post("/square/webhook", async (req, res) => {
       const paymentData = event.data?.object?.payment;
 
       if (!paymentData) {
-        console.warn("[SquareWebhook] Missing payment data in event.");
+        logger.warn("[SquareWebhook] Missing payment data in event.");
         return res.status(200).json({ ok: true });
       }
 
@@ -107,7 +107,7 @@ router.post("/square/webhook", async (req, res) => {
         updated_at,
       } = paymentData;
 
-      console.log(
+      logger.info(
         `[SquareWebhook] 🔔 Payment Update Event: ${squarePaymentId} → ${status}`
       );
 
@@ -125,9 +125,9 @@ router.post("/square/webhook", async (req, res) => {
           },
         });
 
-        console.log("[SquareWebhook] 💾 Payment updated in DB");
+        logger.info("[SquareWebhook] 💾 Payment updated in DB");
       } catch (err) {
-        console.error(
+        logger.error(
           "[SquareWebhook] ❌ Failed to update payment record:",
           err
         );
@@ -138,7 +138,7 @@ router.post("/square/webhook", async (req, res) => {
     // Always respond fast — Square retries on non-2xx or timeout
     return res.status(200).json({ ok: true });
   } catch (err) {
-    console.error("[SquareWebhook] ❌ Error while processing event:", err);
+    logger.error("[SquareWebhook] ❌ Error while processing event:", err);
     return res.status(200).json({
       ok: true,
       warning: "Processing failed internally",

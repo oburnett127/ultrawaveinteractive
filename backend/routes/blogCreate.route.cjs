@@ -48,7 +48,7 @@ router.post("/", requireOtpVerified, async (req, res) => {
 
     // Admin-only blog creation
     if (!user.isAdmin) {
-      console.warn(
+      logger.warn(
         `[BlogCreate] Unauthorized attempt by user ${user.email || user.id}`
       );
       return res.status(403).json({ error: "Forbidden." });
@@ -132,7 +132,7 @@ router.post("/", requireOtpVerified, async (req, res) => {
     }
 
     if (attempt > MAX_SLUG_ATTEMPTS) {
-      console.error("[BlogCreate] ❌ Slug generation loop detected.");
+      logger.error("[BlogCreate] ❌ Slug generation loop detected.");
       return res.status(500).json({
         error: "Could not generate a unique URL for this post.",
       });
@@ -157,7 +157,7 @@ router.post("/", requireOtpVerified, async (req, res) => {
       },
     });
 
-    console.info(
+    logger.info(
       `[BlogCreate] ✅ Blog post created by admin (${user.email}): ${slug}`
     );
 
@@ -169,7 +169,7 @@ router.post("/", requireOtpVerified, async (req, res) => {
       post: newPost,
     });
   } catch (error) {
-    console.error("[BlogCreate] ❌ Error creating blog post:", error);
+    logger.error("[BlogCreate] ❌ Error creating blog post:", error);
 
     // Prisma: Unique constraint
     if (error.code === "P2002") {

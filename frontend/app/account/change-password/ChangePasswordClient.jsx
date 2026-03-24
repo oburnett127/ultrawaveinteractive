@@ -8,7 +8,7 @@ import "./changePassword.css";
 export default function ChangePasswordClient() {
   const siteKey = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
 
-  //console.log("RECAPTCHA SITE KEY:", siteKey);
+  //logger.info("RECAPTCHA SITE KEY:", siteKey);
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -52,7 +52,7 @@ export default function ChangePasswordClient() {
         action: "change_password",
       });
     } catch (err) {
-      console.error("reCAPTCHA error:", err);
+      logger.error("reCAPTCHA error:", err);
       setStatus({
         error: "reCAPTCHA failed. Please refresh and try again.",
         success: "",
@@ -150,7 +150,7 @@ export default function ChangePasswordClient() {
       }
     } catch (err) {
       if (err?.name !== "AbortError") {
-        console.error("Change password error:", err);
+        logger.error("Change password error:", err);
         setStatus({
           error: "Unable to connect. Please try again later.",
           success: "",

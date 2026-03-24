@@ -72,7 +72,7 @@ const ContactForm = () => {
         action: "contact_form",
       });
     } catch (err) {
-      console.error("reCAPTCHA execute error:", err);
+      logger.error("reCAPTCHA execute error:", err);
       throw err;
     }
   };
@@ -155,7 +155,7 @@ const ContactForm = () => {
       setStatus({ sending: false, msg: "Message sent successfully!", err: "" });
       setFormData({ name: "", email: "", phone: "", message: "" });
     } catch (error) {
-      console.error("Network or unexpected error:", error);
+      logger.error("Network or unexpected error:", error);
       setStatus({
         sending: false,
         msg: "",

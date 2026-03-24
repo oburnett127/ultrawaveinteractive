@@ -26,7 +26,7 @@ router.post("/", async (req, res) => {
     res.json({ token });
 
   } catch (err) {
-    console.error("[Salesbot Init] error:", err);
+    logger.error("[Salesbot Init] error:", err);
     res.status(500).json({ error: "Server error" });
   }
 });

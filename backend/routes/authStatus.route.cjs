@@ -27,7 +27,7 @@ router.post("/", async (req, res) => {
       otpVerified: !!user.otpVerified,
     });
   } catch (err) {
-    console.error("[auth/status] error:", err);
+    logger.error("[auth/status] error:", err);
     return res.status(500).json({ error: "Server error" });
   }
 });

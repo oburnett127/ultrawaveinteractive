@@ -33,10 +33,10 @@ export const rotateSecretsBatch = async (req, res) => {
       results.push(`Secret rotated successfully: ${secretName}`);
     }
 
-    //console.log('Secrets rotated successfully:', results);
+    //logger.info('Secrets rotated successfully:', results);
     res.status(200).send(results);
   } catch (error) {
-    console.error('Error rotating secrets:', error);
+    logger.error('Error rotating secrets:', error);
     res.status(500).send('Failed to rotate some or all secrets.');
   }
 };

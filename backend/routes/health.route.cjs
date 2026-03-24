@@ -56,7 +56,7 @@ router.get("/health", async (req, res) => {
       redisStatus = pingResult === "PONG" ? "connected" : "degraded";
     } catch (err) {
       redisStatus = "error";
-      console.error("[HealthCheck] Redis check failed:", err.message);
+      logger.error("[HealthCheck] Redis check failed:", err.message);
     }
 
     redisLatency = Date.now() - redisStart;
@@ -75,7 +75,7 @@ router.get("/health", async (req, res) => {
       dbStatus = "connected";
     } catch (err) {
       dbStatus = "error";
-      console.error("[HealthCheck] Database check failed:", err.message);
+      //logger.error("[HealthCheck] Database check failed:", err.message);
     }
 
     dbLatency = Date.now() - dbStart;
@@ -100,7 +100,7 @@ router.get("/health", async (req, res) => {
       },
     });
   } catch (err) {
-    console.error("[HealthCheck] ❌ Unhandled health route error:", err);
+    logger.error("[HealthCheck] ❌ Unhandled health route error:", err);
 
     return res.status(500).json({
       status: "error",

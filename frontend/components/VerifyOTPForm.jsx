@@ -26,11 +26,11 @@ export default function VerifyOTPForm() {
   // Safety checks
   // -----------------------------------------------------
   if (!SITE_KEY) {
-    console.error("Missing NEXT_PUBLIC_RECAPTCHA_SITE_KEY in client bundle");
+    logger.error("Missing NEXT_PUBLIC_RECAPTCHA_SITE_KEY in client bundle");
   }
 
   if (!backendUrl) {
-    console.error("Missing NEXT_PUBLIC_API_BASE_URL in client bundle");
+    logger.error("Missing NEXT_PUBLIC_API_BASE_URL in client bundle");
   }
 
   // -----------------------------------------------------
@@ -112,7 +112,7 @@ export default function VerifyOTPForm() {
 
     (async () => {
       try {
-        //console.log("🚀 Triggering initial OTP send");
+        //logger.info("🚀 Triggering initial OTP send");
 
         await new Promise((r) => setTimeout(r, 150));
 
@@ -122,7 +122,7 @@ export default function VerifyOTPForm() {
 
         const recaptchaToken = await getRecaptchaToken();
 
-        //console.log("🔐 recaptchaToken present:", !!recaptchaToken);
+        //logger.info("🔐 recaptchaToken present:", !!recaptchaToken);
 
         if (!recaptchaToken) {
           throw new Error("Security verification failed to initialize.");
@@ -141,7 +141,7 @@ export default function VerifyOTPForm() {
         setInfo("We sent a 6-digit code to your email.");
         setCooldown(30);
       } catch (err) {
-        console.error("❌ OTP send failed:", err);
+        logger.error("❌ OTP send failed:", err);
         didSendRef.current = false;
         setError(err.message || "Failed to send OTP.");
       } finally {

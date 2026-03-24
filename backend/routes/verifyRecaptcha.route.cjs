@@ -35,7 +35,7 @@ async function incrementRate(ip) {
 
     return { ok: true, attempts };
   } catch (err) {
-    console.error(
+    logger.error(
       "[verify-recaptcha] ⚠️ Redis unavailable, skipping rate limit:",
       err.message
     );
@@ -58,7 +58,7 @@ router.post("/verify-recaptcha", async (req, res) => {
     const { ok: redisOk, attempts } = await incrementRate(ip);
 
     if (redisOk && attempts > 10) {
-      console.warn(`[verify-recaptcha] 🚫 Too many attempts from IP: ${ip}`);
+      logger.warn(`[verify-recaptcha] 🚫 Too many attempts from IP: ${ip}`);
       return respond(res, 429, {
         ok: false,
         error: "Too many reCAPTCHA verification attempts. Please wait a minute and try again.",
@@ -69,7 +69,7 @@ router.post("/verify-recaptcha", async (req, res) => {
     const data = await verifyV3(recaptchaToken);
 
     if (data.success && (data.score ?? 0) >= 0.5) {
-      console.info(`[verify-recaptcha] ✅ Success for ${ip} (${Date.now() - start}ms)`);
+      logger.info(`[verify-recaptcha] ✅ Success for ${ip} (${Date.now() - start}ms)`);
       return respond(res, 200, {
         ok: true,
         message: "reCAPTCHA verification successful.",
@@ -78,14 +78,14 @@ router.post("/verify-recaptcha", async (req, res) => {
       });
     }
 
-    console.warn(`[verify-recaptcha] ❌ Failed for ${ip}:`, data["error-codes"]);
+    logger.warn(`[verify-recaptcha] ❌ Failed for ${ip}:`, data["error-codes"]);
     return respond(res, 400, {
       ok: false,
       error: "reCAPTCHA verification failed.",
       details: data["error-codes"],
     });
   } catch (err) {
-    console.error("[verify-recaptcha] ❌ Unhandled error:", err);
+    logger.error("[verify-recaptcha] ❌ Unhandled error:", err);
     return respond(res, 500, {
       ok: false,
       error: "Internal server error.",

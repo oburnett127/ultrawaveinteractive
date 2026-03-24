@@ -16,7 +16,7 @@ async function createRedisClient() {
 
   const isTLS = url.startsWith("rediss://");
 
-  console.log(
+  logger.info(
     `[Redis] Initializing → ${url} (TLS: ${isTLS ? "enabled" : "disabled"})`
   );
 
@@ -27,23 +27,23 @@ async function createRedisClient() {
       rejectUnauthorized: false,
       reconnectStrategy: (retries) => {
         const delay = Math.min(retries * 200, 5000);
-        console.log(`[Redis 🔄] Reconnect attempt #${retries} in ${delay}ms`);
+        logger.info(`[Redis 🔄] Reconnect attempt #${retries} in ${delay}ms`);
         return delay;
       },
     },
   });
 
-  redisClient.on("connect", () => console.log("[Redis 🔌] Connecting..."));
-  redisClient.on("ready", () => console.log("[Redis ✅] Ready"));
-  redisClient.on("end", () => console.warn("[Redis ⛔] Connection closed"));
-  redisClient.on("reconnecting", () => console.log("[Redis 🔄] Reconnecting..."));
-  redisClient.on("error", (err) => console.error("[Redis ❌ Error]", err.message));
+  redisClient.on("connect", () => logger.info("[Redis 🔌] Connecting..."));
+  redisClient.on("ready", () => logger.info("[Redis ✅] Ready"));
+  redisClient.on("end", () => logger.warn("[Redis ⛔] Connection closed"));
+  redisClient.on("reconnecting", () => logger.info("[Redis 🔄] Reconnecting..."));
+  redisClient.on("error", (err) => logger.error("[Redis ❌ Error]", err.message));
 
   try {
     await redisClient.connect();
-    console.log("[Redis ✅] Connected successfully");
+    logger.info("[Redis ✅] Connected successfully");
   } catch (err) {
-    console.error("[Redis ❌] Initial connection failed:", err.message);
+    logger.error("[Redis ❌] Initial connection failed:", err.message);
   }
 
   if (!heartbeatInterval) {
@@ -52,7 +52,7 @@ async function createRedisClient() {
       try {
         await redisClient.ping();
       } catch (err) {
-        console.warn("[Redis ⚠️] Heartbeat failed:", err.message);
+        logger.warn("[Redis ⚠️] Heartbeat failed:", err.message);
       }
     }, 30_000);
   }
@@ -63,14 +63,14 @@ async function createRedisClient() {
 // ✅ Gracefully close the Redis connection
 async function disconnectRedisClient() {
   if (redisClient) {
-    console.log("[Redis 🔌] Closing connection...");
+    logger.info("[Redis 🔌] Closing connection...");
     clearInterval(heartbeatInterval);
 
     try {
       await redisClient.quit();
-      console.log("[Redis ✅] Connection closed cleanly");
+      logger.info("[Redis ✅] Connection closed cleanly");
     } catch (err) {
-      console.warn("[Redis ⚠️] Error during disconnect:", err.message);
+      logger.warn("[Redis ⚠️] Error during disconnect:", err.message);
     }
   }
 }

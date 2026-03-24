@@ -27,7 +27,7 @@ export default function CookiePolicyPage() {
   try {
     cookiePolicyText = fs.readFileSync(filePath, "utf8");
   } catch (err) {
-    console.error("Error reading cookie policy file:", err.message);
+    logger.error("Error reading cookie policy file:", err.message);
     cookiePolicyText = "Cookie Policy could not be loaded.";
   }
 

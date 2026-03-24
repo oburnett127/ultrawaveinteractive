@@ -20,7 +20,7 @@ async function getSessionSafe(req, res) {
       },
     };
   } catch (err) {
-    console.warn("[requireOtpVerified] ⚠ Could not resolve session:", err.message);
+    logger.warn("[requireOtpVerified] ⚠ Could not resolve session:", err.message);
     return null;
   }
 }
@@ -37,8 +37,6 @@ async function getSessionSafe(req, res) {
  *  - 403 → OTP Required
  */
 module.exports = async function requireOtpVerified(req, res, next) {
-  //console.log("🔎 Cookies arriving at backend:", req.headers.cookie);
-  
   try {
     // 1) Get current NextAuth session
    const session = await getSessionSafe(req, res);
@@ -81,7 +79,7 @@ module.exports = async function requireOtpVerified(req, res, next) {
 
     return next();
   } catch (err) {
-    console.error("[requireOtpVerified] ❌ Middleware Error:", err);
+    logger.error("[requireOtpVerified] ❌ Middleware Error:", err);
     return res.status(500).json({
       ok: false,
       error: "OTP verification check failed.",

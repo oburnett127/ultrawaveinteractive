@@ -76,7 +76,7 @@ export default function CreatePostClient() {
         setError("Unexpected server response.");
       }
     } catch (err) {
-      console.error("Create post error:", err);
+      logger.error("Create post error:", err);
       setError("Unable to reach the server. Please try again.");
     } finally {
       setLoading(false);

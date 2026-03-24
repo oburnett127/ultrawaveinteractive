@@ -38,15 +38,6 @@ function uuid() {
     : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
-// --- Rate limiter ---
-// const paymentLimiter = rateLimit({
-//   windowMs: 15 * 60 * 1000,
-//   max: 10,
-//   message: { error: "Too many payment attempts. Please try again later." },
-//   standardHeaders: true,
-//   legacyHeaders: false,
-// });
-
 // --- POST /api/payment/charge ---
 router.post("/charge", requireOtpVerified, async function(req, res) {
   const startTime = Date.now();
@@ -74,7 +65,7 @@ router.post("/charge", requireOtpVerified, async function(req, res) {
     const accessToken = process.env.SQUARE_ACCESS_TOKEN;
     const version = process.env.SQUARE_VERSION || "2025-01-01";
     if (!accessToken) {
-      console.error("[PaymentRoute] ❌ Missing SQUARE_ACCESS_TOKEN.");
+      logger.error("[PaymentRoute] ❌ Missing SQUARE_ACCESS_TOKEN.");
       return res.status(500).json({ ok: false, error: "Payment service misconfigured." });
     }
 
@@ -107,7 +98,7 @@ router.post("/charge", requireOtpVerified, async function(req, res) {
       clearTimeout(timeout);
       squareJson = await squareRes.json();
     } catch (apiErr) {
-      console.error("[PaymentRoute] ❌ Square API network error:", apiErr);
+      logger.error("[PaymentRoute] ❌ Square API network error:", apiErr);
       return res.status(502).json({ ok: false, error: "Payment gateway unavailable." });
     }
 
@@ -117,13 +108,13 @@ router.post("/charge", requireOtpVerified, async function(req, res) {
         squareJson?.errors?.[0]?.detail ||
         squareJson?.errors?.[0]?.code ||
         "Square charge failed.";
-      console.error("[PaymentRoute] ❌ Square error:", squareJson);
+      logger.error("[PaymentRoute] ❌ Square error:", squareJson);
       return res.status(squareRes.status).json({ ok: false, error: detail });
     }
 
     const sqPayment = squareJson?.payment;
     if (!sqPayment) {
-      console.error("[PaymentRoute] ❌ Square response missing payment field:", squareJson);
+      logger.error("[PaymentRoute] ❌ Square response missing payment field:", squareJson);
       return res.status(502).json({ ok: false, error: "Malformed response from Square." });
     }
 
@@ -141,10 +132,10 @@ router.post("/charge", requireOtpVerified, async function(req, res) {
         },
       });
     } catch (dbErr) {
-      console.error("[PaymentRoute] ❌ Failed to save payment:", dbErr);
+      logger.error("[PaymentRoute] ❌ Failed to save payment:", dbErr);
     }
 
-    console.info(
+    logger.info(
       `[PaymentRoute] ✅ Payment processed: ${sqPayment.id} (${cents}¢ ${sqPayment.amount_money?.currency}) [${Date.now() - startTime}ms]`
     );
 
@@ -159,7 +150,7 @@ router.post("/charge", requireOtpVerified, async function(req, res) {
       savedId: saved?.id || null,
     });
   } catch (err) {
-    console.error("[PaymentRoute] ❌ Unhandled payment error:", err);
+    logger.error("[PaymentRoute] ❌ Unhandled payment error:", err);
     return res.status(500).json({
       ok: false,
       error: "Payment server error.",

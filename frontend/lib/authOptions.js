@@ -1,7 +1,7 @@
 // frontend/lib/authOptions.js
 import CredentialsProvider from "next-auth/providers/credentials";
 
-//console.log("🔥 FRONTEND AUTH OPTIONS LOADED");
+//logger.info("🔥 FRONTEND AUTH OPTIONS LOADED");
 
 export const authOptions = {
   session: { strategy: "jwt" },
@@ -17,7 +17,7 @@ export const authOptions = {
       },
 
       async authorize(credentials) {
-        //console.log("🔥 authorize() called");
+        //logger.info("🔥 authorize() called");
 
         const res = await fetch(
           `${process.env.NEXT_PUBLIC_API_BASE_URL}/login`,
@@ -63,7 +63,7 @@ export const authOptions = {
             token.otpVerified = data.otpVerified;
           }
         } catch (err) {
-          console.error("JWT refresh failed:", err);
+          logger.error("JWT refresh failed:", err);
         }
       }
 

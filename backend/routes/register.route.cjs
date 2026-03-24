@@ -22,17 +22,6 @@ function validatePassword(password) {
 }
 
 // ---------------------------------------------
-// Rate limiter: Protect registration route
-// ---------------------------------------------
-// const registerLimiter = rateLimit({
-//   windowMs: 10 * 60 * 1000, // 10 minutes
-//   max: 5,
-//   message: { error: "Too many registration attempts. Please try again later." },
-//   standardHeaders: true,
-//   legacyHeaders: false,
-// });
-
-// ---------------------------------------------
 // POST /api/register
 // ---------------------------------------------
 router.post("/", async (req, res) => {
@@ -115,7 +104,7 @@ router.post("/", async (req, res) => {
       },
     });
 
-    console.info(
+    logger.info(
       `[Register] ✅ User created: ${safeEmail} (${Date.now() - start}ms)`
     );
 
@@ -126,7 +115,7 @@ router.post("/", async (req, res) => {
       user,
     });
   } catch (err) {
-    console.error("[Register] ❌ Unexpected error:", err);
+    logger.error("[Register] ❌ Unexpected error:", err);
 
     return res.status(500).json({
       ok: false,

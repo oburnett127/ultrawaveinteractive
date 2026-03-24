@@ -18,14 +18,14 @@ router.get("/:slug", async (req, res) => {
     slug = slug.trim().toLowerCase();
 
     if (!slug) {
-      console.warn("[BlogRoute] Missing slug parameter.");
+      logger.warn("[BlogRoute] Missing slug parameter.");
       return res.status(400).json({ error: "Missing slug parameter." });
     }
 
     // Matches: "my-blog-post-123"
     // (Your generateSlug only generates lowercase, digits, and hyphens)
     if (!/^[a-z0-9-]+$/.test(slug)) {
-      console.warn("[BlogRoute] Invalid slug format:", slug);
+      logger.warn("[BlogRoute] Invalid slug format:", slug);
       return res.status(400).json({ error: "Invalid slug format." });
     }
 
@@ -46,18 +46,18 @@ router.get("/:slug", async (req, res) => {
     });
 
     if (!post) {
-      console.info(`[BlogRoute] No post found for slug '${slug}'.`);
+      logger.info(`[BlogRoute] No post found for slug '${slug}'.`);
       return res.status(404).json({ error: "Post not found." });
     }
 
     // -------------------------------
     // 3) Success
     // -------------------------------
-    console.info(`[BlogRoute] Retrieved post for slug '${slug}'.`);
+    //logger.info(`[BlogRoute] Retrieved post for slug '${slug}'.`);
     return res.status(200).json(post);
 
   } catch (err) {
-    console.error("[BlogRoute] ❌ Server error:", err);
+    logger.error("[BlogRoute] ❌ Server error:", err);
 
     // Prisma invalid query
     if (err.code === "P2023") {

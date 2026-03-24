@@ -30,7 +30,7 @@ export default async function BlogListPage() {
   let error = null;
 
   if (!backendUrl) {
-    console.warn("⚠️ Backend URL missing — rendering empty blog list");
+    logger.warn("⚠️ Backend URL missing — rendering empty blog list");
   } else {
     try {
       const res = await fetch(`${backendUrl}/blog/list`, {
@@ -45,7 +45,7 @@ export default async function BlogListPage() {
         throw new Error(`HTTP ${res.status}`);
       }
     } catch (err) {
-      console.error("❌ Blog list fetch failed (build-safe):", err);
+      logger.error("❌ Blog list fetch failed (build-safe):", err);
       // DO NOT throw — allow ISR to recover later
     }
   }

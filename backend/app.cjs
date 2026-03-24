@@ -3,14 +3,10 @@ const express = require("express");
 const bodyParser = require("body-parser");
 const cors = require("cors");
 const { getRedis } = require("./lib/redis.cjs");
-const { createLimiters } = require("./utils/limiters.cjs");
 const { makeAiCostLimiter } = require("./middleware/aiCostLimiter.cjs");
 const { slidingWindowLimit } = require("./lib/slidingLimiter.cjs");
-
-const {
-  createRedisClient,
-  limiterFactory,
-} = require("./lib/redisClient.cjs");
+const logger = require("../lib/logger.cjs");
+const { limiterFactory } = require("./lib/redisClient.cjs");
 
 // Routes
 const squareWebhookRoute = require("./routes/squareWebhook.route.cjs");
@@ -37,15 +33,9 @@ const isProd = process.env.NODE_ENV === "production";
 // --------------------------------------------------
 // Trust proxy (Cloudflare / Northflank)
 // --------------------------------------------------
-// 1 means:
-// Trust the first proxy in front of me.
-// In your case:
-// Cloudflare is the first proxy
-// Northflank internal networking sits behind that
-// So this tells Express:
-// Only trust the first proxy hop, not arbitrary client-supplied headers.
-// This prevents attackers from spoofing X-Forwarded-For.
-// Do not set to true
+// 1 means, trust the first proxy in front of me.
+// In your case: Cloudflare is the first proxy. Only trust the first proxy hop, not arbitrary client-supplied headers. 
+// This prevents attackers from spoofing X-Forwarded-For. Do not set to true
 app.set("trust proxy", 1);
 
 // --------------------------------------------------
@@ -292,11 +282,7 @@ app.get("/ready", async (req, res) => {
 // --------------------------------------------------
 // Square webhook — RAW BODY ONLY
 // --------------------------------------------------
-app.use(
-  "/api/square/webhook",
-  bodyParser.raw({ type: "*/*" }),
-  squareWebhookRoute
-);
+app.use("/api/square/webhook", bodyParser.raw({ type: "*/*" }), squareWebhookRoute);
 
 // --------------------------------------------------
 // JSON parsing (API only)
@@ -317,7 +303,11 @@ const waitForRedis = async (req, res, next) => {
 
     next();
   } catch (err) {
-    console.error("[Redis] not ready:", err);
+    logger.error("Redis not ready", {
+      error: err.message,
+      stack: err.stack
+    });
+
     res.status(503).json({ error: "Redis unavailable" });
   }
 };
@@ -360,7 +350,7 @@ const rateLimit = (limiterName) =>
           const limiter = limiters[limiterName];
 
           if (!limiter) {
-            console.error(`[RateLimit] Unknown limiter: ${limiterName}`);
+            logger.error(`[RateLimit] Unknown limiter: ${limiterName}`);
             return next();
           }
 
@@ -390,10 +380,7 @@ const rateLimit = (limiterName) =>
             }
 
             if (sessionId) {
-              // Session-based token bucket key (recommended)
-              // Option A (pure session):
-              // key = `salesbot:${sessionId}`;
-
+              // Session-based token bucket key (recommended). Option A (pure session): key = `salesbot:${sessionId}`;
               // ✅ Option B (stronger): session + IP prevents bypass via new session IDs
               key = `salesbot:${ip}:${sessionId}`;
             } else {
@@ -449,7 +436,7 @@ const rateLimit = (limiterName) =>
           }
 
           // Redis failure or unexpected error
-          console.error(`[RateLimit:${limiterName}] fail-open`, err);
+          logger.error(`[RateLimit:${limiterName}] fail-open`, err);
 
           // Fail open so legitimate users aren't blocked
           return next();
