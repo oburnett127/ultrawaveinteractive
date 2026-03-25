@@ -69,7 +69,7 @@ router.post("/verify-recaptcha", async (req, res) => {
     const data = await verifyV3(recaptchaToken);
 
     if (data.success && (data.score ?? 0) >= 0.5) {
-      logger.info(`[verify-recaptcha] ✅ Success for ${ip} (${Date.now() - start}ms)`);
+      //logger.info(`[verify-recaptcha] ✅ Success for ${ip} (${Date.now() - start}ms)`);
       return respond(res, 200, {
         ok: true,
         message: "reCAPTCHA verification successful.",

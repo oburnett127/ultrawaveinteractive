@@ -51,13 +51,9 @@ async function runSalesbotConversation({ session }) {
     session.lead = {};
   }
 
-  logger.info('session.introShown: ', session.introShown);
-
   // Intro
   if (!session.introShown) {
     session.introShown = true;
-
-    logger.info('session.introShown: ', session.introShown);
 
     return {
       reply:

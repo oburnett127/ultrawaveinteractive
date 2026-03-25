@@ -31,7 +31,7 @@ async function verifyRecaptchaToken(token, expectedAction = null) {
     });
 
     if (!res.ok) {
-      logger.error(`reCAPTCHA HTTP error: ${res.status}`);
+      //logger.error(`reCAPTCHA HTTP error: ${res.status}`);
       return { success: false, error: "http-failure" };
     }
 
@@ -60,7 +60,7 @@ async function verifyRecaptchaToken(token, expectedAction = null) {
     };
 
   } catch (err) {
-    logger.error("Error verifying reCAPTCHA:", err);
+    //logger.error("Error verifying reCAPTCHA:", err);
     return { success: false, error: "verify-failed" };
   }
 }

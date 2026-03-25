@@ -17,7 +17,7 @@ async function getRedis() {
     });
 
     await client.connect();
-    logger.info("✅ Redis connected");
+    //logger.info("✅ Redis connected");
 
     return client;
   })();

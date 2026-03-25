@@ -8,8 +8,6 @@ import "./changePassword.css";
 export default function ChangePasswordClient() {
   const siteKey = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
 
-  //logger.info("RECAPTCHA SITE KEY:", siteKey);
-
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [status, setStatus] = useState({ error: "", success: "" });

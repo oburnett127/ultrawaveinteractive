@@ -122,8 +122,6 @@ export default function VerifyOTPForm() {
 
         const recaptchaToken = await getRecaptchaToken();
 
-        //logger.info("🔐 recaptchaToken present:", !!recaptchaToken);
-
         if (!recaptchaToken) {
           throw new Error("Security verification failed to initialize.");
         }

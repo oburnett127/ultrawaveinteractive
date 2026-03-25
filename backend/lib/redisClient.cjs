@@ -16,9 +16,9 @@ async function createRedisClient() {
 
   const isTLS = url.startsWith("rediss://");
 
-  logger.info(
-    `[Redis] Initializing → ${url} (TLS: ${isTLS ? "enabled" : "disabled"})`
-  );
+  // logger.info(
+  //   `[Redis] Initializing → ${url} (TLS: ${isTLS ? "enabled" : "disabled"})`
+  // );
 
   redisClient = createClient({
     url,
@@ -27,7 +27,7 @@ async function createRedisClient() {
       rejectUnauthorized: false,
       reconnectStrategy: (retries) => {
         const delay = Math.min(retries * 200, 5000);
-        logger.info(`[Redis 🔄] Reconnect attempt #${retries} in ${delay}ms`);
+        //logger.info(`[Redis 🔄] Reconnect attempt #${retries} in ${delay}ms`);
         return delay;
       },
     },
@@ -52,7 +52,7 @@ async function createRedisClient() {
       try {
         await redisClient.ping();
       } catch (err) {
-        logger.warn("[Redis ⚠️] Heartbeat failed:", err.message);
+        //logger.warn("[Redis ⚠️] Heartbeat failed:", err.message);
       }
     }, 30_000);
   }

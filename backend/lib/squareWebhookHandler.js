@@ -12,12 +12,12 @@ module.exports = (req, res) => {
   try {
     const event = JSON.parse(rawBody.toString());
 
-    //logger.info("✅ Square webhook event verified:", event?.type);
+    logger.info("✅ Square webhook event verified:", event?.type);
 
     // Handle specific event types if needed
     if (event?.type === "payment.created") {
       const payment = event.data?.object?.payment;
-      //logger.info("💵 Payment Info:", payment?.amount_money);
+      logger.info("💵 Payment Info:", payment?.amount_money);
     }
 
     return res.status(200).send("ok");

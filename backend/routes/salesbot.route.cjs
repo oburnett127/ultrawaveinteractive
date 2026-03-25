@@ -425,8 +425,6 @@ async function evaluateSalesbotGuardrail({
   }
 
   logger.info('isCollectingLead: ', isCollectingLead);
-  // logger.info('text: ', text);
-  // logger.info('nextField: ', nextField);
 
   // If we are already collecting lead fields, allow normal answers without using AI.
   if (isCollectingLead && looksLikeLeadAnswer(text, nextField)) {
@@ -937,7 +935,7 @@ router.post("/", async (req, res) => {
     const now = Date.now();
 
     if (now - (session.updatedAt || 0) > SESSION_TIMEOUT_MS) {
-      logger.info("[Salesbot] Session expired → resetting");
+      //logger.info("[Salesbot] Session expired → resetting");
 
       session = {
         messages: [],
@@ -973,25 +971,14 @@ router.post("/", async (req, res) => {
   // 4.1) Determine next field from step engine
   // ==================================================
 
-    // logger.info('SALESBOT_STEPS[session.currentStep]: ', SALESBOT_STEPS[session.currentStep]);
-    logger.info('session.currentStep: ', session.currentStep);
-
     const step = Number.isInteger(session.currentStep) ? session.currentStep : 0;
-
-    logger.info('SALESBOT_STEPS[step]: ', SALESBOT_STEPS[step]);
-
     const nextField = SALESBOT_STEPS[step] || null;
-
-    logger.info('nextField: ', nextField);
-
     const isCollectingLead = Boolean(nextField);
 
     // ==================================================
     // 4.2) Guardrail BEFORE expensive AI work
     // ==================================================
     const guardrailResult = await evaluateSalesbotGuardrail({ openai, userMessage, nextField, isCollectingLead, sessionHeader, redis });
-
-    //logger.info("[Salesbot] Guardrail:", guardrailResult);
 
     if (!guardrailResult.allow) {
       return res.json({
@@ -1197,8 +1184,6 @@ router.post("/", async (req, res) => {
     await redis.set(sessionKey, JSON.stringify(session), "EX", 60 * 60 * 24);
 
     let reply = result.reply;
-    
-    //logger.info("AFTER FSM STEP:", session.currentStep);
 
     // ==================================================
     // 12) Save assistant message + trim session

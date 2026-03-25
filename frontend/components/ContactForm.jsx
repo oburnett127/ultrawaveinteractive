@@ -72,7 +72,7 @@ const ContactForm = () => {
         action: "contact_form",
       });
     } catch (err) {
-      logger.error("reCAPTCHA execute error:", err);
+      //logger.error("reCAPTCHA execute error:", err);
       throw err;
     }
   };
