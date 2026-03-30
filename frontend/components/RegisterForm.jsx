@@ -28,7 +28,7 @@ export default function RegisterForm() {
         action: "register",
       });
     } catch (e) {
-      logger.error("reCAPTCHA execute error:", e);
+      //logger.error("reCAPTCHA execute error:", e);
       return null;
     }
   }
@@ -44,7 +44,7 @@ export default function RegisterForm() {
     const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL;
 
     if (!API_BASE) {
-      logger.error("NEXT_PUBLIC_API_BASE_URL is missing in client bundle");
+      //logger.error("NEXT_PUBLIC_API_BASE_URL is missing in client bundle");
       setErrorMsg("Site configuration error. Please try again later.");
       return;
     }
@@ -102,7 +102,7 @@ export default function RegisterForm() {
       if (err.name === "AbortError") {
         setErrorMsg("Request timed out. Please try again.");
       } else {
-        logger.error("Registration error:", err);
+        //logger.error("Registration error:", err);
         setErrorMsg(err.message || "Registration failed.");
       }
     } finally {

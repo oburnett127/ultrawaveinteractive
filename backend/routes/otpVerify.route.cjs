@@ -1,6 +1,5 @@
 const express = require("express");
 const router = express.Router();
-
 const rateLimit = require("express-rate-limit");
 const prisma = require("../lib/prisma.cjs");
 const verifyRecaptchaToken = require("../lib/verifyRecaptchaToken.cjs");
@@ -13,6 +12,7 @@ const {
   MAX_VERIFY_ATTEMPTS,
 } = require("../utils/otpSessions.cjs");
 const { getRedis } = require("../lib/redis.cjs");
+const logger = require("../lib/logger.cjs");
 
 /* --------------------------------------------------
    OTP verification helper

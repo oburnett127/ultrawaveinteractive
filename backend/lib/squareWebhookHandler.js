@@ -1,4 +1,5 @@
 const verifySquareSignature = require("../verifySignature.js");
+const logger = require("./logger.cjs");
 
 module.exports = (req, res) => {
   const signature = req.headers["x-square-hmacsha256"];

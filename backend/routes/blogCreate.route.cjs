@@ -6,6 +6,7 @@ const rateLimit = require("express-rate-limit");
 const { generateSlug } = require("../utils/generateSlug");
 const requireOtpVerified = require("../guards/requireOtpVerified.cjs");
 const { sanitizeBlogTitle, sanitizeMarkdownContent } = require("../lib/sanitizers.cjs");
+const logger = require("../lib/logger.cjs");
 
 // Markdown → HTML converter
 let marked;

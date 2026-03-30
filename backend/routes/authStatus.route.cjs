@@ -1,6 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const prisma = require("../lib/prisma.cjs");
+const logger = require("../lib/logger.cjs");
 
 // POST /api/auth/status
 router.post("/", async (req, res) => {

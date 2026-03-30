@@ -1,6 +1,7 @@
 // app/blog/page.jsx
 import Link from "next/link";
 import "./blogList.css";
+import logger from"./lib/logger.cjs";
 
 // ---------------------------------------------
 // ISR: revalidate blog list every 60 seconds

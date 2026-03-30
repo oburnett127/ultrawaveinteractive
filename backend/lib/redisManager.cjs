@@ -1,5 +1,6 @@
 // /lib/redisManager.cjs
 const { createClient } = require("redis");
+const logger = require("./logger.cjs");
 
 let redisClient;
 

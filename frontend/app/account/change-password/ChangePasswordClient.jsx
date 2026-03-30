@@ -50,7 +50,7 @@ export default function ChangePasswordClient() {
         action: "change_password",
       });
     } catch (err) {
-      logger.error("reCAPTCHA error:", err);
+      //logger.error("reCAPTCHA error:", err);
       setStatus({
         error: "reCAPTCHA failed. Please refresh and try again.",
         success: "",
@@ -148,7 +148,7 @@ export default function ChangePasswordClient() {
       }
     } catch (err) {
       if (err?.name !== "AbortError") {
-        logger.error("Change password error:", err);
+        //logger.error("Change password error:", err);
         setStatus({
           error: "Unable to connect. Please try again later.",
           success: "",

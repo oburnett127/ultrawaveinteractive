@@ -60,7 +60,7 @@ export default function SquarePaymentPage() {
         initializedRef.current = true;
         setMessage("");
       } catch (err) {
-        logger.error("Square init error:", err);
+        //logger.error("Square init error:", err);
         setMessage("⚠️ Payment system unavailable.");
       }
     }

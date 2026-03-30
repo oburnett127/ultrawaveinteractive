@@ -1,6 +1,7 @@
 const express = require('express');
 const requireOtpVerified = require("../guards/requireOtpVerified.cjs");
 const { getRedis } = require("../lib/redis.cjs");
+const logger = require("../lib/logger.cjs");
 
 const router = express.Router();
 

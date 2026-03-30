@@ -2,6 +2,7 @@
 const express = require("express");
 const prisma = require("../lib/prisma.cjs");
 const router = express.Router();
+const logger = require("../lib/logger.cjs");
 
 /**
  * GET /api/blog/:slug

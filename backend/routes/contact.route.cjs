@@ -5,6 +5,7 @@ const sendContactEmail = require("../lib/sendContactEmail.cjs");
 const { sanitizeBasicText } = require("../lib/sanitizers.cjs");
 const { sanitizeContactMessage } = require("../lib/sanitizers.cjs");
 const verifyV3 = require("../lib/recaptcha/verifyV3.cjs");
+const logger = require("../lib/logger.cjs");
 
 const router = express.Router();
 

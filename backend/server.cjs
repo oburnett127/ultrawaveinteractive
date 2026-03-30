@@ -8,6 +8,7 @@ require("dotenv").config({
 const http = require("http");
 const app = require("./app.cjs");
 const { disconnectRedisClient } = require("./lib/redisClient.cjs");
+const logger = require("./lib/logger.cjs");
 
 const PORT = Number(process.env.PORT) || 8080;
 

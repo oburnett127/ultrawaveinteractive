@@ -1,6 +1,6 @@
 const express = require("express");
 const router = express.Router();
-
+const logger = require("../lib/logger.cjs");
 const { getRedis } = require("../lib/redis.cjs");
 const { createOtpSession, cookieOptions } = require("../utils/otpSessions.cjs");
 

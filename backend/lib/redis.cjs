@@ -1,4 +1,5 @@
 const { createClient } = require("redis");
+const logger = require("./logger.cjs");
 
 let redisClientPromise = null;
 

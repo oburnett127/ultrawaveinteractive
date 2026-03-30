@@ -3,6 +3,7 @@ const router = express.Router();
 const crypto = require("crypto");
 const verifyPuzzle = require('../lib/verifyPuzzle.cjs');
 const { getRedis } = require("../lib/redis.cjs");
+const logger = require("../lib/logger.cjs");
 
 router.post("/", async (req, res) => {
   try {

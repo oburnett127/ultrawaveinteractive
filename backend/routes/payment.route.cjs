@@ -4,6 +4,7 @@ const rateLimit = require("express-rate-limit");
 const prisma = require("../lib/prisma.cjs");
 const requireOtpVerified = require("../guards/requireOtpVerified.cjs");
 const { sanitizeNumberString } = require("../lib/sanitizers.cjs");
+const logger = require("../lib/logger.cjs");
 
 const router = express.Router();
 

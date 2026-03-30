@@ -1,5 +1,6 @@
 // lib/mail.cjs
 const nodemailer = require("nodemailer");
+const logger = require("./logger.cjs");
 
 let transporter;
 

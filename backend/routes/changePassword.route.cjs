@@ -5,6 +5,7 @@ const rateLimit = require("express-rate-limit");
 const prisma = require("../lib/prisma.cjs");
 const verifyRecaptchaToken = require("../lib/verifyRecaptchaToken.cjs");
 const requireOtpVerified = require("../guards/requireOtpVerified.cjs");
+const logger = require("../lib/logger.cjs");
 
 // --- Sanitizers (only light sanitization allowed here) ---
 const {

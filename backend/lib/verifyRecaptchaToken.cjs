@@ -1,4 +1,5 @@
 // verifyRecaptchaToken.cjs
+const logger = require("./logger.cjs");
 
 // ✔ FIX: fetch for CommonJS Node.js
 const fetch = (...args) =>

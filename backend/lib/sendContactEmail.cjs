@@ -1,4 +1,5 @@
 const nodemailer = require("nodemailer");
+const logger = require("./logger.cjs");
 
 async function sendContactEmail({ fromEmail, name, phone, message }) {
   // Configure your email transporter

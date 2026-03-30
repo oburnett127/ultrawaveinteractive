@@ -8,6 +8,7 @@ const {
   sanitizeBasicText,
   sanitizeSalesbotMessage,
 } = require("../lib/sanitizers.cjs");
+const logger = require("../lib/logger.cjs");
 
 const router = express.Router();
 

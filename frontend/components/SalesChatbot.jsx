@@ -160,7 +160,7 @@ export default function SalesChatbot() {
     } catch (error) {
       if (error.name === "AbortError") return;
 
-      logger.error("Salesbot error:", error);
+      //logger.error("Salesbot error:", error);
 
       setErrorMsg("Something went wrong. Please try again later.");
 

@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 
-
 export default function VerifyOTPForm() {
   const router = useRouter();
   const { update } = useSession();
@@ -25,13 +24,13 @@ export default function VerifyOTPForm() {
   // -----------------------------------------------------
   // Safety checks
   // -----------------------------------------------------
-  if (!SITE_KEY) {
-    logger.error("Missing NEXT_PUBLIC_RECAPTCHA_SITE_KEY in client bundle");
-  }
+  // if (!SITE_KEY) {
+  //   logger.error("Missing NEXT_PUBLIC_RECAPTCHA_SITE_KEY in client bundle");
+  // }
 
-  if (!backendUrl) {
-    logger.error("Missing NEXT_PUBLIC_API_BASE_URL in client bundle");
-  }
+  // if (!backendUrl) {
+  //   logger.error("Missing NEXT_PUBLIC_API_BASE_URL in client bundle");
+  // }
 
   // -----------------------------------------------------
   // Get reCAPTCHA token (safe version)
@@ -139,7 +138,7 @@ export default function VerifyOTPForm() {
         setInfo("We sent a 6-digit code to your email.");
         setCooldown(30);
       } catch (err) {
-        logger.error("❌ OTP send failed:", err);
+        //logger.error("❌ OTP send failed:", err);
         didSendRef.current = false;
         setError(err.message || "Failed to send OTP.");
       } finally {

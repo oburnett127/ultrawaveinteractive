@@ -3,6 +3,7 @@ const crypto = require("crypto");
 const express = require("express");
 const router = express.Router();
 const prisma = require("../lib/prisma.cjs"); // adjust path if needed
+const logger = require("../lib/logger.cjs");
 
 // ✅ Square webhooks are POSTed as raw bytes — ensure express.raw() is applied in server setup:
 // app.use("/api/square/webhook", express.raw({ type: "*/*" }), squareWebhookRoute);

@@ -10,6 +10,7 @@ const {
   getOtpSession,
   updateOtpSessionMeta,
 } = require("../utils/otpSessions.cjs");
+const logger = require("../lib/logger.cjs");
 
 const RESEND_COOLDOWN_SECONDS = 30;
 

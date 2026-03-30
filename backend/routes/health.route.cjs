@@ -1,6 +1,7 @@
 const express = require("express");
 const prisma = require("../lib/prisma.cjs");
 const { getRedis } = require("../lib/redis.cjs"); // ✅ singleton import
+const logger = require("../lib/logger.cjs");
 
 const router = express.Router();
 

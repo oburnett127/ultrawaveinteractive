@@ -2,6 +2,7 @@ const express = require("express");
 const { getRedis } = require("../lib/redis.cjs");
 const router = express.Router();
 const verifyV3 = require("../lib/recaptcha/verifyV3.cjs");
+const logger = require("../lib/logger.cjs");
 
 // --- Utility: consistent JSON response ---
 function respond(res, status, body) {

@@ -1,6 +1,7 @@
 // middleware/requireOtpVerified.cjs
 const { getToken } = require("next-auth/jwt");
 const prisma = require("../lib/prisma.cjs");
+const logger = require("../lib/logger.cjs");
 
 async function getSessionSafe(req, res) {
   try {

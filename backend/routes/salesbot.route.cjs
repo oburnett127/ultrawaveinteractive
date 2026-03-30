@@ -6,6 +6,7 @@ const prisma = require("../lib/prisma.cjs");
 const { sendNewLeadEmail } = require("../lib/mailerlead.cjs");
 const { runSalesbotConversation } = require("../services/runSalesbotConversation.cjs");
 const crypto = require("crypto");
+const logger = require("../lib/logger.cjs");
 
 const SESSION_TIMEOUT_MS = 10 * 60 * 1000
 const MAX_MESSAGES_BEFORE_SUMMARY = 10;

@@ -1001,7 +1001,7 @@ button[disabled] {
 .passwordEye {
   position: absolute;
   right: 6px;
-  top: 20%;
+  top: 38%;
   transform: translateY(-50%);
   background: transparent;
   border: none;

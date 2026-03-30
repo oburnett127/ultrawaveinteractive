@@ -74,7 +74,7 @@ export default function SignInForm() {
 
       router.replace(result.url || "/verifyotp");
     } catch (error) {
-      logger.error("[Login] Unexpected error:", error);
+      //logger.error("[Login] Unexpected error:", error);
       setErr("Login failed. Please try again.");
     } finally {
       setLoading(false);

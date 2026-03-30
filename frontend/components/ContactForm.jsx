@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import styles from "./ContactForm.module.css";
 
+
 const ContactForm = () => {
 
   const siteKey = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
@@ -155,7 +156,7 @@ const ContactForm = () => {
       setStatus({ sending: false, msg: "Message sent successfully!", err: "" });
       setFormData({ name: "", email: "", phone: "", message: "" });
     } catch (error) {
-      logger.error("Network or unexpected error:", error);
+      //logger.error("Network or unexpected error:", error);
       setStatus({
         sending: false,
         msg: "",

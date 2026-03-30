@@ -3,13 +3,14 @@
   position: relative;
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
   width: 100%;
   background: #0a0a0a;
   color: #fff;
-  padding: 1rem 1.5rem;
+  padding: 16px 24px;
   border-bottom: 1px solid #222;
   z-index: 5000;
+  min-height: 80px;
 }
 
 .line {
@@ -19,6 +20,7 @@
   border-radius: 3px;
   transition: 0.25s ease;
   background: #ffffff;
+  display: block;
 }
 
 /* Animate hamburger to "X" */
@@ -39,20 +41,28 @@
 /* ----- DROPDOWN MENU (OVERLAYS HEADER CONTENT) ----- */
 .menu {
   position: absolute;
-  top: 100%;
+
+  top: 100%; /* directly below hamburger */
   left: 0;
+
   background: #111;
   padding: 1rem;
-  width: 100%;
+  width: 220px; /* ❗ important: don't use 100% anymore */
   gap: 1.2rem;
+
   list-style: none;
   display: none;
   flex-direction: column;
+
   z-index: 7000;
-  border-bottom: 1px solid #222;
+  border: 1px solid #222;
+  border-radius: 6px;
+
+  overflow-x: hidden;
+  max-width: calc(100vw - 20px); /* ✅ never overflow screen */
 }
 
-.menu.open {
+.open {
   display: flex;
 }
 
@@ -73,6 +83,14 @@
   color: #4B0082;
 }
 
+@media (max-width: 768px) {
+  .menu {
+    left: 0;
+    right: auto;
+    width: 200px;
+  }
+}
+
 /* ----- RESPONSIVE SUPPORT ----- */
 @media (max-width: 600px) {
   .userEmail {
@@ -85,6 +103,7 @@
 
 .nav {
   position: relative;
+  justify-self: start;
   display: grid;
   grid-template-columns: auto 1fr auto; /* left, center, right */
   align-items: center;
@@ -93,29 +112,42 @@
 
 /* Perfect centered brand */
 .brand {
-  position: absolute;
+  position: static;
   left: 50%;
-  transform: translateX(-50%);
+  transform: none;
   white-space: nowrap;
   font-weight: bold;
-  font-size: 2.3rem;
+  font-size: clamp(1.2rem, 4vw, 2.3rem); /* ✅ responsive */
   text-decoration: none;
   color: #fff;
   z-index: 2;
+  justify-self: center;
+  text-align: center;
 }
 
-/* Hamburger stays left aligned */
+@media (max-width: 768px) {
+  .brand {
+    position: static;        /* ✅ stop absolute centering */
+    transform: none;
+    justify-self: center;
+    text-align: center;
+  }
+}
+
 .hamburger {
-  justify-self: start;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  width: 30px;
-  height: 22px;
+  position: static;
+  left: 1rem;
+  top: 50%;
+  transform: none;
   background: none;
   border: none;
   cursor: pointer;
-  opacity: 1;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  z-index: 9999;
+  justify-self: start;
 }
 
 /* Right side holds user email */

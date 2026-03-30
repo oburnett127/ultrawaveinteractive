@@ -5,6 +5,7 @@ const rateLimit = require("express-rate-limit");
 const prisma = require("../lib/prisma.cjs");
 const verifyRecaptchaToken = require("../lib/verifyRecaptchaToken.cjs");
 const { sanitizeEmail, sanitizeBasicText } = require("../lib/sanitizers.cjs");
+const logger = require("../lib/logger.cjs");
 
 const router = express.Router();
 

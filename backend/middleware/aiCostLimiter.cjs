@@ -1,5 +1,6 @@
 const { dayKeyUTC, reserveCents, refundCents } = require("../lib/aiBudget.cjs");
 const { estimateReserveCents } = require("../lib/aiCost.cjs");
+const logger = require("../lib/cloudflareNormalize.cjs");
 
 function getClientIp(req) {
   return req.realIp || req.ip || "unknown";

@@ -15,7 +15,7 @@ module.exports = async function getUser(req, res, next) {
 
     next();
   } catch (err) {
-    logger.error("NextAuth middleware error:", err);
+    //logger.error("NextAuth middleware error:", err);
     return res.status(500).json({ error: "Internal server error." });
   }
 };
