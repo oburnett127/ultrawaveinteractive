@@ -125,6 +125,10 @@ router.post("/", async (req, res) => {
     -------------------------------------------------- */
     await deleteOtpSession(redis, sessionId);
 
+    await redis.del(`otp_session:${otpSessionId}`);
+    await redis.del(`otp_meta:${otpSessionId}`);
+    await redis.del(`otp_nonce:${otpSessionId}`);
+
     res.clearCookie("otp_session", {
       path: "/",
       sameSite: "lax",

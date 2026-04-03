@@ -14,6 +14,7 @@ export default function SignInForm() {
   const [err, setErr] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [nonce, setNonce] = useState(null);
   const router = useRouter();
 
   const backendUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
@@ -70,6 +71,20 @@ export default function SignInForm() {
         headers: { "Content-Type": "application/json" },
         credentials: "include",
         body: JSON.stringify({ email }),
+      });
+
+      const data = await res.json();
+
+      setNonce(data.nonce); // store in React state (NOT localStorage)
+
+      await fetch("/otp/send", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          recaptchaToken,
+          nonce, // ✅ required now
+        }),
       });
 
       router.replace(result.url || "/verifyotp");

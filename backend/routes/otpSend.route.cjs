@@ -1,110 +1,83 @@
 const express = require("express");
 const router = express.Router();
-const rateLimit = require("express-rate-limit");
-const prisma = require("../lib/prisma.cjs");
-const verifyRecaptchaToken = require("../lib/verifyRecaptchaToken.cjs");
-const { getTransporter } = require("../lib/mailerOtp.cjs");
-const { sanitizeEmail } = require("../lib/sanitizers.cjs");
-const { getRedis } = require("../lib/redis.cjs"); // adjust path
-const {
-  getOtpSession,
-  updateOtpSessionMeta,
-} = require("../utils/otpSessions.cjs");
-const logger = require("../lib/logger.cjs");
+
+const { getRedis } = require("../lib/redisClient.cjs");
+const { hash, getClientIp, getUserAgent } = require("../utils/security.cjs");
 
 const RESEND_COOLDOWN_SECONDS = 30;
+const OTP_TTL_SECONDS = 600;
 
-function generateOtp() {
-  return Math.floor(100000 + Math.random() * 900000).toString();
-}
-
-async function sendOtpEmail(email, recaptchaToken) {
+router.post("/", otpLimiter, async (req, res) => {
   try {
-      if (!email) {
-          return res.status(400).json({ error: "Email is required." });
-      }
+    const otpSessionId = req.cookies.otp_session;
 
-      email = sanitizeEmail(email);
-
-      // 🔐 reCAPTCHA v3 Verification
-      const recaptcha = await verifyRecaptchaToken(recaptchaToken, "otp");
-      if (!recaptcha.success) {
-          logger.info('failed recaptcha');
-          return res.status(400).json({ error: "Failed reCAPTCHA." });
-      }
-      
-      // Look up the user
-      const user = await prisma.user.findUnique({ where: { email } });
-
-      if (!user) {
-          return res.status(400).json({ error: "No user found with that email." });
-      }
-
-      // Generate new OTP
-      const otp = generateOtp();
-
-      await prisma.user.update({
-          where: { email },
-          data: {
-              otpCode: otp,
-              otpExpiresAt: new Date(Date.now() + 5 * 60 * 1000),
-              otpVerified: false
-          }
+    if (!otpSessionId) {
+      return res.status(400).json({
+        error: "OTP session missing. Please sign in again.",
       });
-
-      try { 
-          const transporter = await getTransporter();
-
-          await transporter.sendMail({
-              to: user.email,
-              from: process.env.EMAIL_FROM,
-              subject: "Your Ultrawave Interactive OTP Code",
-              text: `Your OTP (One Time Password) code is: ${otp}\n\nIt expires in 5 minutes.`,
-          });
-          } catch (err) {
-          logger.error("❌ sendMail FAILED:");
-          logger.error(err);
-          throw err;
-        }
-
-      return { ok: true };
-  } catch (err) {
-      logger.error("OTP SEND ERROR:", err);
-      throw { error: "Server error sending OTP." };
-  }
-}
-
-/* --------------------------------------------------
-   POST /api/otp/send
-   ✅ idempotent
-   ✅ resend-aware
--------------------------------------------------- */
-router.post("/", async (req, res) => {
-  try {
-    const sessionId = req.cookies?.otp_session;
-    if (!sessionId) {
-      return res.status(400).json({ error: "OTP session missing. You might need to sign out and sign in again." });
     }
 
-    const recaptchaToken = req?.body?.recaptchaToken;
+    const { recaptchaToken, nonce } = req.body;
+
     if (!recaptchaToken) {
       return res.status(400).json({ error: "Recaptcha token missing." });
     }
 
+    if (!nonce) {
+      return res.status(400).json({ error: "Nonce missing." });
+    }
+
     const redis = await getRedis();
 
-    const session = await getOtpSession(redis, sessionId);
-    if (!session) {
+    // ----------------------------------------
+    // Validate session
+    // ----------------------------------------
+    const sessionRaw = await redis.get(`otp_session:${otpSessionId}`);
+    if (!sessionRaw) {
       return res.status(400).json({ error: "OTP session expired." });
     }
 
+    const session = JSON.parse(sessionRaw);
+
+    const ip = getClientIp(req);
+    const ua = getUserAgent(req);
+
+    const ipHash = hash(ip);
+    const uaHash = hash(ua);
+
+    // ----------------------------------------
+    // 🛑 IP + UA binding
+    // ----------------------------------------
+    if (session.ipHash !== ipHash || session.uaHash !== uaHash) {
+      return res.status(403).json({
+        error: "Session validation failed.",
+      });
+    }
+
+    // ----------------------------------------
+    // 🛑 Nonce validation (ONE-TIME TOKEN)
+    // ----------------------------------------
+    const storedNonce = await redis.get(`otp_nonce:${otpSessionId}`);
+
+    if (!storedNonce || storedNonce !== nonce) {
+      return res.status(403).json({
+        error: "Invalid or expired request token.",
+      });
+    }
+
+    // 🔥 IMPORTANT: delete nonce (one-time use)
+    await redis.del(`otp_nonce:${otpSessionId}`);
+
+    // ----------------------------------------
+    // Cooldown check
+    // ----------------------------------------
+    const metaRaw = await redis.get(`otp_meta:${otpSessionId}`);
+    const meta = metaRaw ? JSON.parse(metaRaw) : {};
+
     const now = Date.now();
-    const lastSentAt = session.lastSentAt || 0;
+    const lastSentAt = meta.lastSentAt || 0;
     const secondsSinceLast = (now - lastSentAt) / 1000;
 
-    // --------------------------------------------------
-    // 🛑 Cooldown check (idempotency)
-    // --------------------------------------------------
     if (lastSentAt && secondsSinceLast < RESEND_COOLDOWN_SECONDS) {
       return res.json({
         ok: true,
@@ -115,11 +88,19 @@ router.post("/", async (req, res) => {
       });
     }
 
+    // ----------------------------------------
+    // Send OTP
+    // ----------------------------------------
     await sendOtpEmail(session.email, recaptchaToken);
 
-    await updateOtpSessionMeta(redis, sessionId, {
-      lastSentAt: now,
-    });
+    // ----------------------------------------
+    // Update metadata
+    // ----------------------------------------
+    await redis.set(
+      `otp_meta:${otpSessionId}`,
+      JSON.stringify({ lastSentAt: now }),
+      { EX: OTP_TTL_SECONDS }
+    );
 
     return res.json({
       ok: true,

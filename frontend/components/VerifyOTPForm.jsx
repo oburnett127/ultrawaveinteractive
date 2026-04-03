@@ -188,8 +188,16 @@ export default function VerifyOTPForm() {
         throw new Error(data?.error || "OTP verification failed.");
       }
 
-      // ✅ Correct: refresh from server truth
-      await update();
+      const statusRes = await fetch(`${backendUrl}/auth/status`, {
+        method: "POST",
+        credentials: "include",
+      });
+
+      const status = await statusRes.json();
+
+      await update({
+        otpVerified: status.otpVerified,
+      });
 
       // small safety delay (helps with Next timing)
       await new Promise((r) => setTimeout(r, 100));

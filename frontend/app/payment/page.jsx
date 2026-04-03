@@ -1,22 +1,24 @@
 // app/payment/page.jsx
-import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import SquarePaymentPage from "@/components/SquarePaymentPage";
-import { authOptions } from "@/lib/authOptions.js";
+import { useSession } from "next-auth/react";
 
 // 🚀 Server Component (default in App Router)
 export default async function PaymentPage() {
-  const session = await getServerSession(authOptions);
+  const { data: session, status } = useSession();
 
   // ❌ Not logged in
   if (!session) {
     redirect("/signin");
   }
 
-  // ❌ OTP not verified
-  if (!session.user?.otpVerified) {
-    redirect("/verifyotp");
-  }
+  useEffect(() => {
+    if (status === "loading") return;
+
+    if (!session?.user?.otpVerified) {
+      router.replace("/verifyotp");
+    }
+  }, [session, status]);
 
   // ✅ Auth + OTP verified
   return (
