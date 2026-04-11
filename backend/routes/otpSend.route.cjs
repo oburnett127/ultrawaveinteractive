@@ -1,13 +1,91 @@
 const express = require("express");
 const router = express.Router();
-
-const { getRedis } = require("../lib/redisClient.cjs");
+const { getRedis } = require("../lib/redis.cjs");
 const { hash, getClientIp, getUserAgent } = require("../utils/security.cjs");
-
+const logger = require("../lib/logger.cjs");
+const { sanitizeEmail } = require("../lib/sanitizers.cjs");
+const prisma = require("../lib/prisma.cjs");
+const verifyRecaptchaToken = require("../lib/verifyRecaptchaToken.cjs");
+const { getTransporter } = require("../lib/mailerOtp.cjs");
 const RESEND_COOLDOWN_SECONDS = 30;
 const OTP_TTL_SECONDS = 600;
 
-router.post("/", otpLimiter, async (req, res) => {
+async function sendOtpEmail(email, recaptchaToken) {
+  try {
+    if (!email) {
+      const err = new Error("Email is required.");
+      err.status = 400;
+      throw err;
+    }
+
+    email = sanitizeEmail(email);
+
+    // ----------------------------------------
+    // reCAPTCHA
+    // ----------------------------------------
+    const recaptcha = await verifyRecaptchaToken(recaptchaToken, "otp");
+
+    if (!recaptcha.success) {
+      const err = new Error("Failed reCAPTCHA.");
+      err.status = 400;
+      throw err;
+    }
+
+    // ----------------------------------------
+    // Find user
+    // ----------------------------------------
+    const user = await prisma.user.findUnique({
+      where: { email },
+    });
+
+    if (!user) {
+      const err = new Error("No user found with that email.");
+      err.status = 404;
+      throw err;
+    }
+
+    // ----------------------------------------
+    // Generate OTP
+    // ----------------------------------------
+    const otp = generateOtp();
+
+    await prisma.user.update({
+      where: { email },
+      data: {
+        otpCode: otp,
+        otpExpiresAt: new Date(Date.now() + 5 * 60 * 1000),
+        otpVerified: false,
+      },
+    });
+
+    // ----------------------------------------
+    // Send email
+    // ----------------------------------------
+    const transporter = await getTransporter();
+
+    await transporter.sendMail({
+      to: user.email,
+      from: process.env.EMAIL_FROM,
+      subject: "Your Ultrawave Interactive OTP Code",
+      text: `Your OTP code is: ${otp}\n\nIt expires in 5 minutes.`,
+    });
+
+    return { ok: true };
+
+  } catch (err) {
+    console.error("OTP SEND ERROR:", err);
+
+    // Preserve status if already set
+    if (!err.status) {
+      err.status = 500;
+      err.message = "Server error sending OTP.";
+    }
+
+    throw err;
+  }
+}
+
+router.post("/", async (req, res) => {
   try {
     const otpSessionId = req.cookies.otp_session;
 

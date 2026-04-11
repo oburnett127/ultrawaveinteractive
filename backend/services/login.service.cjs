@@ -85,64 +85,62 @@ async function resetFailedLogin(userId) {
 /* --------------------------------------------------
    MAIN LOGIN FUNCTION
 -------------------------------------------------- */
-async function loginUser({ email, password, recaptchaToken }) {
-  email = String(email || "").trim().toLowerCase();
+async function loginUser({ emailAddress, password, recaptchaToken }) {
+  const email = String(emailAddress || "").trim().toLowerCase();
 
+  // ----------------------------------------
+  // Validation
+  // ----------------------------------------
   if (!email || !password || !recaptchaToken) {
+    console.log("[loginUser] Missing fields:", {
+      email,
+      hasPassword: !!password,
+      hasRecaptcha: !!recaptchaToken,
+    });
+
     const err = new Error("Missing credentials.");
     err.code = "INVALID";
     throw err;
   }
 
-  // 1️⃣ Verify reCAPTCHA
-  const recaptchaOk = await verifyRecaptcha(recaptchaToken);
-  if (!recaptchaOk) {
-    const err = new Error("reCAPTCHA verification failed.");
-    err.code = "INVALID";
+  // Optional: stronger email validation
+  const isValidEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  if (!isValidEmail) {
+    const err = new Error("Invalid email format.");
+    err.code = "INVALID_EMAIL";
     throw err;
   }
 
-  // 2️⃣ Fetch user
-  const user = await prisma.user.findUnique({
-    where: { email },
-    select: {
-      id: true,
-      email: true,
-      hashedPassword: true,
-      otpVerified: true,
-      failedLoginAttempts: true,
-      lockoutUntil: true,
-    },
-  });
+  // ----------------------------------------
+  // Backend request
+  // ----------------------------------------
+  try {
+    const res = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/login`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      credentials: "include",
+      body: JSON.stringify({
+        email,
+        password,
+        recaptchaToken,
+      }),
+    });
 
-  if (!user || !user.hashedPassword) {
-    const err = new Error("Invalid email or password.");
-    err.code = "INVALID";
+    const data = await res.json().catch(() => ({}));
+
+    if (!res.ok) {
+      const err = new Error(data?.error || "Login failed.");
+      err.code = "LOGIN_FAILED";
+      throw err;
+    }
+
+    return data;
+  } catch (err) {
+    console.error("[loginUser] Error:", err);
     throw err;
   }
-
-  // 3️⃣ Check lockout
-  if (user.lockoutUntil && user.lockoutUntil > new Date()) {
-    const err = new Error("Account locked for 15 minutes.");
-    err.code = "LOCKED";
-    throw err;
-  }
-
-  // 4️⃣ Compare password
-  const isValid = await compare(password, user.hashedPassword);
-  if (!isValid) {
-    await incrementFailedLogin(user);
-  }
-
-  // 5️⃣ Success → reset counters
-  await resetFailedLogin(user.id);
-
-  // 6️⃣ Return minimal user object (for NextAuth)
-  return {
-    id: user.id,
-    email: user.email,
-    otpVerified: user.otpVerified ?? false,
-  };
 }
 
 module.exports = { loginUser };

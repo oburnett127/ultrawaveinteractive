@@ -48,6 +48,9 @@ async function verifyRecaptchaToken(token, expectedAction = null) {
       return { success: false, error: data["error-codes"] || "failed" };
     }
 
+    console.log("expectedAction:", expectedAction);
+    console.log("data.action:", data.action);
+
     if (expectedAction && data.action !== expectedAction) {
       logger.error("[verifyRecaptchaToken] ❌ data.action !== expectedAction", " " + data.action + " " + expectedAction);
       return { success: false, error: "invalid-action" };

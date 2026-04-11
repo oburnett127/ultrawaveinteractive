@@ -1,7 +1,6 @@
 import NextAuth from "next-auth";
-import { authOptions } from "@/lib/authOptions.js";
+import { authOptions } from "@/lib/authOptions"; // adjust path
 
 const handler = NextAuth(authOptions);
 
-// ✅ REQUIRED for App Router
 export { handler as GET, handler as POST };

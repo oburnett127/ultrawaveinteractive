@@ -1,12 +1,15 @@
 // frontend/lib/authOptions.js
 import CredentialsProvider from "next-auth/providers/credentials";
 
+console.log("🔥 NEXTAUTH ROUTE LOADED");
+
 export const authOptions = {
   session: { strategy: "jwt" },
 
   providers: [
     CredentialsProvider({
-      name: "Email and Password",
+      id: "credentials",
+      name: "Credentials",
 
       credentials: {
         email: { label: "Email", type: "text" },
@@ -15,20 +18,39 @@ export const authOptions = {
       },
 
       async authorize(credentials) {
-        const res = await fetch(
-          `${process.env.NEXT_PUBLIC_API_BASE_URL}/login`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            credentials: "include",
-            body: JSON.stringify(credentials),
-          }
-        );
+        console.log("authorize called");
+        console.log("CREDENTIALS:", credentials);
+        try {
+          const res = await fetch(
+            `${process.env.NEXT_PUBLIC_BACKEND_URL}/api/login`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              credentials: "include",
+              body: JSON.stringify({
+                email: credentials.email,
+                password: credentials.password,
+              }),
+            }
+          );
 
-        if (!res.ok) return null;
+          const text = await res.text(); // 👈 IMPORTANT
+          console.log("LOGIN STATUS:", res.status);
+          console.log("LOGIN RESPONSE:", text);
 
-        const user = await res.json();
-        return user || null;
+          if (!res.ok) return null;
+
+          const data = JSON.parse(text);
+
+          return {
+            id: data.user.id,
+            email: data.user.email,
+            otpVerified: data.user.otpVerified,
+          };
+        } catch (err) {
+          console.error("AUTH ERROR:", err);
+          return null;
+        }
       },
     }),
   ],

@@ -66,27 +66,6 @@ export default function SignInForm() {
         return;
       }
 
-      const res = await fetch(`${backendUrl}/otp/start`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ email }),
-      });
-
-      const data = await res.json();
-
-      setNonce(data.nonce); // store in React state (NOT localStorage)
-
-      await fetch("/otp/send", {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          recaptchaToken,
-          nonce, // ✅ required now
-        }),
-      });
-
       router.replace(result.url || "/verifyotp");
     } catch (error) {
       //logger.error("[Login] Unexpected error:", error);

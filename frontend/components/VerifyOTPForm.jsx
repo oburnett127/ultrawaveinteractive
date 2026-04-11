@@ -15,6 +15,7 @@ export default function VerifyOTPForm() {
   const [sending, setSending] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const [recaptchaLoaded, setRecaptchaLoaded] = useState(false);
+  const [nonce, setNonce] = useState(null);
 
   const didSendRef = useRef(false);
 
@@ -22,46 +23,11 @@ export default function VerifyOTPForm() {
   const backendUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
 
   // -----------------------------------------------------
-  // Safety checks
+  // Load reCAPTCHA script
   // -----------------------------------------------------
-  // if (!SITE_KEY) {
-  //   logger.error("Missing NEXT_PUBLIC_RECAPTCHA_SITE_KEY in client bundle");
-  // }
-
-  // if (!backendUrl) {
-  //   logger.error("Missing NEXT_PUBLIC_API_BASE_URL in client bundle");
-  // }
-
-  // -----------------------------------------------------
-  // Get reCAPTCHA token (safe version)
-  // -----------------------------------------------------
-  async function getRecaptchaToken() {
-    if (!recaptchaLoaded || !window.grecaptcha || !SITE_KEY) {
-      return null;
-    }
-
-    try {
-      return await new Promise((resolve) => {
-        window.grecaptcha.ready(async () => {
-          try {
-            const token = await window.grecaptcha.execute(SITE_KEY, {
-              action: "otp",
-            });
-            resolve(token);
-          } catch {
-            resolve(null);
-          }
-        });
-      });
-    } catch {
-      return null;
-    }
-  }
-
   useEffect(() => {
     if (!SITE_KEY) return;
 
-    // avoid duplicate script
     if (document.querySelector("#recaptcha-script")) {
       waitForRecaptcha();
       return;
@@ -90,46 +56,56 @@ export default function VerifyOTPForm() {
   }, [SITE_KEY]);
 
   // -----------------------------------------------------
-  // Auto-send OTP on mount
+  // STEP 1: Get nonce from backend
   // -----------------------------------------------------
- useEffect(() => {
-    if (!recaptchaLoaded) return;
+  useEffect(() => {
+    (async () => {
+      try {
+        if (!recaptchaLoaded) return;    
 
-    const email = (localStorage.getItem("otpEmail") || "")
-      .trim()
-      .toLowerCase();
+        const res = await fetch(`${backendUrl}/otp/start`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+        });
 
-    if (!email) {
-      setError("Missing email. Please sign in again.");
-      router.replace("/signin");
-      return;
-    }
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
 
+        setNonce(data.nonce);
+      } catch (err) {
+        setError(err.message || "Failed to start OTP session.");
+      }
+    })();
+  }, [recaptchaLoaded]);
+
+  // -----------------------------------------------------
+  // STEP 2: Send OTP (ONLY here)
+  // -----------------------------------------------------
+  useEffect(() => {
+    if (!recaptchaLoaded || !nonce) return;
     if (didSendRef.current) return;
 
     didSendRef.current = true;
 
     (async () => {
       try {
-        //logger.info("🚀 Triggering initial OTP send");
-
-        await new Promise((r) => setTimeout(r, 150));
-
         setSending(true);
         setInfo("Sending code...");
         setError("");
 
-        const recaptchaToken = await getRecaptchaToken();
-
-        if (!recaptchaToken) {
-          throw new Error("Security verification failed to initialize.");
-        }
+        const token = await window.grecaptcha.execute(SITE_KEY, {
+          action: "otp",
+        });
 
         const res = await fetch(`${backendUrl}/otp/send`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
           credentials: "include",
-          body: JSON.stringify({ recaptchaToken }),
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            recaptchaToken: token,
+            nonce,
+          }),
         });
 
         const data = await res.json();
@@ -138,14 +114,13 @@ export default function VerifyOTPForm() {
         setInfo("We sent a 6-digit code to your email.");
         setCooldown(30);
       } catch (err) {
-        //logger.error("❌ OTP send failed:", err);
         didSendRef.current = false;
         setError(err.message || "Failed to send OTP.");
       } finally {
         setSending(false);
       }
     })();
-  }, [recaptchaLoaded]); // ← IMPORTANT: keep deps minimal
+  }, [recaptchaLoaded, nonce]);
 
   // -----------------------------------------------------
   // Cooldown timer
@@ -171,16 +146,18 @@ export default function VerifyOTPForm() {
     setInfo("");
 
     try {
-      const recaptchaToken = await getRecaptchaToken();
-      if (!recaptchaToken) {
-        throw new Error("Security verification failed.");
-      }
+      const token = await window.grecaptcha.execute(SITE_KEY, {
+        action: "otp",
+      });
 
       const res = await fetch(`${backendUrl}/otp/verify`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ otp, recaptchaToken }),
+        body: JSON.stringify({
+          otp,
+          recaptchaToken: token,
+        }),
       });
 
       const data = await res.json().catch(() => ({}));
@@ -199,9 +176,7 @@ export default function VerifyOTPForm() {
         otpVerified: status.otpVerified,
       });
 
-      // small safety delay (helps with Next timing)
       await new Promise((r) => setTimeout(r, 100));
-
       router.replace("/payment");
     } catch (err) {
       setError(err.message || "OTP verification failed.");
@@ -214,29 +189,25 @@ export default function VerifyOTPForm() {
   // Resend OTP
   // -----------------------------------------------------
   async function handleResend() {
-    const email = (localStorage.getItem("otpEmail") || "")
-      .trim()
-      .toLowerCase();
-
-    if (!email) {
-      router.replace("/signin");
-      return;
-    }
+    if (!nonce) return;
 
     try {
       setSending(true);
       setInfo("Resending code...");
       setError("");
 
-      const recaptchaToken = await getRecaptchaToken();
-      if (!recaptchaToken)
-        throw new Error("Security verification failed.");
+      const token = await window.grecaptcha.execute(SITE_KEY, {
+        action: "otp",
+      });
 
       const res = await fetch(`${backendUrl}/otp/send`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ email, recaptchaToken }),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          recaptchaToken: token,
+          nonce,
+        }),
       });
 
       const data = await res.json();
