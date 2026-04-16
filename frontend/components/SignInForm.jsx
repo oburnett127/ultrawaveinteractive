@@ -25,9 +25,13 @@ export default function SignInForm() {
 
     if (loading) return;
 
-    if (!window.grecaptcha) {
-      setErr("reCAPTCHA failed to load. Please refresh the page.");
-      return;
+    let token = null;
+
+    if (window.grecaptcha) {
+      await window.grecaptcha.ready(() => {});
+      token = await window.grecaptcha.execute(SITE_KEY, {
+        action: "login",
+      });
     }
 
     if (!email.trim() || !password.trim()) {
@@ -43,30 +47,31 @@ export default function SignInForm() {
         action: "login",
       });
 
+      // optional for now
       if (!token) {
-        setErr("Unable to verify reCAPTCHA. Please try again.");
-        return;
+        console.warn("⚠️ recaptcha not available, continuing anyway");
       }
 
-      const result = await signIn("credentials", {
-        redirect: false,
-        email,
-        password,
-        recaptchaToken: token,
-        callbackUrl: "/verifyotp",
+      const res = await fetch(`${backendUrl}/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include", // 🔥 REQUIRED
+        body: JSON.stringify({
+          email,
+          password,
+        }),
       });
 
-      if (!result) {
-        setErr("Something went wrong. Please try again.");
+      const data = await res.json();
+
+      if (!res.ok) {
+        setErr(data.error || "Login failed");
         return;
       }
 
-      if (result.error) {
-        setErr(result.error);
-        return;
-      }
-
-      router.replace(result.url || "/verifyotp");
+      // ✅ NOW cookie is stored in browser
+      console.log("➡️ Redirecting to /verifyotp");
+      router.replace("/verifyotp");
     } catch (error) {
       //logger.error("[Login] Unexpected error:", error);
       setErr("Login failed. Please try again.");
@@ -103,7 +108,7 @@ export default function SignInForm() {
         />
 
         <button
-          type="button"
+          type="submit"
           onClick={() => setShowPassword((p) => !p)}
           className="passwordEye"
           aria-label={showPassword ? "Hide password" : "Show password"}

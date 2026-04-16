@@ -22,6 +22,8 @@ export default function VerifyOTPForm() {
   const SITE_KEY = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
   const backendUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
 
+  console.log("🔥 VerifyOTPForm RENDERED");
+
   // -----------------------------------------------------
   // Load reCAPTCHA script
   // -----------------------------------------------------
@@ -59,25 +61,35 @@ export default function VerifyOTPForm() {
   // STEP 1: Get nonce from backend
   // -----------------------------------------------------
   useEffect(() => {
-    (async () => {
-      try {
-        if (!recaptchaLoaded) return;    
+  console.log("🔥 STEP 1 EFFECT RUNNING");
 
-        const res = await fetch(`${backendUrl}/otp/start`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "include",
-        });
+  (async () => {
+    try {
+      console.log("➡️ Calling /otp/start");
 
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error);
+      const res = await fetch(`${backendUrl}/otp/start`, {
+        method: "POST",
+        credentials: "include",
+      });
 
-        setNonce(data.nonce);
-      } catch (err) {
-        setError(err.message || "Failed to start OTP session.");
+      console.log("⬅️ /otp/start response status:", res.status);
+
+      const data = await res.json().catch(() => ({}));
+      console.log("⬅️ /otp/start data:", data);
+
+      if (!res.ok) {
+        throw new Error(data.error || "OTP start failed");
       }
-    })();
-  }, [recaptchaLoaded]);
+
+      console.log("✅ NONCE RECEIVED:", data.nonce);
+      setNonce(data.nonce);
+
+    } catch (err) {
+      console.error("❌ OTP START FAILED:", err);
+      setError(err.message || "Failed to start OTP session.");
+    }
+  })();
+}, []); // ✅ IMPORTANT: run ONCE, not tied to recaptcha
 
   // -----------------------------------------------------
   // STEP 2: Send OTP (ONLY here)

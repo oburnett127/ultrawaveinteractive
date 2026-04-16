@@ -19,6 +19,9 @@ const logger = require("../lib/logger.cjs");
    ✅ RETURNS BOOLEAN ONLY
    ❌ DOES NOT TOUCH res
 -------------------------------------------------- */
+/* --------------------------------------------------
+   POST /api/otp/verify
+-------------------------------------------------- */
 async function verifyOtp(email, otp, recaptchaToken) {
   try {
     if (!email || !otp || !recaptchaToken) {
@@ -122,7 +125,18 @@ router.post("/", async (req, res) => {
 
     /* --------------------------------------------------
        ✅ SUCCESS
-    -------------------------------------------------- */
+    -------------------------------------------------- */  
+    const sessionRaw = await redis.get(`otp_session:${sessionId}`);
+    const session2 = JSON.parse(sessionRaw);
+
+    session2.otpVerified = true;
+
+    await redis.set(
+      `otp_session:${sessionId}`,
+      JSON.stringify(session2),
+      { EX: 600 }
+    );
+    
     await deleteOtpSession(redis, sessionId);
 
     await redis.del(`otp_session:${otpSessionId}`);

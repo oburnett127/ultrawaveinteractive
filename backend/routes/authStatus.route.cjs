@@ -1,28 +1,39 @@
 const express = require("express");
 const router = express.Router();
-const prisma = require("../lib/prisma.cjs");
+const { getRedis } = require("../lib/redis.cjs");
 
 //routes/auth/status.cjs
 
 router.post("/", async (req, res) => {
   try {
-    const session = await getServerSession(req, res, authOptions);
+    const redis = await getRedis();
 
-    if (!session?.user?.email) {
-      return res.status(401).json({ authenticated: false });
+    const sessionId = req.cookies.otp_session;
+
+    if (!sessionId) {
+      console.log("❌ NO COOKIE");
+      return res.status(401).json({ error: "Not authenticated." });
     }
 
-    const user = await prisma.user.findUnique({
-      where: { email: session.user.email },
-      select: { otpVerified: true },
-    });
+    const sessionRaw = await redis.get(`otp_session:${sessionId}`);
+
+    if (!sessionRaw) {
+      console.log("❌ NO REDIS SESSION");
+      return res.status(401).json({ error: "Session expired." });
+    }
+
+    const session = JSON.parse(sessionRaw);
+
+    console.log("✅ SESSION FOUND:", session);
 
     return res.json({
-      authenticated: true,
-      otpVerified: user?.otpVerified || false,
+      email: session.email,
+      otpVerified: session.otpVerified === true,
     });
+
   } catch (err) {
-    return res.status(500).json({ error: "Auth check failed" });
+    console.error("[auth/status] error:", err);
+    return res.status(500).json({ error: "Server error." });
   }
 });
 

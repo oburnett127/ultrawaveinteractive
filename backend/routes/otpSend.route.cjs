@@ -10,6 +10,10 @@ const { getTransporter } = require("../lib/mailerOtp.cjs");
 const RESEND_COOLDOWN_SECONDS = 30;
 const OTP_TTL_SECONDS = 600;
 
+function generateOtp() {
+  return Math.floor(100000 + Math.random() * 900000).toString();
+}
+
 async function sendOtpEmail(email, recaptchaToken) {
   try {
     if (!email) {

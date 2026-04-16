@@ -1,11 +1,29 @@
 const express = require("express");
 const router = express.Router();
-const OTP_SESSION_TTL_SECONDS = 10 * 60; // 10 minutes
 const prisma = require("../lib/prisma.cjs");
 const bcrypt = require("bcrypt");
-const logger = require("../lib/logger.cjs");
+const crypto = require("crypto"); // ✅ REQUIRED
 const { getRedis } = require("../lib/redis.cjs");
-const { hash, getClientIp, getUserAgent } = require("../utils/security.cjs");
+
+const OTP_SESSION_TTL_SECONDS = 10 * 60; // 10 minutes
+
+// 🔧 Simple helpers (define them here if you don't already have them)
+function getClientIp(req) {
+  return (
+    req.headers["cf-connecting-ip"] ||
+    req.headers["x-forwarded-for"] ||
+    req.socket.remoteAddress ||
+    ""
+  );
+}
+
+function getUserAgent(req) {
+  return req.headers["user-agent"] || "";
+}
+
+function hash(value) {
+  return crypto.createHash("sha256").update(value).digest("hex");
+}
 
 router.post("/", async (req, res) => {
   try {
@@ -17,7 +35,6 @@ router.post("/", async (req, res) => {
 
     console.log("📥 BODY:", req.body);
     console.log("📧 EMAIL:", email);
-    console.log('password:', password);
 
     if (!email || !password) {
       console.log("❌ Missing email or password");
@@ -50,8 +67,15 @@ router.post("/", async (req, res) => {
       return res.status(401).json({ error: "Invalid credentials." });
     }
 
+    // ✅ Reset OTP flag in DB
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { otpVerified: false },
+    });
+
     const redis = await getRedis();
 
+    // ✅ Build session binding
     const ip = getClientIp(req);
     const ua = getUserAgent(req);
 
@@ -60,6 +84,7 @@ router.post("/", async (req, res) => {
 
     const sessionId = crypto.randomUUID();
 
+    // ✅ Store session in Redis
     await redis.set(
       `otp_session:${sessionId}`,
       JSON.stringify({
@@ -67,23 +92,20 @@ router.post("/", async (req, res) => {
         ipHash,
         uaHash,
         createdAt: Date.now(),
+        otpVerified: false,
       }),
-      { EX: 600 } // 10 minutes
+      { EX: OTP_SESSION_TTL_SECONDS }
     );
 
-    // 🔥 SET COOKIE HERE
+    // ✅ SET COOKIE HERE (CRITICAL)
     res.cookie("otp_session", sessionId, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+      secure: false,        // localhost
+      sameSite: "lax",     // required for fetch
       path: "/",
-      maxAge: 600 * 1000,
     });
 
-    await prisma.user.update({
-      where: { id: user.id },
-      data: { otpVerified: false },
-    });
+    console.log("✅ COOKIE SET:", sessionId);
 
     return res.status(200).json({
       user: {
@@ -92,6 +114,7 @@ router.post("/", async (req, res) => {
         otpVerified: false,
       },
     });
+
   } catch (err) {
     console.error("🔥 LOGIN ERROR:", err);
     return res.status(500).json({ error: "Server error." });

@@ -56,25 +56,13 @@ app.use((req, res, next) => {
 // --------------------------------------------------
 // CORS (must be EARLY)
 // --------------------------------------------------
-const allowedOrigins = [
-  "https://ultrawaveinteractive.com",
-  "http://localhost:3000",
-];
-
 const corsOptions = {
-  origin: (origin, callback) => {
-    // allow server-to-server / curl / health checks
-    if (!origin) return callback(null, true);
-
-    if (allowedOrigins.includes(origin)) {
-      return callback(null, true);
-    }
-
-    return callback(null, false);
-  },
-
+  origin: [
+    "http://localhost:3000",
+    "https://ultrawaveinteractive.com",
+  ],
   credentials: true,
-
+  
   methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
 
   allowedHeaders: [
@@ -95,7 +83,7 @@ const corsOptions = {
 app.use(cors(corsOptions));
 app.options("*", cors(corsOptions));
 
-// Force OPTIONS OK (belt & suspenders)
+// Force OPTIONS OK
 // IMPORTANT: must not send body / must return quickly.
 app.use((req, res, next) => {
   if (req.method === "OPTIONS") {

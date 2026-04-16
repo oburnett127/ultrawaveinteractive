@@ -1,57 +1,57 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
-import { useSession } from "next-auth/react";
-
-/**
- * <Protected otpRequired>
- *
- * - Ensures user is logged in
- * - If otpRequired=true, ensures user completed OTP for this session
- * - Prevents flashing by blocking UI until state is known
- * - Only renders children when authorized
- */
 
 export default function Protected({ children, otpRequired = false }) {
-  const { data: session, status } = useSession();
   const router = useRouter();
   const pathname = usePathname();
+  const [allowed, setAllowed] = useState(false);
 
   useEffect(() => {
-    if (status === "loading") return;
+    let mounted = true;
 
-    // 1) Not logged in → redirect to sign-in
-    if (status === "unauthenticated" && !pathname.startsWith("/verifyotp")
-    ) {
-      router.replace("/signin");
-      return;
-    }
+    (async () => {
+      try {
+        const res = await fetch(
+          `${process.env.NEXT_PUBLIC_API_BASE_URL}/auth/status`,
+          {
+            method: "POST",
+            credentials: "include",
+          }
+        );
 
-    // 2) OTP required & not verified → redirect to /verifyotp
-    if (otpRequired && status === "authenticated" && session?.user?.otpVerified !== true
-    ) {
-      router.replace("/verifyotp");
-    }
-  }, [status, session, otpRequired, pathname, router]);
+        if (!res.ok) {
+          if (!pathname.startsWith("/verifyotp")) {
+            console.log('inner if is true');
+            router.replace("/signin");
+          }
+          return;
+        }
 
-  // --------------------------------------------
-  // Prevent flashing by blocking render
-  // --------------------------------------------
+        const data = await res.json();
 
-  if (status === "loading") return null;
+        if (
+          otpRequired &&
+          data?.otpVerified !== true &&
+          !pathname.startsWith("/verifyotp")
+        ) {
+          router.replace("/verifyotp");
+          return;
+        }
 
-  if (status === "unauthenticated" && !pathname.startsWith("/verifyotp")) {
-    return null;
-  }
+        if (mounted) setAllowed(true);
+      } catch {
+        router.replace("/signin");
+      }
+    })();
 
-  if (
-    otpRequired &&
-    status === "authenticated" &&
-    session?.user?.otpVerified !== true
-  ) {
-    return null;
-  }
+    return () => {
+      mounted = false;
+    };
+  }, [otpRequired, pathname, router]);
+
+  if (!allowed) return null;
 
   return <>{children}</>;
 }
