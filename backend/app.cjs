@@ -1,5 +1,6 @@
 // backend/app.cjs
 const express = require("express");
+const cookieParser = require("cookie-parser");
 const bodyParser = require("body-parser");
 const cors = require("cors");
 const { getRedis } = require("./lib/redis.cjs");
@@ -26,6 +27,10 @@ const otpSendRoute = require("./routes/otpSend.route.cjs");
 const otpVerifyRoute = require("./routes/otpVerify.route.cjs");
 const otpStartRoute = require("./routes/otpStart.route.cjs");
 const salesbotInitRoute = require("./routes/salesbotInit.route.cjs");
+const authLoginRoute = require("./routes/authLogin.route.cjs");
+const authVerifyOtpRoute = require("./routes/authVerifyOtp.route.cjs");
+const authLogoutRoute = require("./routes/authLogout.route.cjs");
+const authMeRoute = require("./routes/authMe.route.cjs");
 
 const app = express();
 const isProd = process.env.NODE_ENV === "production";
@@ -39,66 +44,40 @@ const isProd = process.env.NODE_ENV === "production";
 app.set("trust proxy", 1);
 
 // --------------------------------------------------
-// Real client IP (MUST be early — before rate limiting)
-// --------------------------------------------------
-app.use((req, res, next) => {
-  // Cloudflare first, then generic proxy header, then Express fallback
-  req.realIp =
-    req.headers["cf-connecting-ip"] ||
-    (req.headers["x-forwarded-for"]
-      ? String(req.headers["x-forwarded-for"]).split(",")[0].trim()
-      : null) ||
-    req.ip;
-
-  next();
-});
-
-// --------------------------------------------------
 // CORS (must be EARLY)
 // --------------------------------------------------
-const corsOptions = {
-  origin: [
-    "http://localhost:3000",
-    "https://ultrawaveinteractive.com",
-  ],
-  credentials: true,
-  
-  methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
 
-  allowedHeaders: [
-    "Content-Type",
-    "Authorization",
-    "X-Requested-With",
-    "x-salesbot-session",
-    "X-Salesbot-Token",
-  ],
+  app.use(express.json());
+  app.use(cookieParser());
 
-  exposedHeaders: [
-    "X-RateLimit-Source",
-    "X-RateLimit-IP",
-    "X-RateLimit-Name",
-  ],
-};
-
-app.use(cors(corsOptions));
-app.options("*", cors(corsOptions));
-
-// Force OPTIONS OK
-// IMPORTANT: must not send body / must return quickly.
-app.use((req, res, next) => {
-  if (req.method === "OPTIONS") {
-    return res.sendStatus(204);
-  }
-  next();
-});
+  app.use(cors({
+    origin: [
+      "http://localhost:3000",
+      "https://ultrawaveinteractive.com",
+      "https://www.ultrawaveinteractive.com",
+    ],
+    credentials: true,
+    allowedHeaders: [
+      "Content-Type",
+      "Authorization",
+      "X-Requested-With",
+      "x-salesbot-session",
+      "X-Salesbot-Token",
+    ],
+     exposedHeaders: [
+      "X-RateLimit-Source",
+      "X-RateLimit-IP",
+      "X-RateLimit-Name",
+    ],
+  }));
 
 // --------------------------------------------------
 // Early middleware
 // --------------------------------------------------
-require("./lib/cloudflareNormalize.cjs")(app);
-require("./lib/cookies.cjs")(app);
-require("./lib/cspNonce.cjs")(app);
-require("./lib/csp.cjs")(app);
+// require("./lib/cloudflareNormalize.cjs")(app);
+// require("./lib/cookies.cjs")(app);
+// require("./lib/cspNonce.cjs")(app);
+// require("./lib/csp.cjs")(app);
 
 let limitersPromise = null;
 
@@ -246,7 +225,7 @@ async function getLimiters() {
 // Health & readiness
 // --------------------------------------------------
 app.get("/health", (req, res) => {
-  res.status(200).json({ status: "ok" });
+  res.json({ ok: true });
 });
 
 app.get("/ready", async (req, res) => {
@@ -333,6 +312,12 @@ const rateLimit = (limiterName) =>
   !isProd
     ? (req, res, next) => next()
     : async (req, res, next) => {
+
+        // ✅ 🔥 CRITICAL FIX
+        if (req.method === "OPTIONS") {
+          return next();
+        }
+
         try {
           const limiters = await getLimiters();
           const limiter = limiters[limiterName];
@@ -344,89 +329,36 @@ const rateLimit = (limiterName) =>
 
           const ip = req.realIp || req.ip;
 
-          // ✅ Preserve your original keying (limiterName:ip)
-          // but for salesbot we prefer a conversation/session key.
           let key = `${limiterName}:${ip}`;
 
-          // Improve login + OTP security using email + IP
           if (
             (limiterName === "login" ||
-            limiterName === "otpSend" ||
-            limiterName === "otpVerify" ||
-            limiterName === "otpStart") &&
+             limiterName === "otpSend" ||
+             limiterName === "otpVerify" ||
+             limiterName === "otpStart") &&
             typeof req.body?.email === "string"
           ) {
             const email = req.body.email.trim().toLowerCase();
             key = `${limiterName}:${ip}:${email}`;
           }
 
-          if (limiterName === "salesbot") {
-            const sessionId = getSalesbotSessionId(req);
-
-            if (!sessionId && limiterName === "salesbot") {
-              return res.status(400).json({ error: "Missing session header" });
-            }
-
-            if (sessionId) {
-              // Session-based token bucket key (recommended). Option A (pure session): key = `salesbot:${sessionId}`;
-              // ✅ Option B (stronger): session + IP prevents bypass via new session IDs
-              key = `salesbot:${ip}:${sessionId}`;
-            } else {
-              // No session id provided → fallback to original IP key
-              key = `salesbot:${ip}`;
-            }
-          }
-
-          // --------------------------------------------------
-          // Account-level protection against rotating IP attacks
-          // --------------------------------------------------
-          if (
-            (limiterName === "login" ||
-            limiterName === "otpSend" ||
-            limiterName === "otpVerify" ||
-            limiterName === "otpStart") &&
-            typeof req.body?.email === "string"
-          ) {
-            const email = req.body.email.trim().toLowerCase();
-
-            const accountKey = `acct:${limiterName}:${email}`;
-
-            // very small limiter just for account protection
-            const accountLimiter = limiters.account || limiter;
-
-            await accountLimiter.consume(accountKey);
-          }
-
           const result = await limiter.consume(key);
 
-          // Helpful headers for debugging and monitoring
           res.setHeader("RateLimit-Limit", limiter.points);
           res.setHeader("RateLimit-Remaining", result.remainingPoints);
           res.setHeader("RateLimit-Reset", Math.ceil(result.msBeforeNext / 1000));
 
-          // Optional debug headers you already expose in CORS
-          res.setHeader("X-RateLimit-Name", limiterName);
-          res.setHeader("X-RateLimit-IP", ip);
-          res.setHeader(
-            "X-RateLimit-Source",
-            limiterName === "salesbot" && getSalesbotSessionId(req) ? "session+ip" : "ip"
-          );
-
           return next();
+
         } catch (err) {
-          // Legitimate rate limit exceeded
           if (typeof err?.msBeforeNext === "number") {
             res.setHeader("Retry-After", Math.ceil(err.msBeforeNext / 1000));
-
             return res.status(429).json({
               error: "Too many requests. Please try again shortly.",
             });
           }
 
-          // Redis failure or unexpected error
           logger.error(`[RateLimit:${limiterName}] fail-open`, err);
-
-          // Fail open so legitimate users aren't blocked
           return next();
         }
       };
@@ -577,5 +509,9 @@ app.use("/api/auth/status", rateLimit("auth-status"), authStatusRoute);
 app.use("/api/otp/send", slidingOtpSendLimiter, otpSendRoute);
 app.use("/api/otp/verify", slidingOtpVerifyLimiter, otpVerifyRoute);
 app.use("/api/otp/start", rateLimit("otp-start"), otpStartRoute);
+app.use("/api/auth/login", authLoginRoute);
+app.use("/api/auth/verify-otp", authVerifyOtpRoute);
+app.use("/api/auth/logout", authLogoutRoute);
+app.use("/api/auth/me", authMeRoute);
 
 module.exports = app;

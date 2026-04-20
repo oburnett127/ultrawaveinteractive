@@ -2,117 +2,122 @@ const express = require("express");
 const router = express.Router();
 const prisma = require("../lib/prisma.cjs");
 const bcrypt = require("bcrypt");
-const crypto = require("crypto"); // ✅ REQUIRED
 const { getRedis } = require("../lib/redis.cjs");
+const { generateOtp, hashOtp, generateSid } = require("../lib/otp.cjs");
+const { setPreAuthCookie } = require("../lib/authCookies.cjs");
 
-const OTP_SESSION_TTL_SECONDS = 10 * 60; // 10 minutes
-
-// 🔧 Simple helpers (define them here if you don't already have them)
-function getClientIp(req) {
-  return (
-    req.headers["cf-connecting-ip"] ||
-    req.headers["x-forwarded-for"] ||
-    req.socket.remoteAddress ||
-    ""
-  );
-}
-
-function getUserAgent(req) {
-  return req.headers["user-agent"] || "";
-}
-
-function hash(value) {
-  return crypto.createHash("sha256").update(value).digest("hex");
-}
+const OTP_TTL_SECONDS = 10 * 60; // 10 minutes
+const MAX_ATTEMPTS = 5;
+const LOCK_TIME_MS = 15 * 60 * 1000; // 15 minutes
 
 router.post("/", async (req, res) => {
   try {
-    const email = String(req.body.email || "")
-      .trim()
-      .toLowerCase();
-
+    const email = String(req.body.email || "").trim().toLowerCase();
     const password = String(req.body.password || "");
 
-    console.log("📥 BODY:", req.body);
     console.log("📧 EMAIL:", email);
 
     if (!email || !password) {
-      console.log("❌ Missing email or password");
       return res.status(400).json({ error: "Missing credentials." });
     }
 
-    const user = await prisma.user.findFirst({
-      where: {
-        email: {
-          equals: email,
-        },
-      },
+    const user = await prisma.user.findUnique({
+      where: { email },
     });
 
-    console.log("👤 USER FOUND:", !!user);
-
+    // 🔐 Always use generic message
     if (!user) {
-      console.log("❌ No user found for email");
-      return res.status(401).json({ error: "Invalid credentials." });
+      return res.status(401).json({ error: "Invalid email or password." });
     }
 
-    console.log("🔐 HASH IN DB:", user.hashedPassword);
+    // -----------------------------------------------------
+    // 🔒 ACCOUNT LOCK CHECK (your improvement preserved)
+    // -----------------------------------------------------
+    if (user.lockUntil && user.lockUntil > new Date()) {
+      return res.status(429).json({
+        error: "Account temporarily locked. Try again later.",
+      });
+    }
 
     const isValid = await bcrypt.compare(password, user.hashedPassword);
 
-    console.log("🔑 PASSWORD VALID:", isValid);
-
+    // -----------------------------------------------------
+    // ❌ INVALID PASSWORD
+    // -----------------------------------------------------
     if (!isValid) {
-      console.log("❌ Password mismatch");
-      return res.status(401).json({ error: "Invalid credentials." });
+      const attempts = (user.failedLoginAttempts || 0) + 1;
+
+      let updateData = {
+        failedLoginAttempts: attempts,
+      };
+
+      if (attempts >= MAX_ATTEMPTS) {
+        updateData.lockUntil = new Date(Date.now() + LOCK_TIME_MS);
+        updateData.failedLoginAttempts = 0;
+      }
+
+      await prisma.user.update({
+        where: { id: user.id },
+        data: updateData,
+      });
+
+      return res.status(401).json({ error: "Invalid email or password." });
     }
 
-    // ✅ Reset OTP flag in DB
+    // -----------------------------------------------------
+    // ✅ SUCCESS → RESET LOGIN ATTEMPTS
+    // -----------------------------------------------------
     await prisma.user.update({
       where: { id: user.id },
-      data: { otpVerified: false },
+      data: {
+        failedLoginAttempts: 0,
+        lockUntil: null,
+      },
     });
 
+    // -----------------------------------------------------
+    // 🔑 CREATE OTP SESSION (NEW CORE LOGIC)
+    // -----------------------------------------------------
     const redis = await getRedis();
 
-    // ✅ Build session binding
-    const ip = getClientIp(req);
-    const ua = getUserAgent(req);
+    const preAuthSid = generateSid(24);
+    const otp = generateOtp();
+    const otpHash = await hashOtp(otp);
 
-    const ipHash = hash(ip);
-    const uaHash = hash(ua);
+    const otpSession = {
+      userId: user.id,
+      email: user.email,
+      codeHash: otpHash,
+      attempts: 0,
+      maxAttempts: 5,
+      used: false,
+      createdAt: Date.now(),
+      lastSentAt: Date.now(),
+    };
 
-    const sessionId = crypto.randomUUID();
-
-    // ✅ Store session in Redis
     await redis.set(
-      `otp_session:${sessionId}`,
-      JSON.stringify({
-        email: user.email,
-        ipHash,
-        uaHash,
-        createdAt: Date.now(),
-        otpVerified: false,
-      }),
-      { EX: OTP_SESSION_TTL_SECONDS }
+      `otp:${preAuthSid}`,
+      JSON.stringify(otpSession),
+      { EX: OTP_TTL_SECONDS }
     );
 
-    // ✅ SET COOKIE HERE (CRITICAL)
-    res.cookie("otp_session", sessionId, {
-      httpOnly: true,
-      secure: false,        // localhost
-      sameSite: "lax",     // required for fetch
-      path: "/",
-    });
+    // -----------------------------------------------------
+    // 📧 SEND OTP (replace with your mailer)
+    // -----------------------------------------------------
+    console.log("📨 OTP (dev only):", otp);
+    // await sendOtpEmail(user.email, otp);
 
-    console.log("✅ COOKIE SET:", sessionId);
+    // -----------------------------------------------------
+    // 🍪 SET PRE-AUTH COOKIE
+    // -----------------------------------------------------
+    setPreAuthCookie(res, preAuthSid);
 
+    // -----------------------------------------------------
+    // ✅ RESPONSE
+    // -----------------------------------------------------
     return res.status(200).json({
-      user: {
-        id: user.id,
-        email: user.email,
-        otpVerified: false,
-      },
+      ok: true,
+      otpRequired: true,
     });
 
   } catch (err) {

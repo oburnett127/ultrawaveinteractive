@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { signIn } from "next-auth/react";
 import Visibility from "@mui/icons-material/Visibility";
 import VisibilityOff from "@mui/icons-material/VisibilityOff";
 import { useRouter } from "next/navigation";
@@ -9,30 +8,22 @@ import { useRouter } from "next/navigation";
 const SITE_KEY = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
 
 export default function SignInForm() {
+  const router = useRouter();
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [err, setErr] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [nonce, setNonce] = useState(null);
-  const router = useRouter();
 
   const backendUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
 
   async function handleSubmit(e) {
     e.preventDefault();
-    setErr("");
 
     if (loading) return;
 
-    let token = null;
-
-    if (window.grecaptcha) {
-      await window.grecaptcha.ready(() => {});
-      token = await window.grecaptcha.execute(SITE_KEY, {
-        action: "login",
-      });
-    }
+    setErr("");
 
     if (!email.trim() || !password.trim()) {
       setErr("Email and password are required.");
@@ -42,39 +33,46 @@ export default function SignInForm() {
     setLoading(true);
 
     try {
-      await window.grecaptcha.ready(() => {});
-      const token = await window.grecaptcha.execute(SITE_KEY, {
-        action: "login",
-      });
+      let recaptchaToken = null;
 
-      // optional for now
-      if (!token) {
-        console.warn("⚠️ recaptcha not available, continuing anyway");
+      // ✅ Optional reCAPTCHA (safe + clean)
+      if (window.grecaptcha && SITE_KEY) {
+        await window.grecaptcha.ready();
+        recaptchaToken = await window.grecaptcha.execute(SITE_KEY, {
+          action: "login",
+        });
       }
 
-      const res = await fetch(`${backendUrl}/login`, {
+      const res = await fetch(`${backendUrl}/api/auth/login`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include", // 🔥 REQUIRED
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+        },
         body: JSON.stringify({
-          email,
+          email: email.trim().toLowerCase(),
           password,
+          recaptchaToken,
         }),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        setErr(data.error || "Login failed");
+        throw new Error(data.error || "Login failed");
+      }
+
+      // ✅ OTP required → go to verify page
+      if (data.otpRequired) {
+        router.push("/verifyotp");
         return;
       }
 
-      // ✅ NOW cookie is stored in browser
-      console.log("➡️ Redirecting to /verifyotp");
-      router.replace("/verifyotp");
+      // (Optional future case: direct login without OTP)
+      router.push("/dashboard");
     } catch (error) {
-      //logger.error("[Login] Unexpected error:", error);
-      setErr("Login failed. Please try again.");
+      console.error("Login error:", error);
+      setErr(error.message || "Login failed. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -107,8 +105,9 @@ export default function SignInForm() {
           autoComplete="current-password"
         />
 
+        {/* ✅ FIXED: not a submit button */}
         <button
-          type="submit"
+          type="button"
           onClick={() => setShowPassword((p) => !p)}
           className="passwordEye"
           aria-label={showPassword ? "Hide password" : "Show password"}

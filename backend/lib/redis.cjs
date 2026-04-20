@@ -1,29 +1,23 @@
+//new version
 const { createClient } = require("redis");
-const logger = require("./logger.cjs");
 
-let redisClientPromise = null;
+let client;
 
 async function getRedis() {
-  if (redisClientPromise) {
-    return redisClientPromise;
+  if (client && client.isOpen) {
+    return client;
   }
 
-  redisClientPromise = (async () => {
-    const client = createClient({
-      url: process.env.REDIS_URL,
-    });
+  client = createClient({
+    url: process.env.REDIS_URL,
+  });
 
-    client.on("error", (err) => {
-      logger.error("[Redis] error:", err);
-    });
+  client.on("error", (err) => {
+    console.error("Redis error:", err);
+  });
 
-    await client.connect();
-    //logger.info("✅ Redis connected");
-
-    return client;
-  })();
-
-  return redisClientPromise;
+  await client.connect();
+  return client;
 }
 
 module.exports = { getRedis };

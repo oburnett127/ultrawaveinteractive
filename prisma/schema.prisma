@@ -10,19 +10,19 @@ datasource db {
 }
 
 model User {
-  id                  String   @id @default(cuid())
-  name                String?
-  email               String   @unique
-  emailVerified       DateTime?
-  image               String?
-  hashedPassword      String
+  id                  Int   @id @default(authImcrement())
+  email               String    @unique
+  passwordHash        String
+  failedLoginAttempts Int       @default(0)
+  lockoutUntil        DateTime?
   otpCode             String?   // 6-digit OTP
   otpExpiresAt        DateTime? // Null when unused
-  otpVerified         Boolean  @default(false)
-  isAdmin             Boolean  @default(false)
-  failedLoginAttempts Int      @default(0)
-  lockoutUntil        DateTime?
-  updatedAt           DateTime @updatedAt
+  otpVerified         Boolean   @default(false)
+  isAdmin             Boolean   @default(false)
+  isActive            Boolean   @default(true)
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+  updatedAt           DateTime  @updatedAt
   payments            Payment[]
 
   // Speed up lookup during login validations

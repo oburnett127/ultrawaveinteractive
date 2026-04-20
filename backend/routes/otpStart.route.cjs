@@ -9,9 +9,8 @@ const NONCE_TTL_SECONDS = 120;
 const logger = require("../lib/logger.cjs");
 
 router.post("/", async (req, res) => {
-  
   console.log("OTP START HIT");
-  
+
   try {
     const redis = await getRedis();
 
@@ -38,8 +37,21 @@ router.post("/", async (req, res) => {
             error: "Session validation failed.",
           });
         }
+
+        // ✅ refresh TTL
+        await redis.expire(`otp_session:${sessionId}`, OTP_TTL_SECONDS);
+
+        // ✅ refresh cookie
+        res.cookie("otp_session", sessionId, {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === "production",
+          sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+          maxAge: OTP_TTL_SECONDS * 1000,
+          path: "/",
+        });
+
       } else {
-        sessionId = null; // force new session
+        sessionId = null;
       }
     }
 
@@ -47,22 +59,13 @@ router.post("/", async (req, res) => {
     // CASE 2: No session → CREATE ONE
     // ----------------------------------------
     if (!sessionId) {
-      // 🔥 Get user from your existing auth endpoint
-      const authRes = await fetch(`${process.env.BACKEND_API_URL}/auth/status`, {
-        method: "POST",
-        headers: {
-          cookie: req.headers.cookie || "", // forward cookies
-        },
-      });
+      const email = req.body.email;
 
-      if (!authRes.ok) {
-        return res.status(401).json({
-          error: "Not authenticated.",
+      if (!email) {
+        return res.status(400).json({
+          error: "Email required for OTP start.",
         });
       }
-
-      const authData = await authRes.json();
-      const email = authData?.user?.email;
 
       if (!email) {
         return res.status(400).json({
@@ -70,7 +73,6 @@ router.post("/", async (req, res) => {
         });
       }
 
-      // 🔥 Create session
       sessionId = crypto.randomUUID();
 
       const sessionData = {
@@ -78,38 +80,27 @@ router.post("/", async (req, res) => {
         ipHash,
         uaHash,
         createdAt: Date.now(),
+        otpVerified: false,
       };
 
       await redis.set(
         `otp_session:${sessionId}`,
-        JSON.stringify({
-          email: user.email,
-          ipHash,
-          uaHash,
-          createdAt: Date.now(),
-          otpVerified: false, // 🔥 ADD THIS
-        }),
-        { EX: 600 }
+        JSON.stringify(sessionData),
+        { EX: OTP_TTL_SECONDS }
       );
 
-      // 🔥 Set cookie (NOW browser will have it)
-      // res.cookie("otp_session", sessionId, {
-      //   httpOnly: true,
-      //   secure: process.env.NODE_ENV === "production",
-      //   sameSite: "none",
-      //   path: "/",
-      //   maxAge: OTP_TTL_SECONDS * 1000,
-      // });
+      // ✅ set cookie
       res.cookie("otp_session", sessionId, {
         httpOnly: true,
-        secure: false, // 🔥 localhost
-        sameSite: "none", // OK for same-site (3000 → 8080 is still same-site)
+        secure: process.env.NODE_ENV === "production",
+        sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+        maxAge: OTP_TTL_SECONDS * 1000,
         path: "/",
       });
     }
 
     // ----------------------------------------
-    // Generate nonce (always)
+    // Generate nonce
     // ----------------------------------------
     const nonce = crypto.randomBytes(32).toString("hex");
 

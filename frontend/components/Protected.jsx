@@ -1,11 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter, usePathname } from "next/navigation";
+import { useRouter } from "next/navigation";
 
-export default function Protected({ children, otpRequired = false }) {
+export default function Protected({ children }) {
   const router = useRouter();
-  const pathname = usePathname();
   const [allowed, setAllowed] = useState(false);
 
   useEffect(() => {
@@ -14,34 +13,31 @@ export default function Protected({ children, otpRequired = false }) {
     (async () => {
       try {
         const res = await fetch(
-          `${process.env.NEXT_PUBLIC_API_BASE_URL}/auth/status`,
+          `${process.env.NEXT_PUBLIC_API_BASE_URL}/api/auth/me`,
           {
-            method: "POST",
+            method: "GET",
             credentials: "include",
           }
         );
 
+        // ❌ Not authenticated
+        if (res.status === 401) {
+          router.replace("/signin");
+          return;
+        }
+
+        // ❌ Unexpected error
         if (!res.ok) {
-          if (!pathname.startsWith("/verifyotp")) {
-            console.log('inner if is true');
-            router.replace("/signin");
-          }
+          router.replace("/signin");
           return;
         }
 
-        const data = await res.json();
-
-        if (
-          otpRequired &&
-          data?.otpVerified !== true &&
-          !pathname.startsWith("/verifyotp")
-        ) {
-          router.replace("/verifyotp");
-          return;
+        // ✅ Authenticated
+        if (mounted) {
+          setAllowed(true);
         }
-
-        if (mounted) setAllowed(true);
-      } catch {
+      } catch (err) {
+        console.error("Auth check failed:", err);
         router.replace("/signin");
       }
     })();
@@ -49,7 +45,7 @@ export default function Protected({ children, otpRequired = false }) {
     return () => {
       mounted = false;
     };
-  }, [otpRequired, pathname, router]);
+  }, [router]);
 
   if (!allowed) return null;
 

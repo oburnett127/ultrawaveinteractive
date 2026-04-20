@@ -24,10 +24,17 @@ router.post("/", async (req, res) => {
 
     const session = JSON.parse(sessionRaw);
 
-    console.log("✅ SESSION FOUND:", session);
+    // ✅ SAFETY: ensure email exists
+    if (!session.email) {
+      return res.status(401).json({ error: "Invalid session." });
+    }
+
+    console.log("✅ SESSION FOUND:", session.email);
 
     return res.json({
-      email: session.email,
+      user: {
+        email: session.email,
+      },
       otpVerified: session.otpVerified === true,
     });
 

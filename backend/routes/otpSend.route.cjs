@@ -68,7 +68,7 @@ async function sendOtpEmail(email, recaptchaToken) {
     const transporter = await getTransporter();
 
     await transporter.sendMail({
-      to: user.email,
+      to: email,
       from: process.env.EMAIL_FROM,
       subject: "Your Ultrawave Interactive OTP Code",
       text: `Your OTP code is: ${otp}\n\nIt expires in 5 minutes.`,

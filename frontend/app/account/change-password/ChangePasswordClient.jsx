@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Script from "next/script";
 import Protected from "@/components/Protected.jsx";
 import "./changePassword.css";
 
