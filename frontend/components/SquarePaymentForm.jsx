@@ -140,7 +140,7 @@ export default function SquarePaymentPage() {
   }
 
   return (
-    <Protected otpRequired>
+    <Protected>
       <main id="main-content">
         <div className="displayFlex">
           <BusinessCard

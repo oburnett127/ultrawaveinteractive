@@ -1,21 +1,14 @@
-// app/changePassword/page.jsx
-import { redirect } from "next/navigation";
-import { getServerSession } from "next-auth";
+//new version
+
+"use client";
+
 import ChangePasswordClient from "./ChangePasswordClient";
+import Protected from "@/components/Protected.jsx";
 
 export default async function ChangePasswordPage() {
-  const session = await getServerSession(authOptions);
-
-  // Not logged in → /signin
-  if (!session) {
-    redirect("/signin");
-  }
-
-  // Logged in but OTP not verified → /verifyotp
-  if (!session.user?.otpVerified) {
-    redirect("/verifyotp");
-  }
-
-  // Authenticated & OTP verified
-  return <ChangePasswordClient />;
+  return (
+    <Protected>
+      <ChangePasswordClient />
+    </Protected>
+  );
 }

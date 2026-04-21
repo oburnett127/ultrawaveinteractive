@@ -3,11 +3,11 @@
 import Protected from "@/components/Protected";
 import Dashboard from "@/components/Dashboard";
 
-export default function DashboardClient({ session }) {
+export default function DashboardClient() {
   return (
     <Protected>
       <main id="main-content">
-        <Dashboard session={session} />
+        <Dashboard />
       </main>
     </Protected>
   );

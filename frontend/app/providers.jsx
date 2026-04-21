@@ -1,21 +1,24 @@
 "use client";
 
 import { useEffect } from "react";
-import { SessionProvider } from "next-auth/react";
 import MuiCacheProvider from "../app/mui-cache";
 
 export default function Providers({ children }) {
+  // ✅ Theme restore
   useEffect(() => {
     try {
       const saved = localStorage.getItem("uw-theme");
       if (saved) {
         document.documentElement.setAttribute("data-theme", saved);
       }
-    } catch {}
+    } catch (err) {
+      console.error("Theme load error:", err);
+    }
   }, []);
 
+  // ✅ Cookie consent
   useEffect(() => {
-    let timer = setTimeout(() => {
+    const timer = setTimeout(() => {
       if (window.cookieconsent) {
         window.cookieconsent.initialise({
           palette: {
@@ -39,10 +42,8 @@ export default function Providers({ children }) {
   }, []);
 
   return (
-    <SessionProvider>
-      <MuiCacheProvider>
-        {children}
-      </MuiCacheProvider>
-    </SessionProvider>
+    <MuiCacheProvider>
+      {children}
+    </MuiCacheProvider>
   );
 }
