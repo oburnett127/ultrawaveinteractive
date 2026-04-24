@@ -1,53 +1,49 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 
 export default function Protected({ children }) {
-  const router = useRouter();
   const [allowed, setAllowed] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    let mounted = true;
+    let isMounted = true;
 
-    (async () => {
+    async function checkAuth() {
       try {
         const res = await fetch(
-          `${process.env.NEXT_PUBLIC_API_BASE_URL}/api/auth/me`,
-          {
-            method: "GET",
-            credentials: "include",
-          }
-        );
+          `${process.env.NEXT_PUBLIC_API_BASE_URL}/auth/me`, {
+          method: "POST",
+          credentials: "include",
+        });
 
-        // ❌ Not authenticated
         if (res.status === 401) {
-          router.replace("/signin");
+          window.location.href = "/signin";
           return;
         }
 
-        // ❌ Unexpected error
         if (!res.ok) {
-          router.replace("/signin");
-          return;
+          throw new Error("Auth check failed");
         }
 
-        // ✅ Authenticated
-        if (mounted) {
+        if (isMounted) {
           setAllowed(true);
+          setLoading(false);
         }
       } catch (err) {
-        console.error("Auth check failed:", err);
-        router.replace("/signin");
+        console.error("Protected error:", err);
+        window.location.href = "/signin";
       }
-    })();
+    }
+
+    checkAuth();
 
     return () => {
-      mounted = false;
+      isMounted = false;
     };
-  }, [router]);
+  }, []);
 
-  if (!allowed) return null;
+  if (loading) return null;
 
-  return <>{children}</>;
+  return allowed ? children : null;
 }

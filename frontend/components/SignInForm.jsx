@@ -35,15 +35,22 @@ export default function SignInForm() {
     try {
       let recaptchaToken = null;
 
-      // ✅ Optional reCAPTCHA (safe + clean)
       if (window.grecaptcha && SITE_KEY) {
-        await window.grecaptcha.ready();
-        recaptchaToken = await window.grecaptcha.execute(SITE_KEY, {
-          action: "login",
+        recaptchaToken = await new Promise((resolve, reject) => {
+          try {
+            window.grecaptcha.ready(() => {
+              window.grecaptcha
+                .execute(SITE_KEY, { action: "login" })
+                .then(resolve)
+                .catch(reject);
+            });
+          } catch (err) {
+            reject(err);
+          }
         });
       }
 
-      const res = await fetch(`${backendUrl}/api/auth/login`, {
+      const res = await fetch(`${backendUrl}/auth/login`, {
         method: "POST",
         credentials: "include",
         headers: {

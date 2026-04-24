@@ -1,8 +1,6 @@
 // app/signin/page.jsx
-import { getServerSession } from "next-auth";
-import { redirect } from "next/navigation";
-import { authOptions } from "../../lib/authOptions.js";
-import SignInForm from "../../components/SignInForm";
+import SignInForm from "@/components/SignInForm.jsx";
+import Protected from "@/components/Protected.jsx";
 
 export const metadata = {
   title: "Sign In | Ultrawave Interactive",
@@ -10,17 +8,9 @@ export const metadata = {
 };
 
 export default async function SignInPage() {
-  const session = await getServerSession(authOptions);
-
-  // ✅ Already logged in → dashboard
-  if (session?.user?.otpVerified) {
-    router.replace("/dashboard");
-  }
-
-  // ❌ Not logged in → render sign-in form
   return (
-    <main id="main-content">
-      <SignInForm />
-    </main>
+      <main id="main-content">
+        <SignInForm />
+      </main>
   );
 }

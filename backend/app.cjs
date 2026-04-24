@@ -31,6 +31,7 @@ const authLoginRoute = require("./routes/authLogin.route.cjs");
 const authVerifyOtpRoute = require("./routes/authVerifyOtp.route.cjs");
 const authLogoutRoute = require("./routes/authLogout.route.cjs");
 const authMeRoute = require("./routes/authMe.route.cjs");
+const resendOtpRoute = require("./routes/resendOtp.route.cjs");
 
 const app = express();
 const isProd = process.env.NODE_ENV === "production";
@@ -513,5 +514,6 @@ app.use("/api/auth/login", authLoginRoute);
 app.use("/api/auth/verify-otp", authVerifyOtpRoute);
 app.use("/api/auth/logout", authLogoutRoute);
 app.use("/api/auth/me", authMeRoute);
+app.use("/api/otp/resend")
 
 module.exports = app;

@@ -1,7 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const prisma = require("../lib/prisma.cjs");
-const bcrypt = require("bcrypt");
+const bcrypt = require("bcryptjs");
 const { getRedis } = require("../lib/redis.cjs");
 const { generateOtp, hashOtp, generateSid } = require("../lib/otp.cjs");
 const { setPreAuthCookie } = require("../lib/authCookies.cjs");
@@ -39,7 +39,7 @@ router.post("/", async (req, res) => {
       });
     }
 
-    const isValid = await bcrypt.compare(password, user.hashedPassword);
+    const isValid = await bcrypt.compare(password, user.passwordHash, 12);
 
     // -----------------------------------------------------
     // ❌ INVALID PASSWORD

@@ -25,7 +25,7 @@ export default function VerifyOTPForm() {
         setInfo("Sending code...");
         setError("");
 
-        const res = await fetch(`${backendUrl}/api/auth/resend-otp`, {
+        const res = await fetch(`${backendUrl}/auth/otp`, {
           method: "POST",
           credentials: "include",
         });
@@ -71,7 +71,7 @@ export default function VerifyOTPForm() {
     setInfo("");
 
     try {
-      const res = await fetch(`${backendUrl}/api/auth/verify-otp`, {
+      const res = await fetch(`${backendUrl}/auth/verify-otp`, {
         method: "POST",
         credentials: "include",
         headers: {
@@ -106,7 +106,7 @@ export default function VerifyOTPForm() {
       setInfo("Resending code...");
       setError("");
 
-      const res = await fetch(`${backendUrl}/api/auth/resend-otp`, {
+      const res = await fetch(`${backendUrl}/auth/resend-otp`, {
         method: "POST",
         credentials: "include",
       });

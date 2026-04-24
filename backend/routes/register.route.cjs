@@ -1,6 +1,6 @@
 // /routes/register.route.cjs
 const express = require("express");
-const { hash } = require("bcryptjs");
+const bcrypt = require("bcryptjs");
 const prisma = require("../lib/prisma.cjs");
 const verifyRecaptchaToken = require("../lib/verifyRecaptchaToken.cjs");
 const { sanitizeEmail, sanitizeBasicText } = require("../lib/sanitizers.cjs");
@@ -83,7 +83,7 @@ router.post("/", async (req, res) => {
     // --------------------------------------------------
     // 5) Hash password (password must NOT be sanitized)
     // --------------------------------------------------
-    const hashedPassword = await hash(password, 12);
+    const hashedPassword = await bcrypt.hash(password, 12);
 
     // --------------------------------------------------
     // 6) Create user in database
@@ -94,7 +94,7 @@ router.post("/", async (req, res) => {
       data: {
         email: safeEmail,
         name: safeName,
-        hashedPassword,
+        passwordHash: hashedPassword,
         otpVerified: false,
         isAdmin: false,
       },
