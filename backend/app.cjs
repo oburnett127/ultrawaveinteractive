@@ -31,7 +31,7 @@ const authLoginRoute = require("./routes/authLogin.route.cjs");
 const authVerifyOtpRoute = require("./routes/authVerifyOtp.route.cjs");
 const authLogoutRoute = require("./routes/authLogout.route.cjs");
 const authMeRoute = require("./routes/authMe.route.cjs");
-const resendOtpRoute = require("./routes/resendOtp.route.cjs");
+const otpResendRoute = require("./routes/resendOtp.route.cjs");
 
 const app = express();
 const isProd = process.env.NODE_ENV === "production";
@@ -48,29 +48,29 @@ app.set("trust proxy", 1);
 // CORS (must be EARLY)
 // --------------------------------------------------
 
-  app.use(express.json());
-  app.use(cookieParser());
+app.use(express.json());
+app.use(cookieParser());
 
-  app.use(cors({
-    origin: [
-      "http://localhost:3000",
-      "https://ultrawaveinteractive.com",
-      "https://www.ultrawaveinteractive.com",
-    ],
-    credentials: true,
-    allowedHeaders: [
-      "Content-Type",
-      "Authorization",
-      "X-Requested-With",
-      "x-salesbot-session",
-      "X-Salesbot-Token",
-    ],
-     exposedHeaders: [
-      "X-RateLimit-Source",
-      "X-RateLimit-IP",
-      "X-RateLimit-Name",
-    ],
-  }));
+app.use(cors({
+  origin: [
+    "http://localhost:3000",
+    "https://ultrawaveinteractive.com",
+    "https://www.ultrawaveinteractive.com",
+  ],
+  credentials: true,
+  allowedHeaders: [
+    "Content-Type",
+    "Authorization",
+    "X-Requested-With",
+    "x-salesbot-session",
+    "X-Salesbot-Token",
+  ],
+    exposedHeaders: [
+    "X-RateLimit-Source",
+    "X-RateLimit-IP",
+    "X-RateLimit-Name",
+  ],
+}));
 
 // --------------------------------------------------
 // Early middleware
@@ -364,6 +364,61 @@ const rateLimit = (limiterName) =>
         }
       };
 
+async function slidingOtpResendLimiter(req, res, next) {
+  try {
+    const redis = await getRedis();
+
+    const ip = req.realIp || req.ip;
+
+    // ✅ Get session instead of trusting body
+    const sessionId = req.cookies.otp_session;
+
+    if (!sessionId) {
+      return res.status(400).json({ error: "Missing OTP session" });
+    }
+
+    const email = await redis.get(`otpSession:${sessionId}`);
+
+    if (!email) {
+      return res.status(400).json({ error: "Invalid or expired session" });
+    }
+
+    const baseKey = `otpResend:${email}:${ip}`;
+    const cooldownKey = `${baseKey}:cooldown`;
+
+    // 🔒 Cooldown
+    const cooldownTTL = await redis.ttl(cooldownKey);
+    if (cooldownTTL > 0) {
+      return res.status(429).json({
+        error: `Please wait ${cooldownTTL}s before requesting another code.`,
+      });
+    }
+
+    // 🧮 Sliding window
+    const result = await slidingWindowLimit({
+      redis,
+      key: baseKey,
+      limit: 5,
+      windowSeconds: 300,
+    });
+
+    if (!result.allowed) {
+      return res.status(429).json({
+        error: "Too many OTP resend attempts. Try again later.",
+      });
+    }
+
+    // ⏱️ Set cooldown
+    await redis.set(cooldownKey, "1", { EX: 45 });
+
+    next();
+  } catch (err) {
+    console.error("OTP resend limiter error:", err);
+    next(); // fail open
+  }
+}
+
+
 async function slidingLoginLimiter(req, res, next) {
 
   const redis = await getRedis();
@@ -415,28 +470,51 @@ async function slidingOtpSendLimiter(req, res, next) {
 }
 
 async function slidingOtpVerifyLimiter(req, res, next) {
+  try {
+    const redis = await getRedis();
 
-  const redis = await getRedis();
+    const ip = req.realIp || req.ip;
 
-  const ip = req.realIp || req.ip;
-  const email = req.body?.email?.trim()?.toLowerCase() || "unknown";
+    // ✅ Get session-based identity (NOT from body)
+    const sessionId = req.cookies?.otp_session;
 
-  const key = `otpVerify:${email}:${ip}`;
+    if (!sessionId) {
+      return res.status(400).json({
+        error: "Missing OTP session",
+      });
+    }
 
-  const result = await slidingWindowLimit({
-    redis,
-    key,
-    limit: 10,
-    windowSeconds: 300
-  });
+    const email = await redis.get(`otpSession:${sessionId}`);
 
-  if (!result.allowed) {
-    return res.status(429).json({
-      error: "Too many verification attempts"
+    if (!email) {
+      return res.status(400).json({
+        error: "Invalid or expired OTP session",
+      });
+    }
+
+    // 🔐 Build limiter key with trusted identity
+    const key = `otpVerify:${email}:${ip}`;
+
+    const result = await slidingWindowLimit({
+      redis,
+      key,
+      limit: 10,         // 10 attempts
+      windowSeconds: 300 // per 5 minutes
     });
-  }
 
-  next();
+    if (!result.allowed) {
+      return res.status(429).json({
+        error: "Too many verification attempts. Try again later.",
+      });
+    }
+
+    next();
+  } catch (err) {
+    console.error("OTP verify limiter error:", err);
+
+    // ✅ Fail open to avoid blocking legit users if Redis fails
+    next();
+  }
 }
 
 async function slidingRegisterLimiter(req, res, next) {
@@ -514,6 +592,6 @@ app.use("/api/auth/login", authLoginRoute);
 app.use("/api/auth/verify-otp", authVerifyOtpRoute);
 app.use("/api/auth/logout", authLogoutRoute);
 app.use("/api/auth/me", authMeRoute);
-app.use("/api/otp/resend")
+app.use("/api/otp/resend", slidingOtpResendLimiter, otpResendRoute);
 
 module.exports = app;

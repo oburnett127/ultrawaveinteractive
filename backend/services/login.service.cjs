@@ -115,7 +115,7 @@ async function loginUser({ emailAddress, password, recaptchaToken }) {
   // Backend request
   // ----------------------------------------
   try {
-    const res = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/login`, {
+    const res = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/auth/login`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

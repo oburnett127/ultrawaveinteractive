@@ -544,7 +544,7 @@ function getSessionKey(req, res) {
     res.cookie("salesbot_session", sessionId, {
       httpOnly: true,
       sameSite: "lax",
-      secure: process.env.NODE_ENV === "production"
+      secure: true,
     });
   }
 

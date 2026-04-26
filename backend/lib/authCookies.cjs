@@ -4,35 +4,35 @@ function getCookieOptions(maxAgeMs) {
 
   return {
     httpOnly: true,
-    secure: isProd,
-    sameSite: "lax",
+    secure: true,
+    sameSite: process.env.NODE_ENV === "production" ? "lax" : "none",
     path: "/",
     maxAge: maxAgeMs,
   };
 }
 
 function setPreAuthCookie(res, sid) {
-  res.cookie("pre_auth", sid, getCookieOptions(10 * 60 * 1000));
+  res.cookie("otp_session", sid, getCookieOptions(10 * 60 * 1000));
 }
 
 function clearPreAuthCookie(res) {
-  res.clearCookie("pre_auth", {
+  res.clearCookie("otp_session", {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
+    secure: true,
+    sameSite: process.env.NODE_ENV === "production" ? "lax" : "none",
     path: "/",
   });
 }
 
 function setAuthCookie(res, sid) {
-  res.cookie("auth_sid", sid, getCookieOptions(7 * 24 * 60 * 60 * 1000));
+  res.cookie("otp_session", sid, getCookieOptions(7 * 24 * 60 * 60 * 1000));
 }
 
 function clearAuthCookie(res) {
-  res.clearCookie("auth_sid", {
+  res.clearCookie("otp_session", {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
+    secure: true,
+    sameSite: process.env.NODE_ENV === "production" ? "lax" : "none",
     path: "/",
   });
 }

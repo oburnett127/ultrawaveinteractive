@@ -112,7 +112,7 @@ router.post("/", async (req, res) => {
         res.clearCookie("otp_session", {
           path: "/",
           sameSite: "lax",
-          secure: process.env.NODE_ENV === "production",
+          secure: true,
         });
 
         return res.status(429).json({
@@ -132,7 +132,7 @@ router.post("/", async (req, res) => {
     session2.otpVerified = true;
 
     await redis.set(
-      `otp_session:${sessionId}`,
+      `otpSession:${sessionId}`,
       JSON.stringify(session2),
       { EX: 600 }
     );
@@ -146,7 +146,7 @@ router.post("/", async (req, res) => {
     res.clearCookie("otp_session", {
       path: "/",
       sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
+      secure: true,
     });
 
     return res.json({ ok: true });

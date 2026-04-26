@@ -51,7 +51,7 @@ router.post("/", async (req, res) => {
     };
 
     await redis.set(
-      `otp:${preAuthSid}`,
+      `otpSession:${preAuthSid}`,
       JSON.stringify(payload),
       { EX: OTP_TTL_SECONDS }
     );

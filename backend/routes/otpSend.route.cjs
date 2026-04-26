@@ -91,6 +91,18 @@ async function sendOtpEmail(email, recaptchaToken) {
 
 router.post("/", async (req, res) => {
   try {
+
+    const redis = await getRedis();
+
+    console.log("🍪 cookies:", req.cookies);
+    console.log("🔑 sessionId:", req.cookies.otp_session);
+
+    const key = `otpSession:${req.cookies.otp_session}`;
+    console.log("🧠 redis key:", key);
+
+    const raw = await redis.get(key);
+    console.log("📦 redis value:", raw);
+
     const otpSessionId = req.cookies.otp_session;
 
     if (!otpSessionId) {
@@ -108,8 +120,6 @@ router.post("/", async (req, res) => {
     if (!nonce) {
       return res.status(400).json({ error: "Nonce missing." });
     }
-
-    const redis = await getRedis();
 
     // ----------------------------------------
     // Validate session
@@ -179,7 +189,7 @@ router.post("/", async (req, res) => {
     // Update metadata
     // ----------------------------------------
     await redis.set(
-      `otp_meta:${otpSessionId}`,
+      `otpSession:${otpSessionId}`,
       JSON.stringify({ lastSentAt: now }),
       { EX: OTP_TTL_SECONDS }
     );

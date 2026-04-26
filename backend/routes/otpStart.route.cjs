@@ -44,7 +44,7 @@ router.post("/", async (req, res) => {
         // ✅ refresh cookie
         res.cookie("otp_session", sessionId, {
           httpOnly: true,
-          secure: process.env.NODE_ENV === "production",
+          secure: true,
           sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
           maxAge: OTP_TTL_SECONDS * 1000,
           path: "/",
@@ -84,7 +84,7 @@ router.post("/", async (req, res) => {
       };
 
       await redis.set(
-        `otp_session:${sessionId}`,
+        `otpSession:${sessionId}`,
         JSON.stringify(sessionData),
         { EX: OTP_TTL_SECONDS }
       );
@@ -92,7 +92,7 @@ router.post("/", async (req, res) => {
       // ✅ set cookie
       res.cookie("otp_session", sessionId, {
         httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
+        secure: true,
         sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
         maxAge: OTP_TTL_SECONDS * 1000,
         path: "/",

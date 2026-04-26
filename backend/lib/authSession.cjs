@@ -7,7 +7,7 @@ async function saveAuthSession(sessionId, payload) {
   const redis = await getRedis();
 
   await redis.set(
-    `sess:${sessionId}`,
+    `otpSession:${sessionId}`,
     JSON.stringify(payload),
     { EX: AUTH_SESSION_TTL_SECONDS }
   );

@@ -28,7 +28,7 @@ function cookieOptions() {
 
   return {
     httpOnly: true,
-    secure: isProd,
+    secure: true,
     sameSite: isProd ? "none" : "lax",
     path: "/",
     maxAge,
@@ -116,7 +116,7 @@ async function incrementAttempts(redis, sessionId) {
 }
 
 async function updateOtpSessionMeta(redis, sessionId, patch) {
-  const key = `otp_session:${sessionId}`;
+  const key = `otpSession:${sessionId}`;
   const raw = await redis.get(key);
   if (!raw) return;
 

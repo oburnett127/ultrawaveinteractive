@@ -25,7 +25,7 @@ export default function VerifyOTPForm() {
         setInfo("Sending code...");
         setError("");
 
-        const res = await fetch(`${backendUrl}/auth/otp`, {
+        const res = await fetch(`${backendUrl}/otp/send`, {
           method: "POST",
           credentials: "include",
         });

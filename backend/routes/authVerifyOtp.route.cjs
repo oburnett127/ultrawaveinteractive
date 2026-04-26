@@ -11,7 +11,7 @@ const router = express.Router();
 router.post("/", async (req, res) => {
   try {
     const code = String(req.body.code || "").trim();
-    const preAuthSid = req.cookies.pre_auth;
+    const preAuthSid = req.cookies.otp_session;
 
     if (!preAuthSid) {
       return res.status(400).json({ error: "OTP session missing." });
@@ -22,7 +22,7 @@ router.post("/", async (req, res) => {
     }
 
     const redis = await getRedis();
-    const key = `otp:${preAuthSid}`;
+    const key = `otpSession:${preAuthSid}`;
     const raw = await redis.get(key);
 
     if (!raw) {

@@ -5,13 +5,13 @@ const { generateOtp, hashOtp } = require("../lib/otp.cjs");
 
 router.post("/resend-otp", async (req, res) => {
   try {
-    const preAuthSid = req.cookies.pre_auth;
+    const preAuthSid = req.cookies.otp_session;
     if (!preAuthSid) {
       return res.status(400).json({ error: "OTP session missing." });
     }
 
     const redis = await getRedis();
-    const key = `otp:${preAuthSid}`;
+    const key = `otpSession:${sessionId}`;
     const raw = await redis.get(key);
 
     if (!raw) {
@@ -39,3 +39,5 @@ router.post("/resend-otp", async (req, res) => {
     res.status(500).json({ error: "Server error." });
   }
 });
+
+module.exports = router;

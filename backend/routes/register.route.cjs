@@ -83,7 +83,7 @@ router.post("/", async (req, res) => {
     // --------------------------------------------------
     // 5) Hash password (password must NOT be sanitized)
     // --------------------------------------------------
-    const hashedPassword = await bcrypt.hash(password, 12);
+    const hashedPassword = await bcrypt.hash(password);
 
     // --------------------------------------------------
     // 6) Create user in database

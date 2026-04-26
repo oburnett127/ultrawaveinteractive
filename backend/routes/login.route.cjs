@@ -3,8 +3,7 @@ const router = express.Router();
 const prisma = require("../lib/prisma.cjs");
 const bcrypt = require("bcryptjs");
 const { getRedis } = require("../lib/redis.cjs");
-const { generateOtp, hashOtp, generateSid } = require("../lib/otp.cjs");
-const { setPreAuthCookie } = require("../lib/authCookies.cjs");
+const { generateSid } = require("../lib/otp.cjs");
 
 const OTP_TTL_SECONDS = 10 * 60; // 10 minutes
 const MAX_ATTEMPTS = 5;
@@ -15,8 +14,6 @@ router.post("/", async (req, res) => {
     const email = String(req.body.email || "").trim().toLowerCase();
     const password = String(req.body.password || "");
 
-    console.log("📧 EMAIL:", email);
-
     if (!email || !password) {
       return res.status(400).json({ error: "Missing credentials." });
     }
@@ -25,25 +22,20 @@ router.post("/", async (req, res) => {
       where: { email },
     });
 
-    // 🔐 Always use generic message
     if (!user) {
       return res.status(401).json({ error: "Invalid email or password." });
     }
 
-    // -----------------------------------------------------
-    // 🔒 ACCOUNT LOCK CHECK (your improvement preserved)
-    // -----------------------------------------------------
+    // 🔒 Account lock check
     if (user.lockUntil && user.lockUntil > new Date()) {
       return res.status(429).json({
         error: "Account temporarily locked. Try again later.",
       });
     }
 
-    const isValid = await bcrypt.compare(password, user.passwordHash, 12);
+    // ❗ FIX: bcrypt.compare only takes 2 args
+    const isValid = await bcrypt.compare(password, user.passwordHash);
 
-    // -----------------------------------------------------
-    // ❌ INVALID PASSWORD
-    // -----------------------------------------------------
     if (!isValid) {
       const attempts = (user.failedLoginAttempts || 0) + 1;
 
@@ -64,9 +56,7 @@ router.post("/", async (req, res) => {
       return res.status(401).json({ error: "Invalid email or password." });
     }
 
-    // -----------------------------------------------------
-    // ✅ SUCCESS → RESET LOGIN ATTEMPTS
-    // -----------------------------------------------------
+    // ✅ Reset attempts
     await prisma.user.update({
       where: { id: user.id },
       data: {
@@ -76,41 +66,41 @@ router.post("/", async (req, res) => {
     });
 
     // -----------------------------------------------------
-    // 🔑 CREATE OTP SESSION (NEW CORE LOGIC)
+    // 🔑 CREATE OTP SESSION
     // -----------------------------------------------------
     const redis = await getRedis();
 
-    const preAuthSid = generateSid(24);
-    const otp = generateOtp();
-    const otpHash = await hashOtp(otp);
+    const sessionId = generateSid(24);
 
     const otpSession = {
       userId: user.id,
       email: user.email,
-      codeHash: otpHash,
       attempts: 0,
       maxAttempts: 5,
-      used: false,
+      verified: false,
       createdAt: Date.now(),
-      lastSentAt: Date.now(),
+      lastSentAt: 0, // important for resend cooldown
     };
 
+    // ✅ IMPORTANT: match your other routes
     await redis.set(
-      `otp:${preAuthSid}`,
+      `otpSession:${sessionId}`,
       JSON.stringify(otpSession),
       { EX: OTP_TTL_SECONDS }
     );
 
     // -----------------------------------------------------
-    // 📧 SEND OTP (replace with your mailer)
+    // 🍪 SET COOKIE (THIS is what you asked about)
     // -----------------------------------------------------
-    console.log("📨 OTP (dev only):", otp);
-    // await sendOtpEmail(user.email, otp);
+    res.cookie("otp_session", sessionId, {
+      httpOnly: true,
+      secure: true,
+      sameSite: process.env.NODE_ENV === "production" ? "lax" : "none",
+      path: "/",
+      maxAge: OTP_TTL_SECONDS * 1000,
+    });
 
-    // -----------------------------------------------------
-    // 🍪 SET PRE-AUTH COOKIE
-    // -----------------------------------------------------
-    setPreAuthCookie(res, preAuthSid);
+    //sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
 
     // -----------------------------------------------------
     // ✅ RESPONSE

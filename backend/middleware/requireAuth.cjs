@@ -2,7 +2,7 @@ const { getAuthSession } = require("../lib/authSession.cjs");
 
 async function requireAuth(req, res, next) {
   try {
-    const sid = req.cookies.auth_sid;
+    const sid = req.cookies.otp_session;
     if (!sid) {
       return res.status(401).json({ error: "Unauthorized" });
     }

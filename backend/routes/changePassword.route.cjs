@@ -151,7 +151,7 @@ router.post(
       // --------------------------------------------------
       let hashedPassword;
       try {
-        hashedPassword = await bcrypt.hash(newPassword, 12);
+        hashedPassword = await bcrypt.hash(newPassword);
       } catch (hashErr) {
         logger.error(
           "[ChangePassword] Error hashing password:",
