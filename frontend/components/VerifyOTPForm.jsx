@@ -12,22 +12,64 @@ export default function VerifyOTPForm() {
   const [busy, setBusy] = useState(false);
   const [sending, setSending] = useState(false);
   const [cooldown, setCooldown] = useState(0);
+  const [nonce, setNonce] = useState(null);
 
   const backendUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
 
-  // -----------------------------------------------------
-  // Send OTP automatically on page load
-  // -----------------------------------------------------
   useEffect(() => {
-    (async () => {
+    async function initAndSend() {
+      try {
+        const res = await fetch(`${backendUrl}/otp/init`, {
+          method: "POST",
+          credentials: "include",
+        });
+
+        const data = await res.json();
+
+        if (!res.ok || !data?.nonce) {
+          throw new Error(data.error || "Failed to initialize OTP");
+        }
+
+        setNonce(data.nonce);
+
+        // ✅ immediately send OTP AFTER nonce is ready
+        await sendOtpWithNonce(data.nonce);
+      } catch (err) {
+        console.error("OTP init error:", err);
+        setError(err.message || "Failed to initialize OTP.");
+      }
+    }
+
+    // helper to avoid stale state issue
+    async function sendOtpWithNonce(nonceValue) {
       try {
         setSending(true);
         setInfo("Sending code...");
         setError("");
 
+        let recaptchaToken = null;
+
+        if (window.grecaptcha && SITE_KEY) {
+          recaptchaToken = await new Promise((resolve, reject) => {
+            window.grecaptcha.ready(() => {
+              window.grecaptcha
+                .execute(SITE_KEY, { action: "otp" })
+                .then(resolve)
+                .catch(reject);
+            });
+          });
+        }
+
         const res = await fetch(`${backendUrl}/otp/send`, {
           method: "POST",
           credentials: "include",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            recaptchaToken,
+            nonce: nonceValue, // ✅ use fresh nonce
+          }),
         });
 
         const data = await res.json().catch(() => ({}));
@@ -39,13 +81,46 @@ export default function VerifyOTPForm() {
         setInfo("We sent a 6-digit code to your email.");
         setCooldown(30);
       } catch (err) {
-        console.error("OTP send error:", err);
         setError(err.message || "Failed to send OTP.");
       } finally {
         setSending(false);
       }
-    })();
+    }
+
+    initAndSend();
   }, [backendUrl]);
+
+  // -----------------------------------------------------
+  // Send OTP automatically on page load
+  // -----------------------------------------------------
+  // useEffect(() => {
+  //   (async () => {
+  //     try {
+  //       setSending(true);
+  //       setInfo("Sending code...");
+  //       setError("");
+
+  //       const res = await fetch(`${backendUrl}/otp/send`, {
+  //         method: "POST",
+  //         credentials: "include",
+  //       });
+
+  //       const data = await res.json().catch(() => ({}));
+
+  //       if (!res.ok) {
+  //         throw new Error(data.error || "Failed to send OTP");
+  //       }
+
+  //       setInfo("We sent a 6-digit code to your email.");
+  //       setCooldown(30);
+  //     } catch (err) {
+  //       console.error("OTP send error:", err);
+  //       setError(err.message || "Failed to send OTP.");
+  //     } finally {
+  //       setSending(false);
+  //     }
+  //   })();
+  // }, [backendUrl]);
 
   // -----------------------------------------------------
   // Cooldown timer
@@ -102,25 +177,73 @@ export default function VerifyOTPForm() {
   // -----------------------------------------------------
   async function handleResend() {
     try {
-      setSending(true);
-      setInfo("Resending code...");
-      setError("");
-
-      const res = await fetch(`${backendUrl}/auth/resend-otp`, {
+      const res = await fetch(`${backendUrl}/otp/init`, {
         method: "POST",
         credentials: "include",
+      });
+
+      const data = await res.json();
+
+      if (!res.ok || !data?.nonce) {
+        throw new Error("Failed to refresh nonce");
+      }
+
+      setNonce(data.nonce);
+
+      await sendOtpWithNonce(data.nonce);
+    } catch (err) {
+      setError(err.message || "Failed to resend OTP.");
+    }
+  }
+
+  async function sendOtp() {
+    if (!nonce) {
+      setError("Security token not ready. Please try again.");
+      return;
+    }
+
+    try {
+      setSending(true);
+      setInfo("Sending code...");
+      setError("");
+
+      // ✅ get reCAPTCHA token
+      let recaptchaToken = null;
+
+      if (window.grecaptcha && SITE_KEY) {
+        recaptchaToken = await new Promise((resolve, reject) => {
+          window.grecaptcha.ready(() => {
+            window.grecaptcha
+              .execute(SITE_KEY, { action: "otp" })
+              .then(resolve)
+              .catch(reject);
+          });
+        });
+      }
+
+      const res = await fetch(`${backendUrl}/otp/send`, {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          recaptchaToken,
+          nonce, // ✅ CRITICAL
+        }),
       });
 
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        throw new Error(data.error || "Failed to resend OTP");
+        throw new Error(data.error || "Failed to send OTP");
       }
 
-      setInfo("A new code was sent.");
+      setInfo("We sent a 6-digit code to your email.");
       setCooldown(30);
     } catch (err) {
-      setError(err.message || "Failed to resend OTP.");
+      console.error("OTP send error:", err);
+      setError(err.message || "Failed to send OTP.");
     } finally {
       setSending(false);
     }

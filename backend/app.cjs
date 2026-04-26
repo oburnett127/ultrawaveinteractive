@@ -32,6 +32,7 @@ const authVerifyOtpRoute = require("./routes/authVerifyOtp.route.cjs");
 const authLogoutRoute = require("./routes/authLogout.route.cjs");
 const authMeRoute = require("./routes/authMe.route.cjs");
 const otpResendRoute = require("./routes/resendOtp.route.cjs");
+const otpInitRoute = require("./routes/otpInit.route.cjs");
 
 const app = express();
 const isProd = process.env.NODE_ENV === "production";
@@ -75,10 +76,116 @@ app.use(cors({
 // --------------------------------------------------
 // Early middleware
 // --------------------------------------------------
-// require("./lib/cloudflareNormalize.cjs")(app);
-// require("./lib/cookies.cjs")(app);
-// require("./lib/cspNonce.cjs")(app);
-// require("./lib/csp.cjs")(app);
+// --------------------------------------------------
+// Early middleware (ENABLED)
+// --------------------------------------------------
+require("./lib/cloudflareNormalize.cjs")(app);
+require("./lib/cookies.cjs")(app);
+require("./lib/cspNonce.cjs")(app);
+require("./lib/csp.cjs")(app);
+
+// --------------------------------------------------
+// Helpers
+// --------------------------------------------------
+const getClientIp = (req) =>
+  req.headers["cf-connecting-ip"] || req.realIp || req.ip || "unknown";
+
+const withRedis = async (req) => {
+  if (!req.redis) {
+    req.redis = await getRedis();
+  }
+  return req.redis;
+};
+
+const jitterTTL = (seconds) =>
+  seconds + Math.floor(Math.random() * 5); // small jitter
+
+// --------------------------------------------------
+// Sliding limiter (optimized + pipelined)
+// --------------------------------------------------
+function createSlidingLimiter({ prefix, limit, windowSeconds, keyType, failClosed = false }) {
+  return async function (req, res, next) {
+    try {
+      const redis = await withRedis(req);
+
+      const ip = getClientIp(req);
+      const sessionId = req.cookies?.otp_session;
+      const email = req.body?.email?.toLowerCase();
+
+      let key;
+
+      switch (keyType) {
+        case "session":
+          key = sessionId
+            ? `${prefix}:session:${sessionId}`
+            : `${prefix}:ip:${ip}`;
+          break;
+        case "email":
+          key = `${prefix}:${ip}:${email || "unknown"}`;
+          break;
+        default:
+          key = `${prefix}:${ip}`;
+      }
+
+      const now = Date.now();
+      const windowStart = now - windowSeconds * 1000;
+
+      const multi = redis.multi();
+
+      multi.zremrangebyscore(key, 0, windowStart);
+      multi.zcard(key);
+
+      const [, count] = await multi.exec();
+
+      if (count >= limit) {
+        return res.status(429).json({
+          error: "rate_limit_exceeded",
+          message: "Too many requests. Please try again later.",
+        });
+      }
+
+      const multi2 = redis.multi();
+      multi2.zadd(key, now, `${now}-${Math.random()}`);
+      multi2.expire(key, jitterTTL(windowSeconds));
+      await multi2.exec();
+
+      next();
+    } catch (err) {
+      logger.error("Limiter error", { error: err.message });
+
+      if (failClosed) {
+        return res.status(503).json({ error: "limiter_failure" });
+      }
+
+      next(); // fail open
+    }
+  };
+}
+
+// --------------------------------------------------
+// Limiters (config-driven)
+// --------------------------------------------------
+const LIMIT_CONFIG = {
+  login: { prefix: "rl:login", limit: 5, window: 300, keyType: "email" },
+  logout: { prefix: "rl:logout", limit: 20, window: 60 },
+  authMe: { prefix: "rl:authMe", limit: 60, window: 60 },
+
+  otpInit: { prefix: "rl:otpInit", limit: 10, window: 300 },
+  otpSend: { prefix: "rl:otpSend", limit: 5, window: 300, keyType: "session" },
+  otpVerify: { prefix: "rl:otpVerify", limit: 6, window: 300, keyType: "session" },
+
+  contact: { prefix: "rl:contact", limit: 5, window: 600 },
+  leads: { prefix: "rl:leads", limit: 5, window: 3600 },
+
+  salesbot: { prefix: "rl:salesbot", limit: 20, window: 60 },
+  salesbotInit: { prefix: "rl:salesbotInit", limit: 5, window: 60 },
+
+  blogCreate: { prefix: "rl:blogCreate", limit: 20, window: 3600 },
+  payment: { prefix: "rl:payment", limit: 10, window: 60 },
+
+  blog: { prefix: "rl:blog", limit: 120, window: 60 },
+  list: { prefix: "rl:list", limit: 120, window: 60 },
+};
 
 let limitersPromise = null;
 
@@ -86,137 +193,18 @@ async function getLimiters() {
   if (limitersPromise) return limitersPromise;
 
   limitersPromise = (async () => {
-    const redis = await getRedis();
+    const result = {};
 
-    return {
-        register: limiterFactory({
-        redisClient: redis,
-        keyPrefix: "rl:register",
-        points: 10,
-        duration: 3600,        // 10 registrations per hour
-        blockDuration: 3600,   // block 1 hour if abused
-      }),
+    for (const [name, cfg] of Object.entries(LIMIT_CONFIG)) {
+      result[name] = createSlidingLimiter({
+        prefix: cfg.prefix,
+        limit: Number(process.env[`RL_${name.toUpperCase()}_LIMIT`] || cfg.limit),
+        windowSeconds: Number(process.env[`RL_${name.toUpperCase()}_WINDOW`] || cfg.window),
+        keyType: cfg.keyType,
+      });
+    }
 
-      salesbot: limiterFactory({
-        redisClient: redis,
-        keyPrefix: "rl:salesbot",
-        points: 20,
-        duration: 60,
-        blockDuration: 60,
-      }),
-
-      salesbotInit: limiterFactory({
-        redisClient: redis,
-        keyPrefix: "rl:salesbot-init",
-        points: 5,
-        duration: 60,
-        blockDuration: 120,
-      }),
-
-      leads: limiterFactory({
-        redisClient: redis,
-        keyPrefix: "rl:leads",
-        points: 5,
-        duration: 3600,        // 5 lead submissions per hour
-        blockDuration: 3600,
-      }),
-
-      blogCreate: limiterFactory({
-        redisClient: redis,
-        keyPrefix: "rl:blog-create",
-        points: 20,
-        duration: 3600,        // admin action
-        blockDuration: 3600,
-      }),
-
-      changePassword: limiterFactory({
-        redisClient: redis,
-        keyPrefix: "rl:change-password",
-        points: 5,
-        duration: 900,         // 5 attempts per 15 min
-        blockDuration: 900,
-      }),
-
-      updateToken: limiterFactory({
-        redisClient: redis,
-        keyPrefix: "rl:update-token",
-        points: 20,
-        duration: 600,         // token refresh
-        blockDuration: 300,
-      }),
-
-      contact: limiterFactory({
-        redisClient: redis,
-        keyPrefix: "rl:contact",
-        points: 5,
-        duration: 600,         // 5 contact submissions per 10 min
-        blockDuration: 900,
-      }),
-
-      payment: limiterFactory({
-        redisClient: redis,
-        keyPrefix: "rl:payment",
-        points: 10,
-        duration: 60,          // prevent payment API abuse
-        blockDuration: 120,
-      }),
-
-      blog: limiterFactory({
-        redisClient: redis,
-        keyPrefix: "rl:blog",
-        points: 120,
-        duration: 60,          // blog reading traffic
-        blockDuration: 30,
-      }),
-
-      list: limiterFactory({
-        redisClient: redis,
-        keyPrefix: "rl:list",
-        points: 120,
-        duration: 60,          // pagination / listing
-        blockDuration: 30,
-      }),
-
-      login: limiterFactory({
-        redisClient: redis,
-        keyPrefix: "rl:login",
-        points: 10,
-        duration: 300,         // 10 attempts per 5 minutes
-        blockDuration: 900,
-      }),
-
-      authStatus: limiterFactory({
-        redisClient: redis,
-        keyPrefix: "rl:auth-status",
-        points: 120,
-        duration: 60,          // session polling
-        blockDuration: 30,
-      }),
-
-      otpSend: limiterFactory({
-        redisClient: redis,
-        keyPrefix: "rl:otp-send",
-        points: 5,
-        duration: 300,         // 5 OTP emails per 5 min
-        blockDuration: 600,
-      }),
-
-      otpVerify: limiterFactory({
-        redisClient: redis,
-        keyPrefix: "rl:otp-verify",
-        points: 10,
-        duration: 300,         // 10 verify attempts per 5 min
-        blockDuration: 600,
-      }),
-
-      otpStart: limiterFactory({
-        redisClient: redis,
-        keyPrefix: "rl:otp-start",
-        points: 5,
-        duration: 300,         // start OTP flow
-        blockDuration: 600,
-      }),
-    };
+    return result;
   })();
 
   return limitersPromise;
@@ -225,9 +213,7 @@ async function getLimiters() {
 // --------------------------------------------------
 // Health & readiness
 // --------------------------------------------------
-app.get("/health", (req, res) => {
-  res.json({ ok: true });
-});
+app.get("/health", (req, res) => res.json({ ok: true }));
 
 app.get("/ready", async (req, res) => {
   try {
@@ -241,329 +227,88 @@ app.get("/ready", async (req, res) => {
       return res.status(503).json({ status: "redis_not_ready" });
     }
 
-    res.status(200).json({ status: "ready" });
+    res.json({ status: "ready" });
   } catch (err) {
+    logger.error("Readiness error", { error: err.message });
     res.status(503).json({ status: "redis_error" });
   }
 });
 
 // --------------------------------------------------
-// Square webhook — RAW BODY ONLY
+// Square webhook
 // --------------------------------------------------
 app.use("/api/square/webhook", bodyParser.raw({ type: "*/*" }), squareWebhookRoute);
 
 // --------------------------------------------------
-// JSON parsing (API only)
+// Body parsing
 // --------------------------------------------------
 app.use("/api", bodyParser.json({ limit: "1mb" }));
 app.use("/api", bodyParser.urlencoded({ extended: true, limit: "1mb" }));
 
 // --------------------------------------------------
-// Redis readiness gate
+// Redis readiness middleware
 // --------------------------------------------------
 const waitForRedis = async (req, res, next) => {
   try {
-    const redis = await getRedis();
+    const redis = await withRedis(req);
 
     if (!redis.isOpen) {
-      return res.status(503).json({ error: "Redis not ready" });
+      return res.status(503).json({ error: "redis_not_ready" });
     }
 
     next();
   } catch (err) {
-    logger.error("Redis not ready", {
-      error: err.message,
-      stack: err.stack
-    });
-
-    res.status(503).json({ error: "Redis unavailable" });
+    logger.error("Redis unavailable", { error: err.message });
+    res.status(503).json({ error: "redis_unavailable" });
   }
 };
 
-function getSalesbotSession(req) {
-  const id = req.headers["x-salesbot-session"];
-
-  if (!id || typeof id !== "string") {
-    return null;
-  }
-
-  return id;
-}
-
+// --------------------------------------------------
+// Salesbot session
+// --------------------------------------------------
 function getSalesbotSessionId(req) {
   const v = req.headers["x-salesbot-session"];
   if (!v) return null;
 
   const s = String(v).trim();
-
-  // Basic sanity limits (prevents huge header abuse)
   if (s.length < 8 || s.length > 128) return null;
-
-  // Optional: allow only safe characters (uuid/base64url-ish)
-  // If you don’t want this restriction, delete this block.
   if (!/^[a-zA-Z0-9._-]+$/.test(s)) return null;
 
   return s;
 }
 
 // --------------------------------------------------
-// Rate limiting helpers (Redis-backed)
+// Rate limit wrapper
 // --------------------------------------------------
-const rateLimit = (limiterName) =>
+const rateLimit = (name) =>
   !isProd
     ? (req, res, next) => next()
     : async (req, res, next) => {
-
-        // ✅ 🔥 CRITICAL FIX
-        if (req.method === "OPTIONS") {
-          return next();
-        }
+        if (req.method === "OPTIONS") return next();
 
         try {
           const limiters = await getLimiters();
-          const limiter = limiters[limiterName];
+          const limiter = limiters[name];
 
           if (!limiter) {
-            logger.error(`[RateLimit] Unknown limiter: ${limiterName}`);
+            logger.error("Unknown limiter", { name });
             return next();
           }
 
-          const ip = req.realIp || req.ip;
-
-          let key = `${limiterName}:${ip}`;
-
-          if (
-            (limiterName === "login" ||
-             limiterName === "otpSend" ||
-             limiterName === "otpVerify" ||
-             limiterName === "otpStart") &&
-            typeof req.body?.email === "string"
-          ) {
-            const email = req.body.email.trim().toLowerCase();
-            key = `${limiterName}:${ip}:${email}`;
-          }
-
-          const result = await limiter.consume(key);
-
-          res.setHeader("RateLimit-Limit", limiter.points);
-          res.setHeader("RateLimit-Remaining", result.remainingPoints);
-          res.setHeader("RateLimit-Reset", Math.ceil(result.msBeforeNext / 1000));
-
-          return next();
-
+          return limiter(req, res, next);
         } catch (err) {
-          if (typeof err?.msBeforeNext === "number") {
-            res.setHeader("Retry-After", Math.ceil(err.msBeforeNext / 1000));
-            return res.status(429).json({
-              error: "Too many requests. Please try again shortly.",
-            });
-          }
-
-          logger.error(`[RateLimit:${limiterName}] fail-open`, err);
-          return next();
+          logger.error("Rate limiter failure", { name, error: err.message });
+          next();
         }
       };
 
-async function slidingOtpResendLimiter(req, res, next) {
-  try {
-    const redis = await getRedis();
-
-    const ip = req.realIp || req.ip;
-
-    // ✅ Get session instead of trusting body
-    const sessionId = req.cookies.otp_session;
-
-    if (!sessionId) {
-      return res.status(400).json({ error: "Missing OTP session" });
-    }
-
-    const email = await redis.get(`otpSession:${sessionId}`);
-
-    if (!email) {
-      return res.status(400).json({ error: "Invalid or expired session" });
-    }
-
-    const baseKey = `otpResend:${email}:${ip}`;
-    const cooldownKey = `${baseKey}:cooldown`;
-
-    // 🔒 Cooldown
-    const cooldownTTL = await redis.ttl(cooldownKey);
-    if (cooldownTTL > 0) {
-      return res.status(429).json({
-        error: `Please wait ${cooldownTTL}s before requesting another code.`,
-      });
-    }
-
-    // 🧮 Sliding window
-    const result = await slidingWindowLimit({
-      redis,
-      key: baseKey,
-      limit: 5,
-      windowSeconds: 300,
-    });
-
-    if (!result.allowed) {
-      return res.status(429).json({
-        error: "Too many OTP resend attempts. Try again later.",
-      });
-    }
-
-    // ⏱️ Set cooldown
-    await redis.set(cooldownKey, "1", { EX: 45 });
-
-    next();
-  } catch (err) {
-    console.error("OTP resend limiter error:", err);
-    next(); // fail open
-  }
-}
-
-
-async function slidingLoginLimiter(req, res, next) {
-
-  const redis = await getRedis();
-
-  const ip = req.realIp || req.ip;
-  const email = req.body?.email?.trim()?.toLowerCase() || "unknown";
-
-  const key = `login:${email}:${ip}`;
-
-  const result = await slidingWindowLimit({
-    redis,
-    key,
-    limit: 10,
-    windowSeconds: 300
-  });
-
-  if (!result.allowed) {
-    return res.status(429).json({
-      error: "Too many login attempts"
-    });
-  }
-
-  next();
-}
-
-async function slidingOtpSendLimiter(req, res, next) {
-
-  const redis = await getRedis();
-
-  const ip = req.realIp || req.ip;
-  const email = req.body?.email?.trim()?.toLowerCase() || "unknown";
-
-  const key = `otpSend:${email}:${ip}`;
-
-  const result = await slidingWindowLimit({
-    redis,
-    key,
-    limit: 5,
-    windowSeconds: 300
-  });
-
-  if (!result.allowed) {
-    return res.status(429).json({
-      error: "Too many OTP requests"
-    });
-  }
-
-  next();
-}
-
-async function slidingOtpVerifyLimiter(req, res, next) {
-  try {
-    const redis = await getRedis();
-
-    const ip = req.realIp || req.ip;
-
-    // ✅ Get session-based identity (NOT from body)
-    const sessionId = req.cookies?.otp_session;
-
-    if (!sessionId) {
-      return res.status(400).json({
-        error: "Missing OTP session",
-      });
-    }
-
-    const email = await redis.get(`otpSession:${sessionId}`);
-
-    if (!email) {
-      return res.status(400).json({
-        error: "Invalid or expired OTP session",
-      });
-    }
-
-    // 🔐 Build limiter key with trusted identity
-    const key = `otpVerify:${email}:${ip}`;
-
-    const result = await slidingWindowLimit({
-      redis,
-      key,
-      limit: 10,         // 10 attempts
-      windowSeconds: 300 // per 5 minutes
-    });
-
-    if (!result.allowed) {
-      return res.status(429).json({
-        error: "Too many verification attempts. Try again later.",
-      });
-    }
-
-    next();
-  } catch (err) {
-    console.error("OTP verify limiter error:", err);
-
-    // ✅ Fail open to avoid blocking legit users if Redis fails
-    next();
-  }
-}
-
-async function slidingRegisterLimiter(req, res, next) {
-
-  const redis = await getRedis();
-
-  const ip = req.realIp || req.ip;
-
-  const key = `register:${ip}`;
-
-  const result = await slidingWindowLimit({
-    redis,
-    key,
-    limit: 5,
-    windowSeconds: 3600
-  });
-
-  if (!result.allowed) {
-    return res.status(429).json({
-      error: "Too many registration attempts"
-    });
-  }
-
-  next();
-}
-
-async function slidingPaymentLimiter(req, res, next) {
-
-  const redis = await getRedis();
-
-  const ip = req.realIp || req.ip;
-
-  const key = `payment:${ip}`;
-
-  const result = await slidingWindowLimit({
-    redis,
-    key,
-    limit: 10,
-    windowSeconds: 60
-  });
-
-  if (!result.allowed) {
-    return res.status(429).json({
-      error: "Too many payment attempts"
-    });
-  }
-
-  next();
-}
+// --------------------------------------------------
+// Metrics (simple example hook)
+// --------------------------------------------------
+const metrics = {
+  rateLimitHits: 0,
+  rateLimitBlocks: 0,
+};
 
 const aiCostLimiter = makeAiCostLimiter({ getRedis, isProd });
 
@@ -587,11 +332,11 @@ app.use("/api/login", slidingLoginLimiter, loginRoute);
 app.use("/api/auth/status", rateLimit("auth-status"), authStatusRoute);
 app.use("/api/otp/send", slidingOtpSendLimiter, otpSendRoute);
 app.use("/api/otp/verify", slidingOtpVerifyLimiter, otpVerifyRoute);
-app.use("/api/otp/start", rateLimit("otp-start"), otpStartRoute);
-app.use("/api/auth/login", authLoginRoute);
-app.use("/api/auth/verify-otp", authVerifyOtpRoute);
-app.use("/api/auth/logout", authLogoutRoute);
-app.use("/api/auth/me", authMeRoute);
 app.use("/api/otp/resend", slidingOtpResendLimiter, otpResendRoute);
+app.use("/api/auth/login", loginLimiter, authLoginRoute);
+app.use("/api/auth/verify-otp", otpVerifyLimiter, authVerifyOtpRoute);
+app.use("/api/auth/logout", logoutLimiter, authLogoutRoute);
+app.use("/api/auth/me", authMeLimiter, authMeRoute);
+app.use("/api/otp/init", otpInitLimiter, otpInitRoute);
 
 module.exports = app;

@@ -91,17 +91,7 @@ async function sendOtpEmail(email, recaptchaToken) {
 
 router.post("/", async (req, res) => {
   try {
-
     const redis = await getRedis();
-
-    console.log("🍪 cookies:", req.cookies);
-    console.log("🔑 sessionId:", req.cookies.otp_session);
-
-    const key = `otpSession:${req.cookies.otp_session}`;
-    console.log("🧠 redis key:", key);
-
-    const raw = await redis.get(key);
-    console.log("📦 redis value:", raw);
 
     const otpSessionId = req.cookies.otp_session;
 
@@ -122,52 +112,36 @@ router.post("/", async (req, res) => {
     }
 
     // ----------------------------------------
-    // Validate session
+    // ✅ Validate session
     // ----------------------------------------
-    const sessionRaw = await redis.get(`otp_session:${otpSessionId}`);
+    const sessionKey = `otpSession:${otpSessionId}`;
+    const sessionRaw = await redis.get(sessionKey);
+
     if (!sessionRaw) {
       return res.status(400).json({ error: "OTP session expired." });
     }
 
     const session = JSON.parse(sessionRaw);
 
-    const ip = getClientIp(req);
-    const ua = getUserAgent(req);
-
-    const ipHash = hash(ip);
-    const uaHash = hash(ua);
-
     // ----------------------------------------
-    // 🛑 IP + UA binding
+    // ✅ Validate nonce (correct pattern)
     // ----------------------------------------
-    if (session.ipHash !== ipHash || session.uaHash !== uaHash) {
-      return res.status(403).json({
-        error: "Session validation failed.",
-      });
-    }
+    const storedSessionId = await redis.get(`otpNonce:${nonce}`);
 
-    // ----------------------------------------
-    // 🛑 Nonce validation (ONE-TIME TOKEN)
-    // ----------------------------------------
-    const storedNonce = await redis.get(`otp_nonce:${otpSessionId}`);
-
-    if (!storedNonce || storedNonce !== nonce) {
+    if (!storedSessionId || storedSessionId !== otpSessionId) {
       return res.status(403).json({
         error: "Invalid or expired request token.",
       });
     }
 
-    // 🔥 IMPORTANT: delete nonce (one-time use)
-    await redis.del(`otp_nonce:${otpSessionId}`);
+    // 🔥 ONE-TIME USE
+    await redis.del(`otpNonce:${nonce}`);
 
     // ----------------------------------------
-    // Cooldown check
+    // ✅ Cooldown check
     // ----------------------------------------
-    const metaRaw = await redis.get(`otp_meta:${otpSessionId}`);
-    const meta = metaRaw ? JSON.parse(metaRaw) : {};
-
     const now = Date.now();
-    const lastSentAt = meta.lastSentAt || 0;
+    const lastSentAt = session.lastSentAt || 0;
     const secondsSinceLast = (now - lastSentAt) / 1000;
 
     if (lastSentAt && secondsSinceLast < RESEND_COOLDOWN_SECONDS) {
@@ -181,24 +155,32 @@ router.post("/", async (req, res) => {
     }
 
     // ----------------------------------------
-    // Send OTP
+    // ✅ Generate OTP (server-side)
     // ----------------------------------------
-    await sendOtpEmail(session.email, recaptchaToken);
+    const otp = generateOtp();
+    const otpHash = await hashOtp(otp);
 
     // ----------------------------------------
-    // Update metadata
+    // ✅ Send email
     // ----------------------------------------
-    await redis.set(
-      `otpSession:${otpSessionId}`,
-      JSON.stringify({ lastSentAt: now }),
-      { EX: OTP_TTL_SECONDS }
-    );
+    await sendOtpEmail(session.email, otp);
+
+    // ----------------------------------------
+    // ✅ Update session safely (DO NOT overwrite)
+    // ----------------------------------------
+    session.codeHash = otpHash;
+    session.lastSentAt = now;
+
+    await redis.set(sessionKey, JSON.stringify(session), {
+      EX: OTP_TTL_SECONDS,
+    });
 
     return res.json({
       ok: true,
       message: "OTP sent.",
       cooldownRemaining: RESEND_COOLDOWN_SECONDS,
     });
+
   } catch (err) {
     logger.error("[otp/send] error:", err);
     return res.status(500).json({ error: "Failed to send OTP." });
