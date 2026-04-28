@@ -16,28 +16,13 @@ model User {
   passwordHash        String
   failedLoginAttempts Int       @default(0)
   lockoutUntil        DateTime?
-  otpCode             String?   // 6-digit OTP
-  otpExpiresAt        DateTime? // Null when unused
-  otpVerified         Boolean   @default(false)
   isAdmin             Boolean   @default(false)
   isActive            Boolean   @default(true)
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
   payments            Payment[]
 
-  // Speed up lookup during login validations
-  @@index([otpVerified])
   @@index([lockoutUntil])
-}
-
-model OtpToken {
-  id        String   @id @default(cuid())
-  email     String
-  code      String
-  expiresAt DateTime
-  createdAt DateTime @default(now())
-
-  @@index([email, expiresAt])
 }
 
 model Payment {

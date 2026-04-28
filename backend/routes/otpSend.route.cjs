@@ -7,6 +7,7 @@ const { sanitizeEmail } = require("../lib/sanitizers.cjs");
 const prisma = require("../lib/prisma.cjs");
 const verifyRecaptchaToken = require("../lib/verifyRecaptchaToken.cjs");
 const { getTransporter } = require("../lib/mailerOtp.cjs");
+const { hashOtp } = require("../lib/otp.cjs");
 const RESEND_COOLDOWN_SECONDS = 30;
 const OTP_TTL_SECONDS = 600;
 
@@ -16,6 +17,8 @@ function generateOtp() {
 
 async function sendOtpEmail(email, recaptchaToken) {
   try {
+    console.log("sendOtpEmail called");
+
     if (!email) {
       const err = new Error("Email is required.");
       err.status = 400;
@@ -76,7 +79,11 @@ async function sendOtpEmail(email, recaptchaToken) {
 
     return { ok: true };
 
+    console.log("sendOtpEmail successful");
+
   } catch (err) {
+    console.log("sendOtpEmail error occurred");
+    
     console.error("OTP SEND ERROR:", err);
 
     // Preserve status if already set
@@ -91,6 +98,8 @@ async function sendOtpEmail(email, recaptchaToken) {
 
 router.post("/", async (req, res) => {
   try {
+    console.log("otpSend ROUTE HIT!!!");
+
     const redis = await getRedis();
 
     const otpSessionId = req.cookies.otp_session;
@@ -110,6 +119,8 @@ router.post("/", async (req, res) => {
     if (!nonce) {
       return res.status(400).json({ error: "Nonce missing." });
     }
+
+console.log("otpSend route line 1");
 
     // ----------------------------------------
     // ✅ Validate session
@@ -134,25 +145,29 @@ router.post("/", async (req, res) => {
       });
     }
 
+    console.log("otpSend route line 2");
+
     // 🔥 ONE-TIME USE
     await redis.del(`otpNonce:${nonce}`);
 
     // ----------------------------------------
     // ✅ Cooldown check
     // ----------------------------------------
-    const now = Date.now();
-    const lastSentAt = session.lastSentAt || 0;
-    const secondsSinceLast = (now - lastSentAt) / 1000;
+    // const now = Date.now();
+    // const lastSentAt = session.lastSentAt || 0;
+    // const secondsSinceLast = (now - lastSentAt) / 1000;
 
-    if (lastSentAt && secondsSinceLast < RESEND_COOLDOWN_SECONDS) {
-      return res.json({
-        ok: true,
-        message: "OTP already recently sent.",
-        cooldownRemaining: Math.ceil(
-          RESEND_COOLDOWN_SECONDS - secondsSinceLast
-        ),
-      });
-    }
+    // if (lastSentAt && secondsSinceLast < RESEND_COOLDOWN_SECONDS) {
+    //   return res.json({
+    //     ok: true,
+    //     message: "OTP already recently sent.",
+    //     cooldownRemaining: Math.ceil(
+    //       RESEND_COOLDOWN_SECONDS - secondsSinceLast
+    //     ),
+    //   });
+    // }
+
+console.log("otpSend route line 3");
 
     // ----------------------------------------
     // ✅ Generate OTP (server-side)
@@ -171,16 +186,19 @@ router.post("/", async (req, res) => {
     session.codeHash = otpHash;
     session.lastSentAt = now;
 
+console.log("otpSend route line 4");
+
     await redis.set(sessionKey, JSON.stringify(session), {
       EX: OTP_TTL_SECONDS,
     });
+
+    console.log("otpSend route finished successfully");
 
     return res.json({
       ok: true,
       message: "OTP sent.",
       cooldownRemaining: RESEND_COOLDOWN_SECONDS,
     });
-
   } catch (err) {
     logger.error("[otp/send] error:", err);
     return res.status(500).json({ error: "Failed to send OTP." });

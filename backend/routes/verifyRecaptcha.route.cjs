@@ -50,9 +50,14 @@ router.post("/verify-recaptcha", async (req, res) => {
 
   try {
     const { recaptchaToken } = req.body || {};
+    
+    console.log('verifyRecaptcha route, recaptchaToken=', recaptchaToken);
+    
     if (!recaptchaToken) {
       return respond(res, 400, { ok: false, error: "Token missing." });
     }
+
+    console.log('verifyRecaptcha route, recaptchaToken is not null');
 
     // --- Rate limit by IP ---
     const ip = getRealIp(req);
@@ -68,6 +73,8 @@ router.post("/verify-recaptcha", async (req, res) => {
 
     // --- Verify token with Google ---
     const data = await verifyV3(recaptchaToken);
+
+    console.log("verifyRecaptcha route, data.score =", data.score);
 
     if (data.success && (data.score ?? 0) >= 0.5) {
       //logger.info(`[verify-recaptcha] ✅ Success for ${ip} (${Date.now() - start}ms)`);

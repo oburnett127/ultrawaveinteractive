@@ -49,16 +49,18 @@ export default function VerifyOTPForm() {
 
         let recaptchaToken = null;
 
-        if (window.grecaptcha && SITE_KEY) {
+        if (window.grecaptcha && process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY) {
           recaptchaToken = await new Promise((resolve, reject) => {
             window.grecaptcha.ready(() => {
               window.grecaptcha
-                .execute(SITE_KEY, { action: "otp" })
+                .execute(process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY, { action: "otp" })
                 .then(resolve)
                 .catch(reject);
             });
           });
         }
+
+        console.log("VerifyOTPForm sendOtpWithNonce, recaptchaToken=", recaptchaToken);
 
         const res = await fetch(`${backendUrl}/otp/send`, {
           method: "POST",
@@ -89,38 +91,6 @@ export default function VerifyOTPForm() {
 
     initAndSend();
   }, [backendUrl]);
-
-  // -----------------------------------------------------
-  // Send OTP automatically on page load
-  // -----------------------------------------------------
-  // useEffect(() => {
-  //   (async () => {
-  //     try {
-  //       setSending(true);
-  //       setInfo("Sending code...");
-  //       setError("");
-
-  //       const res = await fetch(`${backendUrl}/otp/send`, {
-  //         method: "POST",
-  //         credentials: "include",
-  //       });
-
-  //       const data = await res.json().catch(() => ({}));
-
-  //       if (!res.ok) {
-  //         throw new Error(data.error || "Failed to send OTP");
-  //       }
-
-  //       setInfo("We sent a 6-digit code to your email.");
-  //       setCooldown(30);
-  //     } catch (err) {
-  //       console.error("OTP send error:", err);
-  //       setError(err.message || "Failed to send OTP.");
-  //     } finally {
-  //       setSending(false);
-  //     }
-  //   })();
-  // }, [backendUrl]);
 
   // -----------------------------------------------------
   // Cooldown timer
@@ -210,11 +180,11 @@ export default function VerifyOTPForm() {
       // ✅ get reCAPTCHA token
       let recaptchaToken = null;
 
-      if (window.grecaptcha && SITE_KEY) {
+      if (window.grecaptcha && process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY) {
         recaptchaToken = await new Promise((resolve, reject) => {
           window.grecaptcha.ready(() => {
             window.grecaptcha
-              .execute(SITE_KEY, { action: "otp" })
+              .execute(process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY, { action: "otp" })
               .then(resolve)
               .catch(reject);
           });

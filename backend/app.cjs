@@ -74,9 +74,6 @@ app.use(cors({
 }));
 
 // --------------------------------------------------
-// Early middleware
-// --------------------------------------------------
-// --------------------------------------------------
 // Early middleware (ENABLED)
 // --------------------------------------------------
 require("./lib/cloudflareNormalize.cjs")(app);
@@ -185,6 +182,11 @@ const LIMIT_CONFIG = {
 
   blog: { prefix: "rl:blog", limit: 120, window: 60 },
   list: { prefix: "rl:list", limit: 120, window: 60 },
+
+  register: { prefix: "rl:register", limit: 5, window: 3600 },
+  changePassword: { prefix: "rl:changePassword", limit: 5, window: 600 },
+  updateToken: { prefix: "rl:updateToken", limit: 10, window: 600 },
+  authStatus: { prefix: "rl:authStatus", limit: 60, window: 60 },
 };
 
 let limitersPromise = null;
@@ -317,26 +319,45 @@ const aiCostLimiter = makeAiCostLimiter({ getRedis, isProd });
 // --------------------------------------------------
 app.use("/api", waitForRedis);
 
-app.use("/api/register", slidingRegisterLimiter, registerRoute);
-app.use("/api/salesbot/init", rateLimit("salesbotInit"), salesbotInitRoute); //must be before salesbot route
+app.use("/api/register", rateLimit("register"), registerRoute);
+
+app.use("/api/salesbot/init", rateLimit("salesbotInit"), salesbotInitRoute); // must be before salesbot
 app.use("/api/salesbot", aiCostLimiter, rateLimit("salesbot"), salesbotRoute);
+
 app.use("/api/leads", rateLimit("leads"), leadsRoute);
-app.use("/api/blog/create", rateLimit("blog-create"), blogCreateRoute);
-app.use("/api/change-password", rateLimit("change-password"), changePasswordRoute);
-app.use("/api/update-token", rateLimit("update-token"), updateTokenRoute);
+
+app.use("/api/blog/create", rateLimit("blogCreate"), blogCreateRoute);
+
+app.use("/api/change-password", rateLimit("changePassword"), changePasswordRoute);
+
+app.use("/api/update-token", rateLimit("updateToken"), updateTokenRoute);
+
 app.use("/api/contact", rateLimit("contact"), contactRoute);
-app.use("/api/payment", slidingPaymentLimiter, paymentRoute);
+
+app.use("/api/payment", rateLimit("payment"), paymentRoute);
+
 app.use("/api/blog", rateLimit("blog"), blogRoute);
+
 app.use("/api/list", rateLimit("list"), listRoute);
-app.use("/api/login", slidingLoginLimiter, loginRoute);
-app.use("/api/auth/status", rateLimit("auth-status"), authStatusRoute);
-app.use("/api/otp/send", slidingOtpSendLimiter, otpSendRoute);
-app.use("/api/otp/verify", slidingOtpVerifyLimiter, otpVerifyRoute);
-app.use("/api/otp/resend", slidingOtpResendLimiter, otpResendRoute);
-app.use("/api/auth/login", loginLimiter, authLoginRoute);
-app.use("/api/auth/verify-otp", otpVerifyLimiter, authVerifyOtpRoute);
-app.use("/api/auth/logout", logoutLimiter, authLogoutRoute);
-app.use("/api/auth/me", authMeLimiter, authMeRoute);
-app.use("/api/otp/init", otpInitLimiter, otpInitRoute);
+
+app.use("/api/login", rateLimit("login"), loginRoute);
+
+app.use("/api/auth/status", rateLimit("authStatus"), authStatusRoute);
+
+app.use("/api/otp/send", rateLimit("otpSend"), otpSendRoute);
+
+app.use("/api/otp/verify", rateLimit("otpVerify"), otpVerifyRoute);
+
+app.use("/api/otp/resend", rateLimit("otpSend"), otpResendRoute); // reuse otpSend limiter
+
+app.use("/api/auth/login", rateLimit("login"), authLoginRoute);
+
+app.use("/api/auth/verify-otp", rateLimit("otpVerify"), authVerifyOtpRoute);
+
+app.use("/api/auth/logout", rateLimit("logout"), authLogoutRoute);
+
+app.use("/api/auth/me", rateLimit("authMe"), authMeRoute);
+
+app.use("/api/otp/init", rateLimit("otpInit"), otpInitRoute);
 
 module.exports = app;

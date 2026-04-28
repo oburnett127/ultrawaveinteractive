@@ -33,12 +33,17 @@ async function verifyRecaptchaToken(token, expectedAction = null) {
 
     if (!res.ok) {
       //logger.error(`reCAPTCHA HTTP error: ${res.status}`);
+      console.log('recaptcha http error=', `${res.status}`);
       return { success: false, error: "http-failure" };
     }
 
     const data = await res.json();
+
+    console.log("🔍 RECAPTCHA RESPONSE:", data);
   
     //logger.info("🔍 Google response data:", data);
+    console.log('Google response data:', data);
+
 
     if (!data.success) {
       logger.error(
@@ -53,6 +58,7 @@ async function verifyRecaptchaToken(token, expectedAction = null) {
 
     if (expectedAction && data.action !== expectedAction) {
       logger.error("[verifyRecaptchaToken] ❌ data.action !== expectedAction", " " + data.action + " " + expectedAction);
+      console.log("[verifyRecaptchaToken] ❌ data.action !== expectedAction", " " + data.action + " " + expectedAction);
       return { success: false, error: "invalid-action" };
     }
 
