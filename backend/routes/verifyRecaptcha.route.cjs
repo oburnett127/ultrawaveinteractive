@@ -46,6 +46,9 @@ async function incrementRate(ip) {
 
 // --- Main Route ---
 router.post("/verify-recaptcha", async (req, res) => {
+
+console.log("VERIFY RECAPTCHA ROUTE CALLED");
+  
   const start = Date.now();
 
   try {
@@ -74,16 +77,19 @@ router.post("/verify-recaptcha", async (req, res) => {
     // --- Verify token with Google ---
     const data = await verifyV3(recaptchaToken);
 
-    console.log("verifyRecaptcha route, data.score =", data.score);
+    console.log("verifyRecaptcha route, data.score=", data.score);
 
-    if (data.success && (data.score ?? 0) >= 0.5) {
-      //logger.info(`[verify-recaptcha] ✅ Success for ${ip} (${Date.now() - start}ms)`);
-      return respond(res, 200, {
-        ok: true,
-        message: "reCAPTCHA verification successful.",
-        latencyMs: Date.now() - start,
-        ...(process.env.NODE_ENV !== "production" ? { debug: data } : {}),
-      });
+
+    if(process.env.NODE_ENV === 'production') {
+      if (data.success && (data.score ?? 0) >= 0.5) {
+        //logger.info(`[verify-recaptcha] ✅ Success for ${ip} (${Date.now() - start}ms)`);
+        return respond(res, 200, {
+          ok: true,
+          message: "reCAPTCHA verification successful.",
+          latencyMs: Date.now() - start,
+          ...(process.env.NODE_ENV !== "production" ? { debug: data } : {}),
+        });
+      }
     }
 
     logger.warn(`[verify-recaptcha] ❌ Failed for ${ip}:`, data["error-codes"]);

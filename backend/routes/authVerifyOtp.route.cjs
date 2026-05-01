@@ -11,6 +11,13 @@ const router = express.Router();
 router.post("/", async (req, res) => {
   try {
     const code = String(req.body.code || "").trim();
+
+    if (!/^\d{6}$/.test(code)) {
+      return res.status(400).json({
+        error: "Enter a valid 6-digit code.",
+      });
+    }
+
     const preAuthSid = req.cookies.otp_session;
 
     if (!preAuthSid) {

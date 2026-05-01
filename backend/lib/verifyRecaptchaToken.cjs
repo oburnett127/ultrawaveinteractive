@@ -6,6 +6,8 @@ const fetch = (...args) =>
   import("node-fetch").then(({ default: fetch }) => fetch(...args));
 
 async function verifyRecaptchaToken(token, expectedAction = null) {
+  console.log("VERIFY RECAPTCHA FUNCTION CALLED, NOT THE ROUTE");
+
   if (!token) {
     return { success: false, error: "missing-input-response" };
   }

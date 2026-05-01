@@ -21,10 +21,8 @@ const listRoute = require("./routes/list.route.cjs");
 const blogRoute = require("./routes/blog.route.cjs");
 const changePasswordRoute = require("./routes/changePassword.route.cjs");
 const updateTokenRoute = require("./routes/updateToken.route.cjs");
-const loginRoute = require("./routes/login.route.cjs");
 const authStatusRoute = require("./routes/authStatus.route.cjs");
 const otpSendRoute = require("./routes/otpSend.route.cjs");
-const otpVerifyRoute = require("./routes/otpVerify.route.cjs");
 const otpStartRoute = require("./routes/otpStart.route.cjs");
 const salesbotInitRoute = require("./routes/salesbotInit.route.cjs");
 const authLoginRoute = require("./routes/authLogin.route.cjs");
@@ -340,13 +338,9 @@ app.use("/api/blog", rateLimit("blog"), blogRoute);
 
 app.use("/api/list", rateLimit("list"), listRoute);
 
-app.use("/api/login", rateLimit("login"), loginRoute);
-
 app.use("/api/auth/status", rateLimit("authStatus"), authStatusRoute);
 
 app.use("/api/otp/send", rateLimit("otpSend"), otpSendRoute);
-
-app.use("/api/otp/verify", rateLimit("otpVerify"), otpVerifyRoute);
 
 app.use("/api/otp/resend", rateLimit("otpSend"), otpResendRoute); // reuse otpSend limiter
 
@@ -356,7 +350,7 @@ app.use("/api/auth/verify-otp", rateLimit("otpVerify"), authVerifyOtpRoute);
 
 app.use("/api/auth/logout", rateLimit("logout"), authLogoutRoute);
 
-app.use("/api/auth/me", rateLimit("authMe"), authMeRoute);
+app.use("/api/auth", rateLimit("authMe"), authMeRoute);
 
 app.use("/api/otp/init", rateLimit("otpInit"), otpInitRoute);
 

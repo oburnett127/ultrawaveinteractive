@@ -15,7 +15,7 @@ function generateOtp() {
   return Math.floor(100000 + Math.random() * 900000).toString();
 }
 
-async function sendOtpEmail(email, recaptchaToken) {
+async function sendOtpEmail(email, recaptchaToken, otp) {
   try {
     console.log("sendOtpEmail called");
 
@@ -50,20 +50,6 @@ async function sendOtpEmail(email, recaptchaToken) {
       err.status = 404;
       throw err;
     }
-
-    // ----------------------------------------
-    // Generate OTP
-    // ----------------------------------------
-    const otp = generateOtp();
-
-    await prisma.user.update({
-      where: { email },
-      data: {
-        otpCode: otp,
-        otpExpiresAt: new Date(Date.now() + 5 * 60 * 1000),
-        otpVerified: false,
-      },
-    });
 
     // ----------------------------------------
     // Send email
@@ -119,6 +105,8 @@ router.post("/", async (req, res) => {
     if (!nonce) {
       return res.status(400).json({ error: "Nonce missing." });
     }
+
+console.log("recaptchaTokenOnBackend=",recaptchaToken);
 
 console.log("otpSend route line 1");
 
@@ -178,12 +166,13 @@ console.log("otpSend route line 3");
     // ----------------------------------------
     // ✅ Send email
     // ----------------------------------------
-    await sendOtpEmail(session.email, otp);
+    await sendOtpEmail(session.email, recaptchaToken, otp);
 
     // ----------------------------------------
     // ✅ Update session safely (DO NOT overwrite)
     // ----------------------------------------
     session.codeHash = otpHash;
+    const now = Date.now();
     session.lastSentAt = now;
 
 console.log("otpSend route line 4");

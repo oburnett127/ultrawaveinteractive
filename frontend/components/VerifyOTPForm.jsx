@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 
 export default function VerifyOTPForm() {
@@ -16,9 +16,15 @@ export default function VerifyOTPForm() {
 
   const backendUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
 
+  const hasRun = useRef(false);
+
   useEffect(() => {
     async function initAndSend() {
       try {
+        if (hasRun.current) return;
+        
+        hasRun.current = true;
+
         const res = await fetch(`${backendUrl}/otp/init`, {
           method: "POST",
           credentials: "include",

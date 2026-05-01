@@ -4,7 +4,7 @@ const requireAuth = require("../middleware/requireAuth.cjs");
 
 const router = express.Router();
 
-router.get("/", requireAuth, async (req, res) => {
+router.get("/me", requireAuth, async (req, res) => {
   return res.json({
     ok: true,
     user: {
