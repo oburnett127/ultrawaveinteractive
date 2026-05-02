@@ -8,8 +8,9 @@ const prisma = require("../lib/prisma.cjs");
 const verifyRecaptchaToken = require("../lib/verifyRecaptchaToken.cjs");
 const { getTransporter } = require("../lib/mailerOtp.cjs");
 const { hashOtp } = require("../lib/otp.cjs");
+const OTP_SESSION_TTL_SECONDS = 10 * 60;
+const OTP_CODE_TTL_SECONDS = 5 * 60;
 const RESEND_COOLDOWN_SECONDS = 30;
-const OTP_TTL_SECONDS = 600;
 
 function generateOtp() {
   return Math.floor(100000 + Math.random() * 900000).toString();
@@ -26,17 +27,6 @@ async function sendOtpEmail(email, recaptchaToken, otp) {
     }
 
     email = sanitizeEmail(email);
-
-    // ----------------------------------------
-    // reCAPTCHA
-    // ----------------------------------------
-    const recaptcha = await verifyRecaptchaToken(recaptchaToken, "otp");
-
-    if (!recaptcha.success) {
-      const err = new Error("Failed reCAPTCHA.");
-      err.status = 400;
-      throw err;
-    }
 
     // ----------------------------------------
     // Find user
@@ -84,6 +74,11 @@ async function sendOtpEmail(email, recaptchaToken, otp) {
 
 router.post("/", async (req, res) => {
   try {
+
+    console.log("ROUTE:", req.method, req.originalUrl);
+    console.log("RAW COOKIE HEADER:", req.headers.cookie);
+    console.log("PARSED COOKIES:", req.cookies);
+
     console.log("otpSend ROUTE HIT!!!");
 
     const redis = await getRedis();
@@ -106,7 +101,7 @@ router.post("/", async (req, res) => {
       return res.status(400).json({ error: "Nonce missing." });
     }
 
-console.log("recaptchaTokenOnBackend=",recaptchaToken);
+//console.log("recaptchaTokenOnBackend=",recaptchaToken);
 
 console.log("otpSend route line 1");
 
@@ -158,6 +153,17 @@ console.log("otpSend route line 1");
 console.log("otpSend route line 3");
 
     // ----------------------------------------
+    // reCAPTCHA
+    // ----------------------------------------
+    const recaptcha = await verifyRecaptchaToken(recaptchaToken, "otp");
+
+    if (!recaptcha.success) {
+      const err = new Error("Failed reCAPTCHA.");
+      err.status = 400;
+      throw err;
+    }
+
+    // ----------------------------------------
     // ✅ Generate OTP (server-side)
     // ----------------------------------------
     const otp = generateOtp();
@@ -173,12 +179,15 @@ console.log("otpSend route line 3");
     // ----------------------------------------
     session.codeHash = otpHash;
     const now = Date.now();
+    session.codeExpiresAt = now + (OTP_CODE_TTL_SECONDS * 1000);
     session.lastSentAt = now;
+    session.otpVerified = false;
+    session.attempts = 0;
 
 console.log("otpSend route line 4");
 
     await redis.set(sessionKey, JSON.stringify(session), {
-      EX: OTP_TTL_SECONDS,
+      EX: OTP_SESSION_TTL_SECONDS,
     });
 
     console.log("otpSend route finished successfully");

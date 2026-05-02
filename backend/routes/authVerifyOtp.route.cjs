@@ -1,104 +1,128 @@
-//new version
 const express = require("express");
-const { getRedis } = require("../lib/redis.cjs");
-const { compareOtp, generateSid } = require("../lib/otp.cjs");
-const { setAuthCookie, clearPreAuthCookie } = require("../lib/authCookies.cjs");
-const { saveAuthSession } = require("../lib/authSession.cjs");
-const prisma = require("../lib/prisma.cjs");
-
 const router = express.Router();
+
+const { getRedis } = require("../lib/redis.cjs");
+const { compareOtp } = require("../lib/otp.cjs");
+const { hash, getClientIp, getUserAgent } = require("../utils/security.cjs");
+const logger = require("../lib/logger.cjs");
+
+const OTP_SESSION_TTL_SECONDS = 10 * 60;
+const AUTH_SESSION_TTL_SECONDS = 7 * 24 * 60 * 60;
+const MAX_OTP_ATTEMPTS = 5;
 
 router.post("/", async (req, res) => {
   try {
+    console.log("ROUTE:", req.method, req.originalUrl);
+    console.log("RAW COOKIE HEADER:", req.headers.cookie);
+    console.log("PARSED COOKIES:", req.cookies);
+
+    const redis = await getRedis();
+    const sessionId = req.cookies.otp_session;
+
+    if (!sessionId) {
+      return res.status(401).json({ error: "OTP session missing." });
+    }
+
     const code = String(req.body.code || "").trim();
 
     if (!/^\d{6}$/.test(code)) {
-      return res.status(400).json({
-        error: "Enter a valid 6-digit code.",
+      return res.status(400).json({ error: "Enter the 6-digit code." });
+    }
+
+    const sessionKey = `otpSession:${sessionId}`;
+    const raw = await redis.get(sessionKey);
+
+    if (!raw) {
+      return res.status(401).json({ error: "OTP session expired." });
+    }
+
+    const session = JSON.parse(raw);
+
+    const currentIpHash = hash(getClientIp(req));
+    const currentUaHash = hash(getUserAgent(req));
+
+    if (session.ipHash !== currentIpHash || session.uaHash !== currentUaHash) {
+      await redis.del(sessionKey);
+      return res.status(403).json({
+        error: "Security check failed. Please sign in again.",
       });
     }
 
-    const preAuthSid = req.cookies.otp_session;
-
-    if (!preAuthSid) {
-      return res.status(400).json({ error: "OTP session missing." });
-    }
-
-    if (!code) {
-      return res.status(400).json({ error: "OTP code required." });
-    }
-
-    const redis = await getRedis();
-    const key = `otpSession:${preAuthSid}`;
-    const raw = await redis.get(key);
-
-    if (!raw) {
-      return res.status(400).json({ error: "OTP session expired." });
-    }
-
-    const otpSession = JSON.parse(raw);
-
-    if (otpSession.used) {
-      await redis.del(key);
-      return res.status(400).json({ error: "OTP already used." });
-    }
-
-    if (otpSession.attempts >= otpSession.maxAttempts) {
-      await redis.del(key);
-      return res.status(429).json({ error: "Too many invalid attempts." });
-    }
-
-    const matches = await compareOtp(code, otpSession.codeHash);
-
-    if (!matches) {
-      otpSession.attempts += 1;
-
-      await redis.set(key, JSON.stringify(otpSession), { EX: 10 * 60 });
-
-      return res.status(401).json({ error: "Invalid code." });
-    }
-
-    const user = await prisma.user.findUnique({
-      where: { id: otpSession.userId },
-      select: {
-        id: true,
-        email: true,
-        isAdmin: true,
-        isActive: true,
-      },
+    console.log("VERIFY SESSION DATA:", {
+      hasCodeHash: Boolean(session.codeHash),
+      codeExpiresAt: session.codeExpiresAt,
+      otpVerified: session.otpVerified,
+      attempts: session.attempts,
+      lastSentAt: session.lastSentAt,
     });
 
-    if (!user || !user.isActive) {
-      await redis.del(key);
-      clearPreAuthCookie(res);
-      return res.status(401).json({ error: "User not allowed." });
+    if (!session.codeHash || !session.codeExpiresAt) {
+      return res.status(400).json({
+        error: "No OTP code is active. Please request a new code.",
+      });
     }
 
-    const authSid = generateSid(32);
+    if (Date.now() > session.codeExpiresAt) {
+      session.codeHash = null;
+      session.codeExpiresAt = null;
 
-    await saveAuthSession(authSid, {
-      userId: user.id,
-      email: user.email,
-      isAdmin: user.isAdmin,
-      createdAt: Date.now(),
+      await redis.set(sessionKey, JSON.stringify(session), {
+        EX: OTP_SESSION_TTL_SECONDS,
+      });
+
+      return res.status(400).json({
+        error: "OTP expired. Please request a new code.",
+      });
+    }
+
+    session.attempts = Number(session.attempts || 0) + 1;
+
+    if (session.attempts > MAX_OTP_ATTEMPTS) {
+      await redis.del(sessionKey);
+
+      return res.status(429).json({
+        error: "Too many invalid attempts. Please sign in again.",
+      });
+    }
+
+    const valid = await compareOtp(code, session.codeHash);
+
+    if (!valid) {
+      await redis.set(sessionKey, JSON.stringify(session), {
+        EX: OTP_SESSION_TTL_SECONDS,
+      });
+
+      return res.status(400).json({
+        error: "Invalid OTP code.",
+      });
+    }
+
+    // ✅ Important: same session becomes authenticated.
+    session.otpVerified = true;
+    session.codeHash = null;
+    session.codeExpiresAt = null;
+    session.attempts = 0;
+    session.verifiedAt = Date.now();
+
+    await redis.set(sessionKey, JSON.stringify(session), {
+      EX: AUTH_SESSION_TTL_SECONDS,
     });
 
-    await redis.del(key);
+    // ❌ Do NOT clear the otp_session cookie here.
+    // ❌ Do NOT call clearPreAuthCookie here.
+    // ❌ Do NOT replace the cookie unless you absolutely need to.
 
-    setAuthCookie(res, authSid);
-    clearPreAuthCookie(res);
+    console.log("VERIFY OTP SUCCESS HEADERS:", res.getHeaders());
 
     return res.json({
       ok: true,
-      user: {
-        id: user.id,
-        email: user.email,
-        isAdmin: user.isAdmin,
-      },
+      message: "OTP verified.",
     });
   } catch (err) {
-    console.error("verify otp error:", err);
-    return res.status(500).json({ error: "Server error." });
+    logger.error("[auth/verify-otp] error:", err);
+    return res.status(500).json({
+      error: "Failed to verify OTP.",
+    });
   }
 });
 

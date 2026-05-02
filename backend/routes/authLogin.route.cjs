@@ -12,6 +12,11 @@ const OTP_SESSION_TTL_SECONDS = 10 * 60;
 
 router.post("/", async (req, res) => {
   try {
+
+    console.log("ROUTE:", req.method, req.originalUrl);
+    console.log("RAW COOKIE HEADER:", req.headers.cookie);
+    console.log("PARSED COOKIES:", req.cookies);
+
     console.log("authLogin ROUTE HIT!!!");
 
     const email = String(req.body.email || "").trim().toLowerCase();

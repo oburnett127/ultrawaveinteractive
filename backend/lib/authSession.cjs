@@ -1,5 +1,6 @@
 //new version
 const { getRedis } = require("./redis.cjs");
+const { hash, getClientIp, getUserAgent } = require("../utils/security.cjs");
 
 const AUTH_SESSION_TTL_SECONDS = 7 * 24 * 60 * 60;
 
@@ -13,18 +14,45 @@ async function saveAuthSession(sessionId, payload) {
   );
 }
 
-async function getAuthSession(sessionId) {
+async function getAuthSession(sessionId, req = null) {
   if (!sessionId) return null;
 
   const redis = await getRedis();
-  const raw = await redis.get(`sess:${sessionId}`);
+
+  // IMPORTANT: use the same key your OTP flow uses
+  const raw = await redis.get(`otpSession:${sessionId}`);
+
   if (!raw) return null;
 
+  let session;
+
   try {
-    return JSON.parse(raw);
+    session = JSON.parse(raw);
   } catch {
     return null;
   }
+
+  // User is not fully authenticated until OTP succeeds
+  if (!session.otpVerified) {
+    return null;
+  }
+
+  // Optional but recommended: enforce IP/UA binding
+  if (req) {
+    const currentIpHash = hash(getClientIp(req));
+    const currentUaHash = hash(getUserAgent(req));
+
+    if (session.ipHash !== currentIpHash || session.uaHash !== currentUaHash) {
+      return null;
+    }
+  }
+
+  return {
+    userId: session.userId,
+    email: session.email,
+    isAdmin: Boolean(session.isAdmin),
+    verifiedAt: session.verifiedAt,
+  };
 }
 
 async function deleteAuthSession(sessionId) {

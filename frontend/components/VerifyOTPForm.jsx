@@ -19,32 +19,6 @@ export default function VerifyOTPForm() {
   const hasRun = useRef(false);
 
   useEffect(() => {
-    async function initAndSend() {
-      try {
-        if (hasRun.current) return;
-        
-        hasRun.current = true;
-
-        const res = await fetch('api/otp/init', {
-          method: "POST",
-          credentials: "include",
-        });
-
-        const data = await res.json();
-
-        if (!res.ok || !data?.nonce) {
-          throw new Error(data.error || "Failed to initialize OTP");
-        }
-
-        setNonce(data.nonce);
-
-        // ✅ immediately send OTP AFTER nonce is ready
-        await sendOtpWithNonce(data.nonce);
-      } catch (err) {
-        console.error("OTP init error:", err);
-        setError(err.message || "Failed to initialize OTP.");
-      }
-    }
 
     // helper to avoid stale state issue
     async function sendOtpWithNonce(nonceValue) {
@@ -92,6 +66,33 @@ export default function VerifyOTPForm() {
         setError(err.message || "Failed to send OTP.");
       } finally {
         setSending(false);
+      }
+    }
+
+    async function initAndSend() {
+      try {
+        if (hasRun.current) return;
+        
+        hasRun.current = true;
+
+        const res = await fetch('api/otp/init', {
+          method: "POST",
+          credentials: "include",
+        });
+
+        const data = await res.json();
+
+        if (!res.ok || !data?.nonce) {
+          throw new Error(data.error || "Failed to initialize OTP");
+        }
+
+        setNonce(data.nonce);
+
+        // ✅ immediately send OTP AFTER nonce is ready
+        await sendOtpWithNonce(data.nonce);
+      } catch (err) {
+        console.error("OTP init error:", err);
+        setError(err.message || "Failed to initialize OTP.");
       }
     }
 

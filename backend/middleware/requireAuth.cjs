@@ -3,11 +3,13 @@ const { getAuthSession } = require("../lib/authSession.cjs");
 async function requireAuth(req, res, next) {
   try {
     const sid = req.cookies.otp_session;
+
     if (!sid) {
       return res.status(401).json({ error: "Unauthorized" });
     }
 
-    const session = await getAuthSession(sid);
+    const session = await getAuthSession(sid, req);
+
     if (!session) {
       return res.status(401).json({ error: "Unauthorized" });
     }
@@ -16,7 +18,7 @@ async function requireAuth(req, res, next) {
     next();
   } catch (err) {
     console.error("requireAuth error:", err);
-    res.status(500).json({ error: "Server error" });
+    return res.status(500).json({ error: "Server error" });
   }
 }
 

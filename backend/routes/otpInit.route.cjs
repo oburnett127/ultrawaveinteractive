@@ -8,6 +8,11 @@ const NONCE_TTL_SECONDS = 120;
 
 router.post("/", async (req, res) => {
   try {
+
+    console.log("ROUTE:", req.method, req.originalUrl);
+    console.log("RAW COOKIE HEADER:", req.headers.cookie);
+    console.log("PARSED COOKIES:", req.cookies);
+
     const redis = await getRedis();
 
     const sessionId = req.cookies.otp_session;
