@@ -4,7 +4,7 @@ const { getRedis } = require("../lib/redis.cjs");
 
 //routes/auth/status.cjs
 
-router.post("/", async (req, res) => {
+router.get("/", async (req, res) => {
   try {
     const redis = await getRedis();
 

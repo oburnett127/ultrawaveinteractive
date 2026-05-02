@@ -31,15 +31,15 @@ export const metadata = {
    Server-side data fetch
 ---------------------------------- */
 async function getPosts() {
-  const backendUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
+  // const backendUrl = "/api";
 
-  if (!backendUrl) {
-    //logger.error("BACKEND_API_URL is not defined");
-    return [];
-  }
+  // if (!backendUrl) {
+  //   //logger.error("BACKEND_API_URL is not defined");
+  //   return [];
+  // }
 
   try {
-    const res = await fetch(`${backendUrl}/list`, {
+    const res = await fetch('api/list', {
       credentials: "include",
       cache: "force-cache"
     });

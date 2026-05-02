@@ -14,7 +14,7 @@ export default function VerifyOTPForm() {
   const [cooldown, setCooldown] = useState(0);
   const [nonce, setNonce] = useState(null);
 
-  const backendUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
+  //const backendUrl = "/api";
 
   const hasRun = useRef(false);
 
@@ -25,7 +25,7 @@ export default function VerifyOTPForm() {
         
         hasRun.current = true;
 
-        const res = await fetch(`${backendUrl}/otp/init`, {
+        const res = await fetch('api/otp/init', {
           method: "POST",
           credentials: "include",
         });
@@ -68,7 +68,7 @@ export default function VerifyOTPForm() {
 
         console.log("VerifyOTPForm sendOtpWithNonce, recaptchaToken=", recaptchaToken);
 
-        const res = await fetch(`${backendUrl}/otp/send`, {
+        const res = await fetch('api/otp/send', {
           method: "POST",
           credentials: "include",
           headers: {
@@ -96,7 +96,7 @@ export default function VerifyOTPForm() {
     }
 
     initAndSend();
-  }, [backendUrl]);
+  }, []);
 
   // -----------------------------------------------------
   // Cooldown timer
@@ -122,7 +122,7 @@ export default function VerifyOTPForm() {
     setInfo("");
 
     try {
-      const res = await fetch(`${backendUrl}/auth/verify-otp`, {
+      const res = await fetch('api/auth/verify-otp', {
         method: "POST",
         credentials: "include",
         headers: {
@@ -153,7 +153,7 @@ export default function VerifyOTPForm() {
   // -----------------------------------------------------
   async function handleResend() {
     try {
-      const res = await fetch(`${backendUrl}/otp/init`, {
+      const res = await fetch('api/otp/init', {
         method: "POST",
         credentials: "include",
       });
@@ -197,7 +197,7 @@ export default function VerifyOTPForm() {
         });
       }
 
-      const res = await fetch(`${backendUrl}/otp/send`, {
+      const res = await fetch('api/otp/send', {
         method: "POST",
         credentials: "include",
         headers: {

@@ -103,14 +103,14 @@ export default function ChangePasswordClient() {
     const controller = new AbortController();
     abortControllerRef.current = controller;
 
-    const backendUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
+    // const backendUrl = "/api";
 
-    if (!backendUrl) {
-      throw new Error("NEXT_PUBLIC_API_BASE_URL is missing in client bundle");
-    }
+    // if (!backendUrl) {
+    //   throw new Error("NEXT_PUBLIC_API_BASE_URL is missing in client bundle");
+    // }
 
     try {
-      const res = await fetch(`${backendUrl}/change-password`, {
+      const res = await fetch('api/change-password', {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",

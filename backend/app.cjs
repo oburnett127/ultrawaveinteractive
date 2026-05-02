@@ -47,37 +47,44 @@ app.set("trust proxy", 1);
 // CORS (must be EARLY)
 // --------------------------------------------------
 
-app.use(express.json());
-app.use(cookieParser());
-
 app.use(cors({
-  origin: [
-    "http://localhost:3000",
-    "https://ultrawaveinteractive.com",
-    "https://www.ultrawaveinteractive.com",
-  ],
+  origin: "http://localhost:3000",
   credentials: true,
-  allowedHeaders: [
-    "Content-Type",
-    "Authorization",
-    "X-Requested-With",
-    "x-salesbot-session",
-    "X-Salesbot-Token",
-  ],
-    exposedHeaders: [
-    "X-RateLimit-Source",
-    "X-RateLimit-IP",
-    "X-RateLimit-Name",
-  ],
 }));
+
+//app.use(cookieParser());
+app.use(express.json());
+
+// app.use(cors({
+//   origin: [
+//     "http://localhost:3000",
+//     "https://ultrawaveinteractive.com",
+//     "https://www.ultrawaveinteractive.com",
+//   ],
+//   credentials: true,
+//   allowedHeaders: [
+//     "Content-Type",
+//     "Authorization",
+//     "X-Requested-With",
+//     "x-salesbot-session",
+//     "X-Salesbot-Token",
+//   ],
+//     exposedHeaders: [
+//     "X-RateLimit-Source",
+//     "X-RateLimit-IP",
+//     "X-RateLimit-Name",
+//   ],
+// }));
 
 // --------------------------------------------------
 // Early middleware (ENABLED)
 // --------------------------------------------------
-require("./lib/cloudflareNormalize.cjs")(app);
-require("./lib/cookies.cjs")(app);
-require("./lib/cspNonce.cjs")(app);
-require("./lib/csp.cjs")(app);
+//require("./lib/cloudflareNormalize.cjs")(app);
+//require("./lib/cookies.cjs")(app);
+//require("./lib/cspNonce.cjs")(app);
+//require("./lib/csp.cjs")(app);
+
+app.use(cookieParser());
 
 // --------------------------------------------------
 // Helpers

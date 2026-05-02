@@ -34,7 +34,7 @@ export default async function BlogListPage() {
     logger.warn("⚠️ Backend URL missing — rendering empty blog list");
   } else {
     try {
-      const res = await fetch(`${backendUrl}/blog/list`, {
+      const res = await fetch('api/blog/list', {
         credentials: "include",
         next: { revalidate: 60 },
       });

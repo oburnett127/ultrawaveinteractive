@@ -88,11 +88,11 @@ const ContactForm = () => {
 
     setStatus({ sending: true, msg: "", err: "" });
 
-    const backendUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
+    // const backendUrl = "/api";
 
-    if (!backendUrl) {
-      throw new Error("NEXT_PUBLIC_API_BASE_URL is missing in client bundle");
-    }
+    // if (!backendUrl) {
+    //   throw new Error("NEXT_PUBLIC_API_BASE_URL is missing in client bundle");
+    // }
 
     let recaptchaToken;
     try {
@@ -118,7 +118,7 @@ const ContactForm = () => {
     try {
       for (let attempt = 1; attempt <= 2; attempt++) {
         try {
-          res = await fetch(`${backendUrl}/contact`, {
+          res = await fetch('api/contact', {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             credentials: "include",

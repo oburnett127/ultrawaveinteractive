@@ -15,8 +15,8 @@ export default function SignInForm() {
   const [err, setErr] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-
-  const backendUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
+  
+  //const backendUrl = "/api";
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -50,7 +50,7 @@ export default function SignInForm() {
         });
       }
 
-      const res = await fetch(`${backendUrl}/auth/login`, {
+      const res = await fetch('/api/auth/login', {
         method: "POST",
         credentials: "include",
         headers: {

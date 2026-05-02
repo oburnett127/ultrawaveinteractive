@@ -68,7 +68,7 @@ export default function SalesChatbot() {
 
     const nonce = await solvePuzzle(seed);
 
-    const initRes = await fetch(`${backendUrl}/salesbot/init`, {
+    const initRes = await fetch('api/salesbot/init', {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -99,11 +99,11 @@ export default function SalesChatbot() {
   const sendMessage = useCallback(async () => {
     if (!input.trim() || isLoading) return;
 
-    const backendUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
+    //const backendUrl = "/api";
 
-    if (!backendUrl) {
-      throw new Error("NEXT_PUBLIC_API_BASE_URL is missing");
-    }
+    // if (!backendUrl) {
+    //   throw new Error("NEXT_PUBLIC_API_BASE_URL is missing");
+    // }
 
     const userMessage = input.trim();
 
@@ -123,7 +123,7 @@ export default function SalesChatbot() {
 
       const token = await getSalesbotToken(backendUrl, sessionId);
 
-      const res = await fetch(`${backendUrl}/salesbot`, {
+      const res = await fetch('api/salesbot', {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

@@ -12,8 +12,8 @@ export default function Protected({ children }) {
     async function checkAuth() {
       try {
         const res = await fetch(
-          `${process.env.NEXT_PUBLIC_API_BASE_URL}/auth/me`, {
-          method: "POST",
+          `${"/api"}/auth/me`, {
+          method: "GET",
           credentials: "include",
         });
 

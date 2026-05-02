@@ -1,18 +1,19 @@
-//new version
 const express = require("express");
 const prisma = require("../lib/prisma.cjs");
 const { comparePassword } = require("../lib/passwords.cjs");
-const { generateOtp, hashOtp, generateSid } = require("../lib/otp.cjs");
+const { generateSid } = require("../lib/otp.cjs");
 const { getRedis } = require("../lib/redis.cjs");
 const { setPreAuthCookie } = require("../lib/authCookies.cjs");
-// const { verifyRecaptcha } = require("../lib/recaptcha.cjs");
-// const { sendOtpEmail } = require("../lib/mailer.cjs");
+const { hash, getClientIp, getUserAgent } = require("../utils/security.cjs");
 
 const router = express.Router();
-const OTP_TTL_SECONDS = 10 * 60;
+
+const OTP_SESSION_TTL_SECONDS = 10 * 60;
 
 router.post("/", async (req, res) => {
   try {
+    console.log("authLogin ROUTE HIT!!!");
+
     const email = String(req.body.email || "").trim().toLowerCase();
     const password = String(req.body.password || "");
 
@@ -28,38 +29,37 @@ router.post("/", async (req, res) => {
       return res.status(401).json({ error: "Invalid email or password." });
     }
 
-    const ok = await comparePassword(password, user.passwordHash);
-    if (!ok) {
+    const passwordOk = await comparePassword(password, user.passwordHash);
+
+    if (!passwordOk) {
       return res.status(401).json({ error: "Invalid email or password." });
     }
 
     const redis = await getRedis();
-
     const preAuthSid = generateSid(24);
-    const otp = generateOtp();
-    const otpHash = await hashOtp(otp);
 
     const payload = {
       userId: user.id,
       email: user.email,
-      codeHash: otpHash,
+      isAdmin: user.isAdmin,
+      ipHash: hash(getClientIp(req)),
+      uaHash: hash(getUserAgent(req)),
+      otpVerified: false,
+      codeHash: null,
+      codeExpiresAt: null,
       attempts: 0,
       maxAttempts: 5,
-      used: false,
       createdAt: Date.now(),
-      lastSentAt: Date.now(),
+      lastSentAt: 0,
     };
 
-    await redis.set(
-      `otpSession:${preAuthSid}`,
-      JSON.stringify(payload),
-      { EX: OTP_TTL_SECONDS }
-    );
-
-    // await sendOtpEmail(user.email, otp);
-    console.log("OTP for dev:", otp);
+    await redis.set(`otpSession:${preAuthSid}`, JSON.stringify(payload), {
+      EX: OTP_SESSION_TTL_SECONDS,
+    });
 
     setPreAuthCookie(res, preAuthSid);
+
+    console.log("HEADERS BEFORE SEND:", res.getHeaders());
 
     return res.json({
       ok: true,

@@ -24,10 +24,10 @@ export default function Header() {
 
     async function fetchAuth() {
       try {
-        const backendUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
+        // const backendUrl = "/api";
 
-        const res = await fetch(`${backendUrl}/auth/status`, {
-          method: "POST",
+        const res = await fetch('api/auth/status', {
+          method: "GET",
           credentials: "include",
         });
 

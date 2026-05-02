@@ -41,7 +41,7 @@ export default function RegisterForm() {
     setErrorMsg("");
 
     // 🔒 Read env var ONLY here
-    const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL;
+    const API_BASE = "/api";
 
     if (!API_BASE) {
       //logger.error("NEXT_PUBLIC_API_BASE_URL is missing in client bundle");

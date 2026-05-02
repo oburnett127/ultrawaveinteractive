@@ -79,11 +79,11 @@ export default function SquarePaymentPage() {
     setLoading(true);
     setMessage("");
 
-    const backendUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
+    //const backendUrl = "/api";
 
-    if (!backendUrl) {
-      throw new Error("NEXT_PUBLIC_API_BASE_URL is missing in client bundle");
-    }
+    // if (!backendUrl) {
+    //   throw new Error("NEXT_PUBLIC_API_BASE_URL is missing in client bundle");
+    // }
 
     try {
       const cleanedAmount = amount.trim();
