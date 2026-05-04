@@ -1,14 +1,43 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Protected from "./Protected.jsx";
 import BusinessCard from "./BusinessCard.jsx";
 
-export default function SquarePaymentPage() {
+export default function SquarePaymentForm() {
 
-  const { data: session, status } = useSession();
+  const [user, setUser] = useState(null);
+
+  useEffect(() => {
+    async function loadUser() {
+      const res = await fetch("/api/auth/me", {
+        method: "POST",
+        credentials: "include",
+      });
+
+      if (!res.ok) {
+        window.location.href = "/signin";
+        return;
+      }
+
+      const data = await res.json();
+      setUser(data.user);
+    }
+
+    loadUser();
+  }, []);
+
+  if (!user) return <div>Loading...</div>;
+
+  return (
+    <div>
+      Payment page for {user.email}
+    </div>
+  );
+}
+//---------------------------------------------------
+
   const router = useRouter();
 
   const paymentsRef = useRef(null);
@@ -79,8 +108,6 @@ export default function SquarePaymentPage() {
     setLoading(true);
     setMessage("");
 
-    //const backendUrl = "/api";
-
     // if (!backendUrl) {
     //   throw new Error("NEXT_PUBLIC_API_BASE_URL is missing in client bundle");
     // }
@@ -108,7 +135,7 @@ export default function SquarePaymentPage() {
 
       const timeout = setTimeout(() => controller.abort(), 10000);
 
-      const res = await fetch(`${backendUrl}/payment/charge`, {
+      const res = await fetch(`${backendUrl}/payment`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
@@ -187,4 +214,3 @@ export default function SquarePaymentPage() {
       </main>
     </Protected>
   );
-}

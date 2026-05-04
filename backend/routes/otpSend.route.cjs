@@ -11,65 +11,10 @@ const { hashOtp } = require("../lib/otp.cjs");
 const OTP_SESSION_TTL_SECONDS = 10 * 60;
 const OTP_CODE_TTL_SECONDS = 5 * 60;
 const RESEND_COOLDOWN_SECONDS = 30;
+const { sendOtpEmail } = require("../lib/sendOtpEmail.cjs");
 
 function generateOtp() {
   return Math.floor(100000 + Math.random() * 900000).toString();
-}
-
-async function sendOtpEmail(email, recaptchaToken, otp) {
-  try {
-    console.log("sendOtpEmail called");
-
-    if (!email) {
-      const err = new Error("Email is required.");
-      err.status = 400;
-      throw err;
-    }
-
-    email = sanitizeEmail(email);
-
-    // ----------------------------------------
-    // Find user
-    // ----------------------------------------
-    const user = await prisma.user.findUnique({
-      where: { email },
-    });
-
-    if (!user) {
-      const err = new Error("No user found with that email.");
-      err.status = 404;
-      throw err;
-    }
-
-    // ----------------------------------------
-    // Send email
-    // ----------------------------------------
-    const transporter = await getTransporter();
-
-    await transporter.sendMail({
-      to: email,
-      from: process.env.EMAIL_FROM,
-      subject: "Your Ultrawave Interactive OTP Code",
-      text: `Your OTP code is: ${otp}\n\nIt expires in 5 minutes.`,
-    });
-
-    return { ok: true };
-
-    console.log("sendOtpEmail successful");
-
-  } catch (err) {
-    console.log("sendOtpEmail error occurred");
-    
-    console.error("OTP SEND ERROR:", err);
-
-    // Preserve status if already set
-    if (!err.status) {
-      err.status = 500;
-      err.message = "Server error sending OTP.";
-    }
-
-    throw err;
-  }
 }
 
 router.post("/", async (req, res) => {
@@ -172,7 +117,7 @@ console.log("otpSend route line 3");
     // ----------------------------------------
     // ✅ Send email
     // ----------------------------------------
-    await sendOtpEmail(session.email, recaptchaToken, otp);
+    await sendOtpEmail(session.email, otp);
 
     // ----------------------------------------
     // ✅ Update session safely (DO NOT overwrite)

@@ -40,7 +40,7 @@ function uuid() {
 }
 
 // --- POST /api/payment/charge ---
-router.post("/charge", requireOtpVerified, async function(req, res) {
+router.post("/", requireOtpVerified, async function(req, res) {
   const startTime = Date.now();
 
   if (req.method !== "POST") {
@@ -64,7 +64,7 @@ router.post("/charge", requireOtpVerified, async function(req, res) {
     }
 
     const accessToken = process.env.SQUARE_ACCESS_TOKEN;
-    const version = process.env.SQUARE_VERSION || "2025-01-01";
+    const version = process.env.SQUARE_VERSION || "2026-01-22";
     if (!accessToken) {
       logger.error("[PaymentRoute] ❌ Missing SQUARE_ACCESS_TOKEN.");
       return res.status(500).json({ ok: false, error: "Payment service misconfigured." });
