@@ -140,6 +140,9 @@ export default function VerifyOTPForm() {
         throw new Error(data.error || "OTP verification failed");
       }
 
+      // Tell Header to re-check /api/auth/me
+      window.dispatchEvent(new Event("auth-changed"));
+
       // ✅ User is now fully authenticated
       router.push("/dashboard");
     } catch (err) {

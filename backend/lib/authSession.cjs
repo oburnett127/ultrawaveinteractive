@@ -22,18 +22,23 @@ async function getAuthSession(sessionId, req = null) {
   // IMPORTANT: use the same key your OTP flow uses
   const raw = await redis.get(`otpSession:${sessionId}`);
 
-  if (!raw) return null;
+  if (!raw) {
+    console.log("The session could not be found in redis.");
+    return null;
+  }
 
   let session;
 
   try {
     session = JSON.parse(raw);
   } catch {
+    console.log("Session could not be parsed");
     return null;
   }
 
   // User is not fully authenticated until OTP succeeds
   if (!session.otpVerified) {
+    console.log("returning 401, otp was not verified");
     return null;
   }
 
@@ -43,6 +48,7 @@ async function getAuthSession(sessionId, req = null) {
     const currentUaHash = hash(getUserAgent(req));
 
     if (session.ipHash !== currentIpHash || session.uaHash !== currentUaHash) {
+      console.log("ipHashes not equal or ua hashes not equal");
       return null;
     }
   }
@@ -59,7 +65,7 @@ async function deleteAuthSession(sessionId) {
   if (!sessionId) return;
 
   const redis = await getRedis();
-  await redis.del(`sess:${sessionId}`);
+  await redis.del(`otpSession:${sessionId}`);
 }
 
 module.exports = {

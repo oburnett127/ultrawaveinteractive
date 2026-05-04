@@ -1,17 +1,40 @@
-//new version
+// /routes/authLogout.route.cjs
+
 const express = require("express");
-const requireAuth = require("../middleware/requireAuth.cjs");
+const { getRedis } = require("../lib/redis.cjs");
 
 const router = express.Router();
 
-router.get("/", requireAuth, async (req, res) => {
-  return res.json({
+function getAuthCookieOptions() {
+  const isProduction = process.env.NODE_ENV === "production";
+
+  return {
+    httpOnly: true,
+    secure: isProduction,
+    sameSite: isProduction ? "none" : "lax",
+    path: "/",
+  };
+}
+
+router.post("/", async (req, res) => {
+  const sessionId = req.cookies?.otp_session;
+
+  try {
+    if (sessionId) {
+      const redis = await getRedis();
+
+      // This must match the Redis key used by getAuthSession()
+      await redis.del(`otpSession:${sessionId}`);
+    }
+  } catch (err) {
+    console.error("Logout Redis cleanup error:", err);
+  }
+
+  res.clearCookie("otp_session", getAuthCookieOptions());
+
+  return res.status(200).json({
     ok: true,
-    user: {
-      id: req.auth.userId,
-      email: req.auth.email,
-      isAdmin: req.auth.isAdmin,
-    },
+    message: "Logged out successfully.",
   });
 });
 

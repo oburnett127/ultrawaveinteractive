@@ -1,23 +1,23 @@
-import styles from "./Dashboard.jsx";
+import styles from "./Dashboard.module.css";
 import { useRouter } from "next/navigation";
 
 export default function Dashboard() {
   const router = useRouter();
 
   return (
-    <div style={styles.container}>
-      <h1 style={styles.heading}>Dashboard</h1>
+    <div className={styles.container}>
+      <h1 className={styles.heading}>Dashboard</h1>
 
-      <div style={styles.buttonContainer}>
+      <div className={styles.buttonContainer}>
         <button
-          style={styles.button}
+          className={styles.button}
           onClick={() => router.replace("/payment")}
         >
           Make Payment
         </button>
 
         <button
-          style={styles.button}
+          className={styles.button}
           onClick={() => router.replace("/account/change-password")}
         >
           Change Password

@@ -79,10 +79,9 @@ app.use(express.json());
 // --------------------------------------------------
 // Early middleware (ENABLED)
 // --------------------------------------------------
-//require("./lib/cloudflareNormalize.cjs")(app);
-//require("./lib/cookies.cjs")(app);
-//require("./lib/cspNonce.cjs")(app);
-//require("./lib/csp.cjs")(app);
+require("./lib/cloudflareNormalize.cjs")(app);
+require("./lib/cspNonce.cjs")(app);
+require("./lib/csp.cjs")(app);
 
 app.use(cookieParser());
 
@@ -357,7 +356,7 @@ app.use("/api/auth/verify-otp", rateLimit("otpVerify"), authVerifyOtpRoute);
 
 app.use("/api/auth/logout", rateLimit("logout"), authLogoutRoute);
 
-app.use("/api/auth", rateLimit("authMe"), authMeRoute);
+app.use("/api/auth/me", rateLimit("authMe"), authMeRoute);
 
 app.use("/api/otp/init", rateLimit("otpInit"), otpInitRoute);
 

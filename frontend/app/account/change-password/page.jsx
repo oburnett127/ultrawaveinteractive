@@ -1,7 +1,4 @@
 //new version
-
-"use client";
-
 import ChangePasswordClient from "./ChangePasswordClient";
 import Protected from "@/components/Protected.jsx";
 

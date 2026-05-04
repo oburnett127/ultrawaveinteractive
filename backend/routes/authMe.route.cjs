@@ -4,7 +4,7 @@ const requireAuth = require("../middleware/requireAuth.cjs");
 
 const router = express.Router();
 
-router.get("/me", requireAuth, async (req, res) => {
+router.get("/", requireAuth, async (req, res) => {
 
   console.log("ROUTE:", req.method, req.originalUrl);
   console.log("RAW COOKIE HEADER:", req.headers.cookie);

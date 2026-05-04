@@ -36,7 +36,7 @@ function cookieOptions() {
 }
 
 function sessionKey(sessionId) {
-  return `otp:sess:${sessionId}`;
+  return `otpSession:${sessionId}`;
 }
 
 function resendKey(sessionId) {

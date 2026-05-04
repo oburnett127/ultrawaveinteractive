@@ -1,85 +1,84 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import styles from "./Header.module.css";
 
 export default function Header() {
+  const router = useRouter();
+
   const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [authChecked, setAuthChecked] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
 
-  // ✅ Toggle hamburger
-  function toggleMenu() {
-    setIsOpen((prev) => !prev);
-  }
+  const checkAuth = useCallback(async () => {
+    try {
+      const res = await fetch("/api/auth/me", {
+        method: "GET",
+        credentials: "include",
+        cache: "no-store",
+      });
 
-  function itemClickAction() {
-    setIsOpen(false);
-  }
-
-  // ✅ Fetch auth status
-  useEffect(() => {
-    let isMounted = true;
-
-    async function fetchAuth() {
-      try {
-        // const backendUrl = "/api";
-
-        const res = await fetch('api/auth/status', {
-          method: "GET",
-          credentials: "include",
-        });
-
-        if (res.status === 401) {
-          setUser(null);
-          setLoading(false);
-          return;
-        }
-
-        if (!res.ok) {
-          if (isMounted) {
-            setUser(null);
-            setLoading(false);
-          }
-          return;
-        }
-
-        const data = await res.json();
-
-        if (isMounted) {
-          setUser(data?.user || null);
-          setLoading(false);
-        }
-      } catch (err) {
-        console.error("Auth check failed:", err);
-        if (isMounted) {
-          setUser(null);
-          setLoading(false);
-        }
+      if (res.status === 401) {
+        setUser(null);
+        setAuthChecked(true);
+        return;
       }
+
+      if (!res.ok) {
+        throw new Error("Auth check failed.");
+      }
+
+      const data = await res.json();
+
+      setUser(data.user || null);
+      setAuthChecked(true);
+    } catch (err) {
+      console.error("Header auth check error:", err);
+      setUser(null);
+      setAuthChecked(true);
     }
-
-    fetchAuth();
-
-    return () => {
-      isMounted = false;
-    };
   }, []);
 
-  // ✅ Logout (backend-driven)
+  useEffect(() => {
+    checkAuth();
+
+    function handleAuthChanged() {
+      checkAuth();
+    }
+
+    window.addEventListener("auth-changed", handleAuthChanged);
+
+    return () => {
+      window.removeEventListener("auth-changed", handleAuthChanged);
+    };
+  }, [checkAuth]);
+
   async function handleLogout() {
     try {
       await fetch("/api/auth/logout", {
         method: "POST",
         credentials: "include",
       });
-
-      setUser(null);
-      window.location.href = "/";
     } catch (err) {
-      console.error("Logout failed:", err);
+      console.error("Logout error:", err);
     }
+
+    setUser(null);
+
+    window.dispatchEvent(new Event("auth-changed"));
+
+    router.replace("/signin");
+  }
+
+   // ✅ Toggle hamburger
+  function toggleMenu() {
+    setIsOpen((prev) => !prev);
+  }
+
+  function itemClickAction() {
+    setIsOpen(false);
   }
 
   return (
@@ -104,7 +103,7 @@ export default function Header() {
         </Link>
 
         {/* ✅ USER EMAIL */}
-        {!loading && user?.email && (
+        {!authChecked && user?.email && (
           <span className={styles.userEmail}>
             {user.email}
           </span>
@@ -124,7 +123,7 @@ export default function Header() {
           </li>
 
           {/* ✅ NOT LOGGED IN */}
-          {!loading && !user && (
+          {authChecked && !user && (
             <>
               <li role="none">
                 <Link
@@ -148,7 +147,7 @@ export default function Header() {
           )}
 
           {/* ✅ LOGGED IN */}
-          {!loading && user && (
+          {authChecked && user && (
             <>
               <li role="none">
                 <button

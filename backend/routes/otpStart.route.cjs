@@ -27,7 +27,7 @@ router.post("/", async (req, res) => {
     // CASE 1: Existing session
     // ----------------------------------------
     if (sessionId) {
-      const sessionRaw = await redis.get(`otp_session:${sessionId}`);
+      const sessionRaw = await redis.get(`otpSession:${sessionId}`);
 
       if (sessionRaw) {
         session = JSON.parse(sessionRaw);
@@ -39,7 +39,7 @@ router.post("/", async (req, res) => {
         }
 
         // ✅ refresh TTL
-        await redis.expire(`otp_session:${sessionId}`, OTP_TTL_SECONDS);
+        await redis.expire(`otpSession:${sessionId}`, OTP_TTL_SECONDS);
 
         // ✅ refresh cookie
         res.cookie("otp_session", sessionId, {
