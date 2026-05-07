@@ -3,7 +3,7 @@ const router = express.Router();
 
 const { getRedis } = require("../lib/redis.cjs");
 const { compareOtp } = require("../lib/otp.cjs");
-const { hash, getClientIp, getUserAgent } = require("../utils/security.cjs");
+const { hash, normalizeIp, getClientIp, getUserAgent } = require("../utils/security.cjs");
 const logger = require("../lib/logger.cjs");
 
 const OTP_SESSION_TTL_SECONDS = 10 * 60;
@@ -38,7 +38,7 @@ router.post("/", async (req, res) => {
 
     const session = JSON.parse(raw);
 
-    const currentIpHash = hash(getClientIp(req));
+    const currentIpHash = hash(normalizeIp(getClientIp(req)));
     const currentUaHash = hash(getUserAgent(req));
 
     if (session.ipHash !== currentIpHash || session.uaHash !== currentUaHash) {

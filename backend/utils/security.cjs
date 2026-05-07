@@ -18,4 +18,16 @@ function getUserAgent(req) {
   return req.headers["user-agent"] || "";
 }
 
-module.exports = { hash, getClientIp, getUserAgent };
+function normalizeIp(ip) {
+  if (!ip) return "";
+
+  if (ip === "::1") return "127.0.0.1";
+
+  if (ip.startsWith("::ffff:")) {
+    return ip.replace("::ffff:", "");
+  }
+
+  return ip;
+}
+
+module.exports = { hash, normalizeIp, getClientIp, getUserAgent };

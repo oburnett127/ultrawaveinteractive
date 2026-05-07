@@ -1,6 +1,7 @@
 const { dayKeyUTC, reserveCents, refundCents } = require("../lib/aiBudget.cjs");
 const { estimateReserveCents } = require("../lib/aiCost.cjs");
 const logger = require("../lib/cloudflareNormalize.cjs");
+const { normalizeIp } = require("../utils/security.cjs");
 
 function getClientIp(req) {
   return req.realIp || req.ip || "unknown";
@@ -26,7 +27,7 @@ function makeAiCostLimiter({ getRedis, isProd }) {
       const enforceIp = ipCap > 0;
       const enforceUser = userCap > 0;
 
-      const ip = getClientIp(req);
+      const ip = normalizeIp(getClientIp(req));
 
       // Optional: if you have auth, set req.user.id earlier in your pipeline.
       const userId = req.user?.id ? String(req.user.id) : null;

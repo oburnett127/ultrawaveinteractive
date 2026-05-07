@@ -3,6 +3,7 @@
 import { useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 
+
 export default function VerifyOTPForm() {
   const router = useRouter();
 
@@ -18,57 +19,56 @@ export default function VerifyOTPForm() {
 
   const hasRun = useRef(false);
 
-  useEffect(() => {
+  // helper to avoid stale state issue
+  async function sendOtpWithNonce(nonceValue) {
+    try {
+      setSending(true);
+      setInfo("Sending code...");
+      setError("");
 
-    // helper to avoid stale state issue
-    async function sendOtpWithNonce(nonceValue) {
-      try {
-        setSending(true);
-        setInfo("Sending code...");
-        setError("");
+      let recaptchaToken = null;
 
-        let recaptchaToken = null;
-
-        if (window.grecaptcha && process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY) {
-          recaptchaToken = await new Promise((resolve, reject) => {
-            window.grecaptcha.ready(() => {
-              window.grecaptcha
-                .execute(process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY, { action: "otp" })
-                .then(resolve)
-                .catch(reject);
-            });
+      if (window.grecaptcha && process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY) {
+        recaptchaToken = await new Promise((resolve, reject) => {
+          window.grecaptcha.ready(() => {
+            window.grecaptcha
+              .execute(process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY, { action: "otp" })
+              .then(resolve)
+              .catch(reject);
           });
-        }
-
-        console.log("VerifyOTPForm sendOtpWithNonce, recaptchaToken=", recaptchaToken);
-
-        const res = await fetch('api/otp/send', {
-          method: "POST",
-          credentials: "include",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            recaptchaToken,
-            nonce: nonceValue, // ✅ use fresh nonce
-          }),
         });
-
-        const data = await res.json().catch(() => ({}));
-
-        if (!res.ok) {
-          throw new Error(data.error || "Failed to send OTP");
-        }
-
-        setInfo("We sent a 6-digit code to your email.");
-        setCooldown(30);
-      } catch (err) {
-        setError(err.message || "Failed to send OTP.");
-      } finally {
-        setSending(false);
       }
-    }
 
+      console.log("VerifyOTPForm sendOtpWithNonce, recaptchaToken=", recaptchaToken);
+
+      const res = await fetch('api/otp/send', {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          recaptchaToken,
+          nonce: nonceValue, // ✅ use fresh nonce
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to send OTP");
+      }
+
+      setInfo("We sent a 6-digit code to your email.");
+      setCooldown(30);
+    } catch (err) {
+      setError(err.message || "Failed to send OTP.");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  useEffect(() => {
     async function initAndSend() {
       try {
         if (hasRun.current) return;

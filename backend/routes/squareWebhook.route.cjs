@@ -8,6 +8,7 @@ const prisma = require("../lib/prisma.cjs");
 const logger = require("../lib/logger.cjs");
 
 const { getRedis } = require("../lib/redis.cjs");
+const { sendReceiptEmail } = require("../lib/sendReceiptEmail.cjs");
 
 // --------------------------------------------------
 // ✅ IMPORTANT
@@ -242,7 +243,8 @@ router.post("/", async (req, res) => {
             "number"
               ? amount_money.amount
               : undefined,
-
+          cardLast4: payment.card_details.card.last_4,
+          cardBrand: payment.card_details.card.card_brand,
           updatedAt: updated_at
             ? new Date(updated_at)
             : undefined,
@@ -252,11 +254,54 @@ router.post("/", async (req, res) => {
       logger.info(
         `[SquareWebhook] DB updated for ${squarePaymentId}`
       );
+
+      const dbPayment =
+        await prisma.payment.findFirst({
+          where: {
+            squarePaymentId,
+          },
+
+          include: {
+            user: true,
+          },
+        });
+
+      if (!dbPayment) {
+        logger.warn(
+          `[SquareWebhook] Payment not found in DB: ${squarePaymentId}`
+        );
+
+        return res.status(200).json({ ok: true });
+      }
+
+      if ( status === "COMPLETED" && !dbPayment.receiptSent ) {
+        try {
+          await sendReceiptEmail({
+            to: dbPayment.user.email,
+            amountCents: dbPayment.amount,
+            paymentId: squarePaymentId,
+            customerName: dbPayment.user.name,
+            cardLast4: dbPayment.cardLast4,
+            cardBrand: dbPayment.cardBrand
+          });
+
+          await prisma.payment.update({
+            where: {
+              id: dbPayment.id,
+            },
+
+            data: {
+              receiptSent: true,
+            },
+          });
+
+          logger.info(`[SquareWebhook] Receipt sent for ${squarePaymentId}`);
+        } catch (err) {
+          logger.error("[SquareWebhook] Receipt email failed:", err);
+        }
+      }
     } catch (err) {
-      logger.error(
-        "[SquareWebhook] DB update failed:",
-        err
-      );
+      logger.error("[SquareWebhook] DB update failed:", err);
 
       // Return 200 so Square doesn't endlessly retry
       return res.status(200).json({

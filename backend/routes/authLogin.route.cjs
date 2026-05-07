@@ -4,7 +4,7 @@ const { comparePassword } = require("../lib/passwords.cjs");
 const { generateSid } = require("../lib/otp.cjs");
 const { getRedis } = require("../lib/redis.cjs");
 const { setPreAuthCookie } = require("../lib/authCookies.cjs");
-const { hash, getClientIp, getUserAgent } = require("../utils/security.cjs");
+const { hash, getClientIp, normalizeIp, getUserAgent } = require("../utils/security.cjs");
 
 const router = express.Router();
 
@@ -47,7 +47,7 @@ router.post("/", async (req, res) => {
       userId: user.id,
       email: user.email,
       isAdmin: user.isAdmin,
-      ipHash: hash(getClientIp(req)),
+      ipHash: hash(normalizeIp(getClientIp(req))),
       uaHash: hash(getUserAgent(req)),
       otpVerified: false,
       codeHash: null,

@@ -1,6 +1,6 @@
 //new version
 const { getRedis } = require("./redis.cjs");
-const { hash, getClientIp, getUserAgent } = require("../utils/security.cjs");
+const { hash, normalizeIp, getClientIp, getUserAgent } = require("../utils/security.cjs");
 
 const AUTH_SESSION_TTL_SECONDS = 7 * 24 * 60 * 60;
 
@@ -44,7 +44,7 @@ async function getAuthSession(sessionId, req = null) {
 
   // Optional but recommended: enforce IP/UA binding
   if (req) {
-    const currentIpHash = hash(getClientIp(req));
+    const currentIpHash = hash(normalizeIp(getClientIp(req)));
     const currentUaHash = hash(getUserAgent(req));
 
     if (session.ipHash !== currentIpHash || session.uaHash !== currentUaHash) {

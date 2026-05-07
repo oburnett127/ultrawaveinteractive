@@ -5,7 +5,6 @@ const router = express.Router();
 const prisma = require("../lib/prisma.cjs");
 const requireAuth = require("../middleware/requireAuth.cjs");
 const { randomUUID } = require("crypto");
-const { sendReceiptEmail } = require("../lib/sendReceiptEmail.cjs");
 
 const { Client, Environment } = require("square");
 
@@ -25,7 +24,7 @@ router.post("/", requireAuth, async (req, res) => {
     // 🔒 Convert to cents safely
     const amountCents = Math.round(parseFloat(amount) * 100);
 
-    if (!amountCents || amountCents < 500 || amountCents > 1000000 || Number.isNaN(amountCents)) {
+    if (!amountCents || amountCents < 100 || amountCents > 1000000 || Number.isNaN(amountCents)) {
       return res.status(400).json({ error: "Invalid amount" });
     }
 

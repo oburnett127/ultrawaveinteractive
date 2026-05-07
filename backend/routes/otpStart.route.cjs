@@ -2,7 +2,7 @@ const express = require("express");
 const router = express.Router();
 const crypto = require("crypto");
 const { getRedis } = require("../lib/redis.cjs"); // adjust path
-const { hash, getClientIp, getUserAgent } = require("../utils/security.cjs");
+const { hash, normalizeIp, getClientIp, getUserAgent } = require("../utils/security.cjs");
 
 const OTP_TTL_SECONDS = 600;
 const NONCE_TTL_SECONDS = 120;
@@ -17,7 +17,7 @@ router.post("/", async (req, res) => {
     let sessionId = req.cookies.otp_session;
     let session;
 
-    const ip = getClientIp(req);
+    const ip = normalizeIp(getClientIp(req));
     const ua = getUserAgent(req);
 
     const ipHash = hash(ip);

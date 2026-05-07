@@ -27,7 +27,7 @@ export default function SquarePaymentForm() {
     async function loadUser() {
       try {
         const res = await fetch("/api/auth/me", {
-          method: "POST",
+          method: "GET",
           credentials: "include",
         });
 
