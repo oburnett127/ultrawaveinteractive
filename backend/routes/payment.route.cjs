@@ -1,161 +1,84 @@
-const crypto = require("crypto");
+// routes/payment.route.cjs
+
 const express = require("express");
-const rateLimit = require("express-rate-limit");
-const prisma = require("../lib/prisma.cjs");
-const requireOtpVerified = require("../guards/requireOtpVerified.cjs");
-const { sanitizeNumberString } = require("../lib/sanitizers.cjs");
-const logger = require("../lib/logger.cjs");
-
 const router = express.Router();
+const prisma = require("../lib/prisma.cjs");
+const requireAuth = require("../middleware/requireAuth.cjs");
+const { randomUUID } = require("crypto");
+const { sendReceiptEmail } = require("../lib/sendReceiptEmail.cjs");
 
-// --- Helper: optional NextAuth session resolution ---
-async function tryGetSession(req, res) {
+const { Client, Environment } = require("square");
+
+const squareClient = new Client({
+  accessToken: process.env.SQUARE_ACCESS_TOKEN,
+  environment: Environment.Production, // change to Sandbox if testing
+});
+
+router.post("/", requireAuth, async (req, res) => {
   try {
-    const { getServerSession } = await import("next-auth/next");
-    const mod = await import("../pages/api/auth/[...nextauth].js");
-    const authOptions = mod.authOptions || mod.default?.authOptions;
-    if (!authOptions) return null;
-    return await getServerSession(req, res, authOptions);
-  } catch {
-    return null;
-  }
-}
+    const { sourceId, amount } = req.body;
 
-// --- Helper: strict USD parser ---
-function parseUsdToCents(amountStr) {
-  if (typeof amountStr !== "string") return null;
-  const cleaned = amountStr.trim();
-  if (!/^\d+(\.\d{1,2})?$/.test(cleaned)) return null;
-  const [dollars, cents = ""] = cleaned.split(".");
-  const c = (cents + "00").slice(0, 2);
-  const result = parseInt(dollars, 10) * 100 + parseInt(c || "0", 10);
-  return Number.isFinite(result) ? result : null;
-}
-
-// --- Helper: safe UUID generator ---
-function uuid() {
-  return crypto.randomUUID
-    ? crypto.randomUUID()
-    : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-}
-
-// --- POST /api/payment/charge ---
-router.post("/", requireOtpVerified, async function(req, res) {
-  const startTime = Date.now();
-
-  if (req.method !== "POST") {
-    return res.status(405).json({ ok: false, error: "Method Not Allowed" });
-  }
-
-  try {
-    const { sourceId, amount, currency, idempotencyKey } = req.body || {};
-
-    // --- 1️⃣ Validate basic input ---
-    if (!sourceId || typeof sourceId !== "string" || sourceId.length < 5) {
-      return res.status(400).json({ ok: false, error: "Invalid or missing sourceId." });
+    if (!sourceId || !amount) {
+      return res.status(400).json({ error: "Missing fields" });
     }
 
-    const cents = parseUsdToCents(sanitizeNumberString(String(amount || "")));
-    if (cents === null || cents <= 0) {
-      return res.status(400).json({ ok: false, error: "Invalid amount format." });
-    }
-    if (cents > 1_000_000) {
-      return res.status(400).json({ ok: false, error: "Maximum allowed amount is $10,000.00." });
-    }
+    // 🔒 Convert to cents safely
+    const amountCents = Math.round(parseFloat(amount) * 100);
 
-    const accessToken = process.env.SQUARE_ACCESS_TOKEN;
-    const version = process.env.SQUARE_VERSION || "2026-01-22";
-    if (!accessToken) {
-      logger.error("[PaymentRoute] ❌ Missing SQUARE_ACCESS_TOKEN.");
-      return res.status(500).json({ ok: false, error: "Payment service misconfigured." });
+    if (!amountCents || amountCents < 500 || amountCents > 1000000 || Number.isNaN(amountCents)) {
+      return res.status(400).json({ error: "Invalid amount" });
     }
 
-    // --- 3️⃣ Prepare Square API request ---
-    const idem = idempotencyKey || uuid();
-    const payload = {
-      idempotency_key: idem,
-      amount_money: { amount: cents, currency: currency || "USD" },
-      source_id: sourceId,
-      location_id: process.env.NEXT_PUBLIC_SQUARE_LOCATION_ID,
-    };
+    // 🔑 Idempotency key
+    const idempotencyKey = randomUUID();
 
-    // --- 4️⃣ Call Square API with timeout ---
-    let squareRes, squareJson;
-    try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 7000);
-
-      squareRes = await fetch("https://connect.squareup.com/v2/payments", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          "Content-Type": "application/json",
-          "Square-Version": version,
+    // Optional: block rapid repeat payments
+    const recent = await prisma.payment.findFirst({
+      where: {
+        userId: req.auth.userId,
+        createdAt: {
+          gte: new Date(Date.now() - 30 * 1000), // last 30 sec
         },
-        body: JSON.stringify(payload),
-        signal: controller.signal,
-      });
-
-      clearTimeout(timeout);
-      squareJson = await squareRes.json();
-    } catch (apiErr) {
-      logger.error("[PaymentRoute] ❌ Square API network error:", apiErr);
-      return res.status(502).json({ ok: false, error: "Payment gateway unavailable." });
-    }
-
-    // --- 5️⃣ Handle Square API errors ---
-    if (!squareRes.ok) {
-      const detail =
-        squareJson?.errors?.[0]?.detail ||
-        squareJson?.errors?.[0]?.code ||
-        "Square charge failed.";
-      logger.error("[PaymentRoute] ❌ Square error:", squareJson);
-      return res.status(squareRes.status).json({ ok: false, error: detail });
-    }
-
-    const sqPayment = squareJson?.payment;
-    if (!sqPayment) {
-      logger.error("[PaymentRoute] ❌ Square response missing payment field:", squareJson);
-      return res.status(502).json({ ok: false, error: "Malformed response from Square." });
-    }
-
-    // --- 6️⃣ Save to DB ---
-    let saved = null;
-    try {
-      saved = await prisma.payment.create({
-        data: {
-          userId,
-          amount: cents,
-          currency: sqPayment.amount_money?.currency || currency || "USD",
-          squarePaymentId: sqPayment.id,
-          idempotencyKey: idem,
-          status: sqPayment.status || "COMPLETED",
-        },
-      });
-    } catch (dbErr) {
-      logger.error("[PaymentRoute] ❌ Failed to save payment:", dbErr);
-    }
-
-    logger.info(
-      `[PaymentRoute] ✅ Payment processed: ${sqPayment.id} (${cents}¢ ${sqPayment.amount_money?.currency}) [${Date.now() - startTime}ms]`
-    );
-
-    return res.status(200).json({
-      ok: true,
-      payment: {
-        id: sqPayment.id,
-        status: sqPayment.status,
-        amount: sqPayment.amount_money?.amount,
-        currency: sqPayment.amount_money?.currency,
       },
-      savedId: saved?.id || null,
     });
+
+    if (recent) {
+      return res.status(429).json({
+        error: "Please wait before making another payment.",
+      });
+    }
+
+    // 💳 Create payment in Square
+    const response = await squareClient.paymentsApi.createPayment({
+      sourceId,
+      idempotencyKey,
+      amountMoney: {
+        amount: amountCents,
+        currency: "USD",
+      },
+    });
+
+    const payment = response.result.payment;
+
+    // 💾 Save in DB
+    await prisma.payment.create({
+      data: {
+        userId: req.auth.userId,
+        amount: amountCents,
+        currency: "USD",
+        squarePaymentId: payment.id,
+        idempotencyKey,
+        status: payment.status,
+      },
+    });
+
+    res.json({ success: true });
+
   } catch (err) {
-    logger.error("[PaymentRoute] ❌ Unhandled payment error:", err);
-    return res.status(500).json({
-      ok: false,
-      error: "Payment server error.",
-      message: process.env.NODE_ENV === "development" ? err.message : undefined,
+    console.error("❌ Payment error:", err);
+
+    res.status(500).json({
+      error: "Payment failed",
     });
   }
 });

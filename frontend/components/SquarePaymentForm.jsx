@@ -6,38 +6,6 @@ import Protected from "./Protected.jsx";
 import BusinessCard from "./BusinessCard.jsx";
 
 export default function SquarePaymentForm() {
-
-  const [user, setUser] = useState(null);
-
-  useEffect(() => {
-    async function loadUser() {
-      const res = await fetch("/api/auth/me", {
-        method: "POST",
-        credentials: "include",
-      });
-
-      if (!res.ok) {
-        window.location.href = "/signin";
-        return;
-      }
-
-      const data = await res.json();
-      setUser(data.user);
-    }
-
-    loadUser();
-  }, []);
-
-  if (!user) return <div>Loading...</div>;
-
-  return (
-    <div>
-      Payment page for {user.email}
-    </div>
-  );
-}
-//---------------------------------------------------
-
   const router = useRouter();
 
   const paymentsRef = useRef(null);
@@ -45,16 +13,44 @@ export default function SquarePaymentForm() {
   const initializedRef = useRef(false);
   const abortControllerRef = useRef(null);
 
+  const [user, setUser] = useState(null);
   const [amount, setAmount] = useState("");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
 
+  const backendUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
+
   // --------------------------------------
-  // 🟦 INIT SQUARE WHEN AUTH + OTP VERIFIED
+  // 🔐 LOAD USER (YOUR CUSTOM AUTH)
   // --------------------------------------
   useEffect(() => {
-    if (status !== "authenticated") return;
-    if (!session?.user?.otpVerified) return;
+    async function loadUser() {
+      try {
+        const res = await fetch("/api/auth/me", {
+          method: "POST",
+          credentials: "include",
+        });
+
+        if (!res.ok) {
+          router.replace("/signin");
+          return;
+        }
+
+        const data = await res.json();
+        setUser(data.user);
+      } catch (err) {
+        router.replace("/signin");
+      }
+    }
+
+    loadUser();
+  }, [router]);
+
+  // --------------------------------------
+  // 🟦 INIT SQUARE AFTER USER IS LOADED
+  // --------------------------------------
+  useEffect(() => {
+    if (!user) return;
 
     let cancelled = false;
 
@@ -89,16 +85,16 @@ export default function SquarePaymentForm() {
         initializedRef.current = true;
         setMessage("");
       } catch (err) {
-        //logger.error("Square init error:", err);
         setMessage("⚠️ Payment system unavailable.");
       }
     }
 
     initSquare();
+
     return () => {
       cancelled = true;
     };
-  }, [status, session]);
+  }, [user]);
 
   // --------------------------------------
   // 💳 HANDLE PAYMENT
@@ -107,10 +103,6 @@ export default function SquarePaymentForm() {
     e.preventDefault();
     setLoading(true);
     setMessage("");
-
-    // if (!backendUrl) {
-    //   throw new Error("NEXT_PUBLIC_API_BASE_URL is missing in client bundle");
-    // }
 
     try {
       const cleanedAmount = amount.trim();
@@ -166,6 +158,14 @@ export default function SquarePaymentForm() {
     }
   }
 
+  // --------------------------------------
+  // ⏳ LOADING STATE
+  // --------------------------------------
+  if (!user) return <div>Loading...</div>;
+
+  // --------------------------------------
+  // ✅ UI
+  // --------------------------------------
   return (
     <Protected>
       <main id="main-content">
@@ -185,7 +185,9 @@ export default function SquarePaymentForm() {
             <label htmlFor="amount">Amount (USD):</label>
             <input
               id="amount"
-              type="text"
+              type="number"
+              step="0.01"
+              min="5"
               placeholder="Amount"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
@@ -214,3 +216,4 @@ export default function SquarePaymentForm() {
       </main>
     </Protected>
   );
+}

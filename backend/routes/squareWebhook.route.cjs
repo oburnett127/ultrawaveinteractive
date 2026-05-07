@@ -1,154 +1,326 @@
 // /routes/squareWebhook.route.cjs
+
 const crypto = require("crypto");
 const express = require("express");
 const router = express.Router();
-const prisma = require("../lib/prisma.cjs"); // adjust path if needed
+
+const prisma = require("../lib/prisma.cjs");
 const logger = require("../lib/logger.cjs");
 
-// ✅ Square webhooks are POSTed as raw bytes — ensure express.raw() is applied in server setup:
-// app.use("/api/square/webhook", express.raw({ type: "*/*" }), squareWebhookRoute);
+const { getRedis } = require("../lib/redis.cjs");
 
-router.post("/square/webhook", async (req, res) => {
+// --------------------------------------------------
+// ✅ IMPORTANT
+// In app.cjs:
+//
+// app.use(
+//   "/api/webhooks/square",
+//   express.raw({ type: "application/json" }),
+//   squareWebhookRoute
+// );
+//
+// MUST be before express.json()
+// --------------------------------------------------
+
+// Safe global defaults
+global.__ACTIVE_WEBHOOKS__ =
+  global.__ACTIVE_WEBHOOKS__ || 0;
+
+router.post("/", async (req, res) => {
   // --------------------------------------------------
-  // 🛑 Graceful shutdown guard (NEW)
+  // 🛑 Graceful shutdown protection
   // --------------------------------------------------
   if (global.__SHUTTING_DOWN__) {
-    // Tell Square to retry later instead of dropping the request
     return res.status(503).send("Server shutting down");
   }
 
-  // Track in-flight webhook processing (NEW)
+  // --------------------------------------------------
+  // 📌 Track inflight processing
+  // --------------------------------------------------
   global.__ACTIVE_WEBHOOKS__++;
 
   try {
-    const sigKey = process.env.SQUARE_WEBHOOK_SIGNATURE_KEY;
-    const sigHdr = req.headers["x-square-hmacsha256"];
-    const rawBody = req.body; // raw Buffer (not parsed JSON)
+    const signatureKey =
+      process.env.SQUARE_WEBHOOK_SIGNATURE_KEY;
 
-    // --- Basic validation before crypto ---
-    if (!sigKey) {
+    // ✅ Correct Square header
+    const signatureHeader =
+      req.headers["x-square-hmacsha256-signature"];
+
+    const rawBody = req.body;
+
+    // --------------------------------------------------
+    // ✅ Validate config/body
+    // --------------------------------------------------
+    if (!signatureKey) {
       logger.error(
-        "[SquareWebhook] ❌ Missing SQUARE_WEBHOOK_SIGNATURE_KEY environment variable."
+        "[SquareWebhook] Missing signature key."
       );
-      return res.status(500).json({ error: "Server misconfiguration" });
+
+      return res
+        .status(500)
+        .json({ error: "Server misconfiguration" });
     }
 
-    if (!sigHdr) {
-      logger.warn("[SquareWebhook] ⚠️ Missing x-square-hmacsha256 header.");
-      return res.status(401).json({ error: "Missing signature header" });
+    if (!signatureHeader) {
+      logger.warn(
+        "[SquareWebhook] Missing signature header."
+      );
+
+      return res
+        .status(401)
+        .json({ error: "Missing signature header" });
     }
 
     if (!Buffer.isBuffer(rawBody)) {
       logger.error(
-        "[SquareWebhook] ❌ Webhook body not received as Buffer. Ensure express.raw() middleware is used."
+        "[SquareWebhook] Body is not raw buffer."
       );
-      return res.status(400).json({ error: "Invalid body type" });
+
+      return res.status(400).json({
+        error:
+          "Invalid body type. express.raw() required.",
+      });
     }
 
-    // --- Compute and validate signature ---
-    let computedSig;
+    // --------------------------------------------------
+    // 🔐 Verify signature
+    // --------------------------------------------------
     try {
-      computedSig = crypto
-        .createHmac("sha256", sigKey)
+      const computedSignature = crypto
+        .createHmac("sha256", signatureKey)
         .update(rawBody)
         .digest("base64");
 
-      const match =
-        computedSig.length === String(sigHdr).length &&
+      const signaturesMatch =
+        computedSignature.length ===
+          String(signatureHeader).length &&
         crypto.timingSafeEqual(
-          Buffer.from(computedSig, "utf8"),
-          Buffer.from(String(sigHdr), "utf8")
+          Buffer.from(computedSignature, "utf8"),
+          Buffer.from(String(signatureHeader), "utf8")
         );
 
-      if (!match) {
-        logger.error("[SquareWebhook] ❌ Signature mismatch.", {
-          received: sigHdr,
-          computed: computedSig,
-        });
-        return res.status(401).json({ error: "Invalid signature" });
+      if (!signaturesMatch) {
+        logger.error(
+          "[SquareWebhook] Signature mismatch."
+        );
+
+        return res
+          .status(401)
+          .json({ error: "Invalid signature" });
       }
     } catch (err) {
-      logger.error("[SquareWebhook] ❌ Signature verification error:", err);
-      return res.status(500).json({ error: "Signature verification failed" });
+      logger.error(
+        "[SquareWebhook] Signature verification failed:",
+        err
+      );
+
+      return res.status(500).json({
+        error: "Signature verification failed",
+      });
     }
 
-    // --- Parse and validate JSON ---
+    // --------------------------------------------------
+    // 📦 Parse JSON
+    // --------------------------------------------------
     let event;
+
     try {
       event = JSON.parse(rawBody.toString("utf8"));
     } catch (err) {
-      logger.error("[SquareWebhook] ❌ Failed to parse JSON:", err);
-      return res.status(400).json({ error: "Malformed JSON body" });
+      logger.error(
+        "[SquareWebhook] Invalid JSON:",
+        err
+      );
+
+      return res
+        .status(400)
+        .json({ error: "Malformed JSON" });
     }
 
-    // --- Sanity check event object ---
-    if (!event || typeof event !== "object" || !event.type) {
+    // --------------------------------------------------
+    // ✅ Validate event
+    // --------------------------------------------------
+    if (
+      !event ||
+      typeof event !== "object" ||
+      !event.type
+    ) {
       logger.warn(
-        "[SquareWebhook] ⚠️ Missing event type or invalid payload:",
+        "[SquareWebhook] Invalid payload:",
         event
       );
-      return res.status(400).json({ error: "Invalid event payload" });
+
+      return res
+        .status(400)
+        .json({ error: "Invalid payload" });
     }
 
-    // --- Process event safely ---
-    if (event.type === "payment.updated") {
-      const paymentData = event.data?.object?.payment;
+    const eventType = event.type;
 
-      if (!paymentData) {
-        logger.warn("[SquareWebhook] Missing payment data in event.");
-        return res.status(200).json({ ok: true });
+    const payment =
+      event?.data?.object?.payment;
+
+    logger.info(
+      `[SquareWebhook] Event received: ${eventType}`
+    );
+
+    // --------------------------------------------------
+    // Ignore non-payment events safely
+    // --------------------------------------------------
+    if (!payment) {
+      return res.status(200).json({ ok: true });
+    }
+
+    const redis = await getRedis();
+
+    const eventId = event.event_id;
+
+    if (!eventId) {
+      logger.warn("[SquareWebhook] Missing event_id");
+
+      return res.status(400).json({
+        error: "Missing event_id",
+      });
+    }
+
+    const dedupeKey = `square:webhook:${eventId}`;
+
+    // SETNX = set only if not exists
+    const alreadyProcessed = await redis.set(
+      dedupeKey,
+      "1",
+      {
+        NX: true,
+        EX: 60 * 60 * 24, // 24 hours
       }
+    );
 
-      const {
-        id: squarePaymentId,
-        status,
-        amount_money,
-        order_id,
-        customer_id,
-        updated_at,
-      } = paymentData;
-
+    if (!alreadyProcessed) {
       logger.info(
-        `[SquareWebhook] 🔔 Payment Update Event: ${squarePaymentId} → ${status}`
+        `[SquareWebhook] Duplicate webhook ignored: ${eventId}`
       );
 
-      try {
-        await prisma.payment.update({
-          where: { squarePaymentId },
-          data: {
-            status,
-            orderId: order_id || null,
-            squareCustomerId: customer_id || null,
-            amount: amount_money?.amount
-              ? amount_money.amount / 100
-              : undefined,
-            updatedAt: new Date(updated_at),
-          },
-        });
-
-        logger.info("[SquareWebhook] 💾 Payment updated in DB");
-      } catch (err) {
-        logger.error(
-          "[SquareWebhook] ❌ Failed to update payment record:",
-          err
-        );
-        // NOTE: returning 200 prevents Square retries; log + recover later if needed
-      }
+      return res.status(200).json({
+        ok: true,
+        duplicate: true,
+      });
     }
 
-    // Always respond fast — Square retries on non-2xx or timeout
+    const {
+      id: squarePaymentId,
+      status,
+      order_id,
+      customer_id,
+      updated_at,
+      amount_money,
+    } = payment;
+
+    logger.info(
+      `[SquareWebhook] Payment ${squarePaymentId} -> ${status}`
+    );
+
+    // --------------------------------------------------
+    // 💾 Update DB
+    // --------------------------------------------------
+
+    try {
+      await prisma.payment.updateMany({
+        where: {
+          squarePaymentId,
+        },
+
+        data: {
+          status,
+          orderId: order_id || null,
+          squareCustomerId:
+            customer_id || null,
+
+          // ✅ KEEP CENTS
+          amount:
+            typeof amount_money?.amount ===
+            "number"
+              ? amount_money.amount
+              : undefined,
+
+          updatedAt: updated_at
+            ? new Date(updated_at)
+            : undefined,
+        },
+      });
+
+      logger.info(
+        `[SquareWebhook] DB updated for ${squarePaymentId}`
+      );
+    } catch (err) {
+      logger.error(
+        "[SquareWebhook] DB update failed:",
+        err
+      );
+
+      // Return 200 so Square doesn't endlessly retry
+      return res.status(200).json({
+        ok: true,
+        warning: "DB update failed",
+      });
+    }
+
+    // --------------------------------------------------
+    // ✅ Handle specific event types
+    // --------------------------------------------------
+
+    switch (eventType) {
+      case "payment.created":
+        logger.info(
+          `[SquareWebhook] payment.created`
+        );
+        break;
+
+      case "payment.updated":
+        logger.info(
+          `[SquareWebhook] payment.updated`
+        );
+        break;
+
+      case "payment.canceled":
+        logger.info(
+          `[SquareWebhook] payment.canceled`
+        );
+        break;
+
+      default:
+        logger.info(
+          `[SquareWebhook] Unhandled event: ${eventType}`
+        );
+        break;
+    }
+
+    // --------------------------------------------------
+    // ✅ Success
+    // --------------------------------------------------
     return res.status(200).json({ ok: true });
+
   } catch (err) {
-    logger.error("[SquareWebhook] ❌ Error while processing event:", err);
+    logger.error(
+      "[SquareWebhook] Fatal webhook error:",
+      err
+    );
+
+    // IMPORTANT:
+    // Returning 200 avoids endless retries
     return res.status(200).json({
       ok: true,
-      warning: "Processing failed internally",
+      warning: "Internal processing error",
     });
+
   } finally {
     // --------------------------------------------------
-    // 🧹 Always decrement active webhook counter (NEW)
+    // 🧹 Always decrement inflight counter
     // --------------------------------------------------
-    global.__ACTIVE_WEBHOOKS__--;
+    global.__ACTIVE_WEBHOOKS__ = Math.max(
+      0,
+      global.__ACTIVE_WEBHOOKS__ - 1
+    );
   }
 });
 
