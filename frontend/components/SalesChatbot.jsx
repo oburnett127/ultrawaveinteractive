@@ -56,7 +56,7 @@ export default function SalesChatbot() {
   --------------------------------------------------
   */
 
-  const getSalesbotToken = async (backendUrl, sessionId) => {
+  const getSalesbotToken = async (sessionId) => {
     const tokenKey = "salesbotToken";
 
     let token = localStorage.getItem(tokenKey);
@@ -68,7 +68,7 @@ export default function SalesChatbot() {
 
     const nonce = await solvePuzzle(seed);
 
-    const initRes = await fetch('api/salesbot/init', {
+    const initRes = await fetch('/api/salesbot/init', {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -97,13 +97,10 @@ export default function SalesChatbot() {
   */
 
   const sendMessage = useCallback(async () => {
+
+    console.log('beginning of the sendMessage callback');
+
     if (!input.trim() || isLoading) return;
-
-    //const backendUrl = "/api";
-
-    // if (!backendUrl) {
-    //   throw new Error("NEXT_PUBLIC_API_BASE_URL is missing");
-    // }
 
     const userMessage = input.trim();
 
@@ -113,17 +110,29 @@ export default function SalesChatbot() {
     setIsLoading(true);
     setErrorMsg("");
 
+    console.log('before the abort');
+
     abortControllerRef.current?.abort();
+
+    console.log('after the abort');
 
     const controller = new AbortController();
     abortControllerRef.current = controller;
 
     try {
+      console.log('beginning of try');
+
       const sessionId = getSessionId();
 
-      const token = await getSalesbotToken(backendUrl, sessionId);
+      console.log('after getSessionId()');
 
-      const res = await fetch('api/salesbot', {
+      const token = await getSalesbotToken(sessionId);
+
+      console.log("sessionId:", sessionId);
+      console.log("token:", token);
+      console.log("Sending salesbot request...");
+
+      const res = await fetch('/api/salesbot', {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -146,10 +155,18 @@ export default function SalesChatbot() {
       }
 
       if (!res.ok) {
+        const errorText = await res.text();
+
+        console.log("Salesbot error status:", res.status);
+        console.log("Salesbot error body:", errorText);
+
         throw new Error(`Server responded with ${res.status}`);
       }
 
       const data = await res.json();
+
+      console.log("Log output:");
+      console.log(data);
 
       const reply = data?.reply?.trim();
 

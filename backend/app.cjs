@@ -46,35 +46,60 @@ app.set("trust proxy", 1);
 // --------------------------------------------------
 // CORS (must be EARLY)
 // --------------------------------------------------
+const allowedOrigins = [
+  "http://localhost:3000",
+  "https://ultrawaveinteractive.com",
+  "https://www.ultrawaveinteractive.com",
+];
 
 app.use(cors({
-  origin: "http://localhost:3000",
+  origin(origin, callback) {
+    // Allow server-to-server requests or tools like Postman
+    if (!origin) {
+      return callback(null, true);
+    }
+
+    if (allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+
+    return callback(new Error("Not allowed by CORS"));
+  },
+
   credentials: true,
+
+  methods: [
+    "GET",
+    "POST",
+    "PUT",
+    "PATCH",
+    "DELETE",
+    "OPTIONS",
+  ],
+
+  allowedHeaders: [
+    "Content-Type",
+    "Authorization",
+    "X-Requested-With",
+    "X-Salesbot-Session",
+    "X-Salesbot-Token",
+  ],
+
+  exposedHeaders: [
+    "X-RateLimit-Source",
+    "X-RateLimit-IP",
+    "X-RateLimit-Name",
+  ],
 }));
+
+app.use(
+  "/api/webhooks/square",
+  express.raw({ type: "application/json" }),
+  squareWebhookRoute
+);
 
 app.use(cookieParser());
 app.use(express.json());
-
-// app.use(cors({
-//   origin: [
-//     "http://localhost:3000",
-//     "https://ultrawaveinteractive.com",
-//     "https://www.ultrawaveinteractive.com",
-//   ],
-//   credentials: true,
-//   allowedHeaders: [
-//     "Content-Type",
-//     "Authorization",
-//     "X-Requested-With",
-//     "x-salesbot-session",
-//     "X-Salesbot-Token",
-//   ],
-//     exposedHeaders: [
-//     "X-RateLimit-Source",
-//     "X-RateLimit-IP",
-//     "X-RateLimit-Name",
-//   ],
-// }));
 
 // --------------------------------------------------
 // Early middleware (ENABLED)
@@ -82,8 +107,6 @@ app.use(express.json());
 require("./lib/cloudflareNormalize.cjs")(app);
 require("./lib/cspNonce.cjs")(app);
 require("./lib/csp.cjs")(app);
-
-app.use(cookieParser());
 
 // --------------------------------------------------
 // Helpers
@@ -243,7 +266,7 @@ app.get("/ready", async (req, res) => {
 // --------------------------------------------------
 // Square webhook
 // --------------------------------------------------
-app.use("/api/square/webhook", bodyParser.raw({ type: "*/*" }), squareWebhookRoute);
+// app.use("/api/square/webhook", bodyParser.raw({ type: "*/*" }), squareWebhookRoute);
 
 // --------------------------------------------------
 // Body parsing
