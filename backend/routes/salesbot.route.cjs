@@ -12,6 +12,51 @@ const SESSION_TIMEOUT_MS = 10 * 60 * 1000
 const MAX_MESSAGES_BEFORE_SUMMARY = 10;
 const MAX_RECENT_MESSAGES = 6;
 
+function hasValidValue(value) {
+  if (value === undefined || value === null) {
+    return false;
+  }
+
+  const cleaned = String(value).trim();
+
+  if (!cleaned) {
+    return false;
+  }
+
+  const invalidValues = [
+    "not specified",
+    "not provided",
+    "unknown",
+    "n/a",
+    "na",
+    "none",
+    "null",
+    "undefined",
+  ];
+
+  return !invalidValues.includes(cleaned.toLowerCase());
+}
+
+function getNextMissingStep(lead = {}) {
+  return SALESBOT_FLOW.find((step) => {
+    return !hasValidValue(lead[step.field]);
+  });
+}
+
+function cleanExtractedFields(data = {}) {
+  const cleaned = {};
+
+  for (const [key, value] of Object.entries(data)) {
+    if (!hasValidValue(value)) {
+      continue;
+    }
+
+    cleaned[key] = String(value).trim();
+  }
+
+  return cleaned;
+}
+
 const SALESBOT_FLOW = [
   { field: "name", question: "Step 1 of 7: What is your name?" },
   { field: "email", question: "Step 2 of 7: What is the best email address to contact you?" },
@@ -696,36 +741,34 @@ function extractLeadFields(userMessage, sessionLead = {}) {
 function applyStepFallback({ session, userMessage }) {
   if (!session || !session.lead) return;
 
-  const step = SALESBOT_FLOW[session.currentStep];
-  if (!step) return;
+  const field = session.lastQuestionField;
 
-  const field = step.field;
+  if (!field) return;
+
   const rawMsg = userMessage.trim();
   const msg = normalizeMessage(rawMsg);
 
-  // If already filled → do nothing
-  if (session.lead[field]) return;
+  if (!msg) return;
+
+  // If already filled, do not overwrite it
+  if (hasValidValue(session.lead[field])) return;
 
   switch (field) {
     case "name": {
-      const raw = userMessage.trim();
-
-      // Reject obvious bad inputs
       if (
-        raw.includes("@") ||
-        /\d/.test(raw) ||
-        raw.length < 2 ||
-        raw.length > 50
+        rawMsg.includes("@") ||
+        /\d/.test(rawMsg) ||
+        rawMsg.length < 2 ||
+        rawMsg.length > 50
       ) {
         break;
       }
 
-      // Accept ANY reasonable human name input
-      const parts = raw.split(/\s+/).filter(Boolean);
+      const parts = rawMsg.split(/\s+/).filter(Boolean);
 
       if (parts.length >= 1 && parts.length <= 4) {
         session.lead.name = parts
-          .map(p => p.charAt(0).toUpperCase() + p.slice(1).toLowerCase())
+          .map((p) => p.charAt(0).toUpperCase() + p.slice(1).toLowerCase())
           .join(" ");
       }
 
@@ -733,33 +776,43 @@ function applyStepFallback({ session, userMessage }) {
     }
 
     case "email": {
-      const m = msg.match(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i);
-      if (m) session.lead.email = m[0].toLowerCase();
+      const m = rawMsg.match(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i);
+
+      if (m) {
+        session.lead.email = m[0].toLowerCase();
+      }
+
       break;
     }
 
     case "phone": {
-      const m = msg.match(/(\+?\d[\d\-\(\) ]{7,}\d)/);
-      if (m) session.lead.phone = m[0].trim();
+      const m = rawMsg.match(/(\+?\d[\d\-\(\) ]{7,}\d)/);
+
+      if (m) {
+        session.lead.phone = m[0].trim();
+      }
+
       break;
     }
 
     case "company": {
       if (
-        msg.length >= 2 &&
-        msg.length <= 80 &&
-        !msg.includes("@") &&
-        !/\d{3}[-.\s]?\d{3}/.test(msg)
+        rawMsg.length >= 2 &&
+        rawMsg.length <= 80 &&
+        !rawMsg.includes("@") &&
+        !/\d{3}[-.\s]?\d{3}/.test(rawMsg)
       ) {
-        session.lead.company = msg.replace(/[.,!?]+$/, "");
+        session.lead.company = rawMsg.replace(/[.,!?]+$/, "");
       }
+
       break;
     }
 
     case "projectDetails": {
-      if (msg.length > 20) {
-        session.lead.projectDetails = msg;
+      if (rawMsg.length >= 10) {
+        session.lead.projectDetails = rawMsg;
       }
+
       break;
     }
 
@@ -767,25 +820,37 @@ function applyStepFallback({ session, userMessage }) {
       let m;
 
       // $6000
-      m = msg.match(/\$\s?\d{3,6}/);
+      m = rawMsg.match(/\$\s?\d{3,7}/);
+
       if (m) {
-        session.lead.estimatedBudget = m[0];
+        session.lead.estimatedBudget = m[0].trim();
         break;
       }
 
       // 6k / 2.5k
-      m = msg.match(/\b(\d+(?:\.\d+)?)\s*k\b/);
+      m = rawMsg.match(/\b(\d+(?:\.\d+)?)\s*k\b/i);
+
       if (m) {
         const num = Math.round(parseFloat(m[1]) * 1000);
-        session.lead.estimatedBudget = num.toString();
+        session.lead.estimatedBudget = String(num);
         break;
       }
 
       // 6000
-      m = msg.match(/\b\d{3,6}\b/);
+      m = rawMsg.match(/\b\d{3,7}\b/);
+
       if (m) {
         session.lead.estimatedBudget = m[0];
         break;
+      }
+
+      // Accept non-numeric budget answers too
+      if (
+        /\b(not sure|unsure|flexible|open|no budget|don't know|do not know|need quote|quote|estimate)\b/i.test(
+          rawMsg
+        )
+      ) {
+        session.lead.estimatedBudget = rawMsg;
       }
 
       break;
@@ -794,17 +859,28 @@ function applyStepFallback({ session, userMessage }) {
     case "timeline": {
       let m;
 
-      // within 1 week
-      m = msg.match(/within\s+(\d+)\s*(week|weeks|month|months|day|days)/i);
-      if (m) {
-        session.lead.timeline = `within ${m[1]} ${m[2]}`;
+      if (/\b(asap|urgent|immediately)\b/i.test(rawMsg)) {
+        session.lead.timeline = "ASAP";
         break;
       }
 
-      // 1 week
-      m = msg.match(/(\d+)\s*(week|weeks|month|months|day|days)/i);
+      // within one month / within 2 weeks
+      m = rawMsg.match(
+        /\bwithin\s+((?:one|two|three|four|five|six|seven|eight|nine|ten|\d+)\s+(?:day|days|week|weeks|month|months))\b/i
+      );
+
       if (m) {
-        session.lead.timeline = `${m[1]} ${m[2]}`;
+        session.lead.timeline = `within ${m[1]}`;
+        break;
+      }
+
+      // one month / 2 weeks
+      m = rawMsg.match(
+        /\b((?:one|two|three|four|five|six|seven|eight|nine|ten|\d+)\s+(?:day|days|week|weeks|month|months))\b/i
+      );
+
+      if (m) {
+        session.lead.timeline = m[1];
         break;
       }
 
@@ -817,7 +893,7 @@ function applyStepFallback({ session, userMessage }) {
 }
 
 // ======================================================
-// ROUTE
+// THE ACTUAL ROUTE *********************
 // ======================================================
 router.post("/", async (req, res) => {
   const started = Date.now();
@@ -914,10 +990,6 @@ router.post("/", async (req, res) => {
       session.lead = {};
     }
 
-    if (typeof session.currentStep !== "number") {
-      session.currentStep = 0;
-    }
-
     if (typeof session.introShown !== "boolean") {
       session.introShown = false;
     }
@@ -943,7 +1015,6 @@ router.post("/", async (req, res) => {
         lead: {},
         leadId: null,
         summary: "",
-        currentStep: 0,
         introShown: false,
         updatedAt: now,
         startedAt: now
@@ -972,8 +1043,10 @@ router.post("/", async (req, res) => {
   // 4.1) Determine next field from step engine
   // ==================================================
 
-    const step = Number.isInteger(session.currentStep) ? session.currentStep : 0;
-    const nextField = SALESBOT_STEPS[step] || null;
+    const nextStep = getNextMissingStep(session.lead);
+
+    const nextField = nextStep?.field || null;
+
     const isCollectingLead = Boolean(nextField);
 
     // ==================================================
@@ -1001,12 +1074,17 @@ router.post("/", async (req, res) => {
     // ==================================================
     // 6) Cheap fallback extraction
     // ==================================================
-    const extracted = extractLeadFields(userMessage, session.lead);
+    const extracted = extractLeadFields(
+      userMessage,
+      session.lead
+    );
 
-    // merge (this is your "merge logic")
-    Object.assign(session.lead, extracted);
+    const cleanedExtracted = cleanExtractedFields(extracted);
 
-    const currentStep = SALESBOT_FLOW[session.currentStep];
+    Object.assign(session.lead, cleanedExtracted);
+
+    const currentStep = getNextMissingStep(session.lead);
+
     const field = currentStep?.field;
 
     if (field === "company" && !session.lead.company) {
@@ -1177,7 +1255,7 @@ router.post("/", async (req, res) => {
     // 2. Step-aware fallback (NEW)
     applyStepFallback({ session, userMessage });
 
-    const result = await runSalesbotConversation({ session, userMessage });
+    const result = await runSalesbotConversation({ session });
 
     session.updatedAt = Date.now();
 

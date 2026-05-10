@@ -152,6 +152,8 @@ async function runSalesbotConversation({
     };
   }
 
+  session.lastQuestionField = nextStep.field;
+
   // Ask next question
   reply += nextStep.question;
 
