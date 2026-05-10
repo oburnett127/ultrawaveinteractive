@@ -120,6 +120,8 @@ async function runSalesbotConversation({
 
     const firstStep = getNextMissingStep(session.lead);
 
+    session.lastQuestionField = firstStep.field;
+
     return {
       reply:
         "Great — I can help with that. I just need a few quick details so we can recommend the right solution for your business.\n\n" +
@@ -152,10 +154,10 @@ async function runSalesbotConversation({
     };
   }
 
-  session.lastQuestionField = nextStep.field;
-
-  // Ask next question
-  reply += nextStep.question;
+  if (nextStep) {
+    session.lastQuestionField = nextStep.field;
+    reply += nextStep.question;
+  }
 
   return {
     reply,

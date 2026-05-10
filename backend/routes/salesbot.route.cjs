@@ -1074,14 +1074,20 @@ router.post("/", async (req, res) => {
     // ==================================================
     // 6) Cheap fallback extraction
     // ==================================================
-    const extracted = extractLeadFields(
-      userMessage,
-      session.lead
-    );
+    
+    // Important:
+    // Do not run broad extraction during the strict FSM flow.
+    // It can accidentally fill future fields and cause skipped questions.
+    // applyStepFallback() captures only the field that was actually asked.
+    
+    // const extracted = extractLeadFields(
+    //   userMessage,
+    //   session.lead
+    // );
 
-    const cleanedExtracted = cleanExtractedFields(extracted);
+    // const cleanedExtracted = cleanExtractedFields(extracted);
 
-    Object.assign(session.lead, cleanedExtracted);
+    // Object.assign(session.lead, cleanedExtracted);
 
     const currentStep = getNextMissingStep(session.lead);
 
@@ -1105,55 +1111,6 @@ router.post("/", async (req, res) => {
     session.lead = sanitizeLeadFields(session.lead);
 
     // ==================================================
-    // 7) Fast lead capture: create once, then update
-    // ==================================================
-
-    // 7.1 CREATE (only once)
-    if (!session.leadId && session.lead.email) {
-      try {
-        const newLead = await prisma.lead.create({
-          data: {
-            email: session.lead.email || undefined,
-            name: session.lead.name || null,
-            phone: session.lead.phone || null,
-            company: session.lead.company || null,
-            projectDetails: session.lead.projectDetails || null,
-            estimatedBudget: session.lead.estimatedBudget || null,
-            timeline: session.lead.timeline || null,
-          },
-        });
-
-        session.leadId = newLead.id;
-
-      } catch (err) {
-        logger.error("[Salesbot] Lead create error:", err);
-      }
-    }
-
-    // 7.2 UPDATE (after create)
-    if (session.leadId) {
-      try {
-        const hasNewData = Object.keys({
-          name: session.lead.name,
-          phone: session.lead.phone,
-          company: session.lead.company,
-          projectDetails: session.lead.projectDetails,
-          estimatedBudget: session.lead.estimatedBudget,
-          timeline: session.lead.timeline,
-        }).some(Boolean);
-
-        if (session.leadId && hasNewData) {
-          await prisma.lead.update({
-            where: { id: session.leadId },
-            data: session.lead
-          });
-        }
-      } catch (err) {
-        logger.error("[Salesbot] Lead update error:", err);
-      }
-    }
-
-    // ==================================================
     // 8) Cache lookup BEFORE any expensive AI call
     // ==================================================
     const promptKey = hashPrompt(
@@ -1166,32 +1123,32 @@ router.post("/", async (req, res) => {
 
     const cacheKey = `salesbot:cache:${promptKey}`;
 
-    if (redis) {
-      const cached = await redis.get(cacheKey);
+    // if (redis) {
+    //   const cached = await redis.get(cacheKey);
 
-      if (cached) {
-        session.messages.push({
-          role: "assistant",
-          content: cached,
-        });
+    //   if (cached) {
+    //     session.messages.push({
+    //       role: "assistant",
+    //       content: cached,
+    //     });
 
-        if (session.messages.length > MAX_RECENT_MESSAGES) {
-          session.messages = session.messages.slice(-MAX_RECENT_MESSAGES);
-        }
+    //     if (session.messages.length > MAX_RECENT_MESSAGES) {
+    //       session.messages = session.messages.slice(-MAX_RECENT_MESSAGES);
+    //     }
 
-        session.updatedAt = Date.now();
+    //     session.updatedAt = Date.now();
 
-        await saveSession(redis, sessionKey, session);
+    //     await saveSession(redis, sessionKey, session);
 
-        return res.json({
-          ok: true,
-          reply: cached,
-          cached: true,
-          lead: session.lead,
-          latency_ms: Date.now() - started,
-        });
-      }
-    }
+    //     return res.json({
+    //       ok: true,
+    //       reply: cached,
+    //       cached: true,
+    //       lead: session.lead,
+    //       latency_ms: Date.now() - started,
+    //     });
+    //   }
+    // }
 
     // ==================================================
     // 9) Per-session AI gate
@@ -1265,6 +1222,55 @@ router.post("/", async (req, res) => {
     let reply = result.reply;
 
     // ==================================================
+    // 7) Fast lead capture: create once, then update
+    // ==================================================
+
+    // 7.1 CREATE (only once)
+    if (!session.leadId && session.lead.email) {
+      try {
+        const newLead = await prisma.lead.create({
+          data: {
+            email: session.lead.email || undefined,
+            name: session.lead.name || null,
+            phone: session.lead.phone || null,
+            company: session.lead.company || null,
+            projectDetails: session.lead.projectDetails || null,
+            estimatedBudget: session.lead.estimatedBudget || null,
+            timeline: session.lead.timeline || null,
+          },
+        });
+
+        session.leadId = newLead.id;
+
+      } catch (err) {
+        logger.error("[Salesbot] Lead create error:", err);
+      }
+    }
+
+    // 7.2 UPDATE (after create)
+    if (session.leadId) {
+      try {
+        const hasNewData = Object.keys({
+          name: session.lead.name,
+          phone: session.lead.phone,
+          company: session.lead.company,
+          projectDetails: session.lead.projectDetails,
+          estimatedBudget: session.lead.estimatedBudget,
+          timeline: session.lead.timeline,
+        }).some(Boolean);
+
+        if (session.leadId && hasNewData) {
+          await prisma.lead.update({
+            where: { id: session.leadId },
+            data: session.lead
+          });
+        }
+      } catch (err) {
+        logger.error("[Salesbot] Lead update error:", err);
+      }
+    }
+
+    // ==================================================
     // 12) Save assistant message + trim session
     // ==================================================
     session.messages.push({
@@ -1281,9 +1287,9 @@ router.post("/", async (req, res) => {
     // ==================================================
     // 13) Cache reply
     // ==================================================
-    if (redis && reply) {
-      await redis.setEx(cacheKey, 600, reply);
-    }
+    // if (redis && reply) {
+    //   await redis.setEx(cacheKey, 600, reply);
+    // }
 
     // ==================================================
     // 14) Save session
