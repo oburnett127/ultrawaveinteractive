@@ -14,10 +14,6 @@ function FeatureItem({ icon, label }) {
         >
           {label}
         </Typography>
-
-        <div className={styles.iconContainer}>
-          {icon}
-        </div>
       </div>
     </Box>
   );

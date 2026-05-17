@@ -1,9 +1,6 @@
-import styles from "../styles/home.module.css";
 import StarIcon from "@mui/icons-material/Star";
-import AttachMoneyIcon from "@mui/icons-material/AttachMoney";
 import TimerIcon from "@mui/icons-material/Timer";
-import CheckIcon from "@mui/icons-material/Check";
-import { List, ListItem, ListItemIcon, ListItemText, Box, Stack, Typography } from "@mui/material";
+import { Box, Stack } from "@mui/material";
 import ContactForm from "../components/ContactForm.jsx";
 import Link from "next/link";
 import BusinessCard from "../components/BusinessCard.jsx";
@@ -90,14 +87,23 @@ export default async function Home() {
           <Stack 
             direction="row"
             spacing={4}
-            alignItems="center"
+            alignItems="start"
             justifyContent="center" >
-              
+              <div className="leftImageContainer">
+                <Image
+                  src="/images/handholdingmenu.jpg"
+                  alt="Hand holding a digital menu."
+                  width={600}
+                  height={300}
+                  className="leftImage"
+                ></Image>
+              </div>
+
               <FeatureItem icon={<StarIcon />} label="Quality Work" />
 
               <div className="heroImageContainer">
                 <Image
-                  src="/images/rocketclock.jpg"
+                  src="/images/rocketclock-min.jpg"
                   alt="Flying rocket clock."
                   priority
                   width={1200}
@@ -107,6 +113,17 @@ export default async function Home() {
               </div>
 
               <FeatureItem icon={<TimerIcon />} label="Timely Service" />
+
+              <div className="rightImageContainer">
+                <Image
+                  src="/images/revchart-min.jpg"
+                  alt="Revenue chart showing an increase in revenue."
+                  width={600}
+                  height={300}
+                  className="rightImage"
+                ></Image>
+                <p>Increased Revenue</p>
+              </div>
           </Stack>
         </Box>
 
@@ -152,29 +169,44 @@ export default async function Home() {
 
         <div className="businessGrid">
           <BusinessCard
+            src="/images/manonphone.jpg"
+            alt="Lawyer talking on the phone."
+          />
+          <BusinessCard
+            src="/images/meeting.jpg"
+            alt="People in a meeting smiling."
+          />
+          <BusinessCard
             src="/images/petcare.jpg"
             alt="Dog having fur groomed."
-            text="We would love to work on a website for your pet care business!"
+          />
+          <BusinessCard
+            src="/images/gardener.jpg"
+            alt="Gardener sitting down near plants."
           />
           <BusinessCard src="/images/dentalhygienist.jpg" 
             alt="Dental hygienist at work." 
-            text="We like to work with denists!" 
           />
           <BusinessCard src="/images/peopleingym.jpg"
             alt="People in a gym." 
-            text="Your gym or fitness coaching business could really benefit from our expertise!" 
           />
           <BusinessCard src="/images/plumberlookingatpipe.jpg" 
             alt="Plumber looking at a pipe."
-            text="Increasing the revenue of your plumbing business sounds like a good idea to us!" 
           />
           <BusinessCard src="/images/hvacmenu.jpg"
             alt="Technician touches HVAC menu." 
-            text="Your HVAC business deserves expert care!" 
           />
           <BusinessCard src="/images/electricalreadingdevice.jpg"
             alt="Technician takes electrical reading using a device."
-            text="We have something special in store for your electrical business!"
+          />
+        </div>
+        <div className="uiDesignContainer">
+          <Image
+            src="/images/uidesign.jpg"
+                  alt="User interface design app in use."
+                  width={1200}
+                  height={600}
+                  className="sideImage"
           />
         </div>
       </main>

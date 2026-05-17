@@ -168,8 +168,30 @@ img {
 
 /* ---------- HERO SECTION ---------- */
 /* Ensures the hero "background image" (<img>) fills the viewport like background-size: cover */
+.leftImageContainer {
+  width: 20%;
+  margin: 0 auto;
+}
+
+.leftImage {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.rightImageContainer {
+  width: 20%;
+  margin: 0 auto;
+}
+
+.rightImage {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
 .heroImageContainer {
-  width: 50%;
+  width: 30%;
   margin: 0 auto;
 }
 
@@ -218,14 +240,19 @@ img {
   gap: 2rem;
   overflow-x: auto;
   overflow-y: hidden;
-
   padding: 2rem 1rem;
-
   max-width: 100%;
   scroll-behavior: smooth;
-
   /* Optional nicer scrolling on mobile */
   -webkit-overflow-scrolling: touch;
+}
+
+.businessGrid::-webkit-scrollbar {
+  display: none;
+}
+
+.businessGrid {
+  scrollbar-width: none;
 }
 
 /* Prevent cards from shrinking */
