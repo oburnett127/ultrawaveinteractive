@@ -1,21 +1,18 @@
-// /middleware/nextAuthMiddleware.cjs
-const { getServerSession } = require("next-auth/next");
-const { authOptions } = require("../lib/authOptions.js"); // ✅ Ensure this exports your NextAuth config
+// // /middleware/nextAuthMiddleware.cjs
+// module.exports = async function getUser(req, res, next) {
+//   try {
+//     const session = await getServerSession(req, res, authOptions);
 
-module.exports = async function getUser(req, res, next) {
-  try {
-    const session = await getServerSession(req, res, authOptions);
+//     if (!session || !session.user) {
+//       return res.status(401).json({ error: "Authentication required." });
+//     }
 
-    if (!session || !session.user) {
-      return res.status(401).json({ error: "Authentication required." });
-    }
+//     // ✅ Attach the authenticated user to the request
+//     req.user = session.user;
 
-    // ✅ Attach the authenticated user to the request
-    req.user = session.user;
-
-    next();
-  } catch (err) {
-    //logger.error("NextAuth middleware error:", err);
-    return res.status(500).json({ error: "Internal server error." });
-  }
-};
+//     next();
+//   } catch (err) {
+//     //logger.error("NextAuth middleware error:", err);
+//     return res.status(500).json({ error: "Internal server error." });
+//   }
+// };

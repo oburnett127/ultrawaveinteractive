@@ -4,7 +4,7 @@
   justify-content: center;
   align-items: center;
   padding: 20px; /* Add padding around the form */
-  background-color: #f9f9f9; /* Light background for contrast */
+  background-color: black; /* Light background for contrast */
   border-radius: 8px; /* Rounded corners */
   box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1); /* Subtle shadow */
   max-width: 800px; /* Limit the max width */
@@ -105,7 +105,7 @@
   font-size: 0.95rem;
   margin-bottom: 0.35rem;
   font-weight: 600;
-  color: black;
+  color: white;
 }
 
 /* Required star positioning */
@@ -118,7 +118,7 @@
 .formGroup input,
 .formGroup textarea {
   width: 100%;
-  background: #171717;
+  background: whtie;
   border: 2px solid #333;
   color: #fff;
   border-radius: 6px;

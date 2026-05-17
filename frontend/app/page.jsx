@@ -3,15 +3,7 @@ import StarIcon from "@mui/icons-material/Star";
 import AttachMoneyIcon from "@mui/icons-material/AttachMoney";
 import TimerIcon from "@mui/icons-material/Timer";
 import CheckIcon from "@mui/icons-material/Check";
-import {
-  List,
-  ListItem,
-  ListItemIcon,
-  ListItemText,
-  Box,
-  Stack,
-  Typography
-} from "@mui/material";
+import { List, ListItem, ListItemIcon, ListItemText, Box, Stack, Typography } from "@mui/material";
 import ContactForm from "../components/ContactForm.jsx";
 import Link from "next/link";
 import BusinessCard from "../components/BusinessCard.jsx";
@@ -31,13 +23,6 @@ export const metadata = {
    Server-side data fetch
 ---------------------------------- */
 async function getPosts() {
-  // const backendUrl = "/api";
-
-  // if (!backendUrl) {
-  //   //logger.error("BACKEND_API_URL is not defined");
-  //   return [];
-  // }
-
   try {
     const res = await fetch('api/list', {
       credentials: "include",
@@ -57,7 +42,9 @@ export default async function Home() {
   const posts = await getPosts();
 
   const items = [
+    "Law Firms",
     "Marketing",
+    "Online Coaching",
     "Landscaping",
     "Catering",
     "Pet Care",
@@ -87,7 +74,7 @@ export default async function Home() {
     "telephone": "+14055198318",
     "areaServed": "United States",
     "url": "https://ultrawaveinteractive.com",
-    "openingHours": "Su-Sa 08:00-20:00"
+    "openingHours": "Su-Sa 10:00-18:00"
   };
 
   return (
@@ -98,16 +85,32 @@ export default async function Home() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
 
-      <main id="main-content" className={styles.content}>
-        <Image
-          src="/images/rocketclock.jpg"
-          alt="Flying rocket clock."
-          loading="eager"
-          width={32}
-          height={16}
-        />
+      <main id="main-content">
+        <Box display="flex" justifyContent="center" minHeight="20vh">
+          <Stack 
+            direction="row"
+            spacing={4}
+            alignItems="center"
+            justifyContent="center" >
+              
+              <FeatureItem icon={<StarIcon />} label="Quality Work" />
 
-        <p className="centered-text margin-top">
+              <div className="heroImageContainer">
+                <Image
+                  src="/images/rocketclock.jpg"
+                  alt="Flying rocket clock."
+                  priority
+                  width={1200}
+                  height={600}
+                  className="hero"
+                />
+              </div>
+
+              <FeatureItem icon={<TimerIcon />} label="Timely Service" />
+          </Stack>
+        </Box>
+
+        <p className="centered-text space-above-below">
           I replace slow website builders with high-performance custom websites!
         </p>
 
@@ -132,38 +135,22 @@ export default async function Home() {
           )}
         </section>
 
-        <Box display="flex" justifyContent="center" minHeight="20vh">
-          <Stack direction="row" spacing={6}>
-            <FeatureItem icon={<StarIcon />} label="Quality Work" />
-            <FeatureItem icon={<AttachMoneyIcon />} label="Affordable Prices" />
-            <FeatureItem icon={<TimerIcon />} label="Timely Service" />
-          </Stack>
-        </Box>
-
-        <Box display="flex" justifyContent="center" minHeight="30vh">
-          <List>
-            {items.map((item) => (
-              <ListItem key={item}>
-                <ListItemIcon>
-                  <CheckIcon color="success" />
-                </ListItemIcon>
-                <ListItemText
-                  primary={
-                    <Typography fontSize="20px" fontWeight="500">
-                      {item}
-                    </Typography>
-                  }
-                />
-              </ListItem>
-            ))}
-          </List>
-        </Box>
+        <div className="business-types">
+          {items.map((item, index) => (
+            <span key={item} className="business-item">
+              {item}
+              {index !== items.length - 1 && (
+                <span className="separator">&middot;</span>
+              )}
+            </span>
+          ))}
+        </div>
 
         <div id="contact-form">
           <ContactForm />
         </div>
 
-        <div className={styles.businessGrid}>
+        <div className="businessGrid">
           <BusinessCard
             src="/images/petcare.jpg"
             alt="Dog having fur groomed."
@@ -171,11 +158,11 @@ export default async function Home() {
           />
           <BusinessCard src="/images/dentalhygienist.jpg" 
             alt="Dental hygienist at work." 
-            text="We work with dentists and medical practices!" 
+            text="We like to work with denists!" 
           />
           <BusinessCard src="/images/peopleingym.jpg"
             alt="People in a gym." 
-            text="Your gym or fitness business could really benefit from our expertise!" 
+            text="Your gym or fitness coaching business could really benefit from our expertise!" 
           />
           <BusinessCard src="/images/plumberlookingatpipe.jpg" 
             alt="Plumber looking at a pipe."
