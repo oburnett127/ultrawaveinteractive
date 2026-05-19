@@ -83,12 +83,13 @@ export default async function Home() {
       />
 
       <main id="main-content">
-        <Box display="flex" justifyContent="center" minHeight="20vh">
-          <Stack 
-            direction="row"
-            spacing={4}
-            alignItems="start"
-            justifyContent="center" >
+        <section className="heroSection">
+
+          <div className="heroRow">
+
+            {/* LEFT COLUMN */}
+            <div className="heroColumn leftColumn">
+
               <div className="leftImageContainer">
                 <Image
                   src="/images/handholdingmenu.jpg"
@@ -96,10 +97,44 @@ export default async function Home() {
                   width={600}
                   height={300}
                   className="leftImage"
-                ></Image>
+                />
               </div>
 
               <FeatureItem icon={<StarIcon />} label="Quality Work" />
+
+              <div className="businessLinks">
+                <Link href="/services/law-firms">
+                  Websites for Law Firms
+                </Link>
+                <Link href="/services/marketing">
+                  Websites for Marketing
+                </Link>
+                <Link href="/services/online-coaching">
+                  Websites for Online Coaching
+                </Link>
+                <Link href="/services/fitness">
+                  Websites for Fitness Training/Gyms
+                </Link>
+                <Link href="/services/petcare">
+                  Websites for Pet Care
+                </Link>
+                <Link href="/services/dental">
+                  Websites for Dental Care
+                </Link>
+                <Link href="/services/landscaping">
+                  Websites for Landscaping
+                </Link>
+                <Link href="/services/catering">
+                  Websites for Catering
+                </Link>
+                <Link href="/services/hvac">
+                  Websites for HVAC/Electrical/Plumbing/Cleaning Services
+                </Link>
+              </div>
+            </div>
+
+            {/* CENTER COLUMN */}
+            <div className="heroColumn centerColumn">
 
               <div className="heroImageContainer">
                 <Image
@@ -112,7 +147,20 @@ export default async function Home() {
                 />
               </div>
 
-              <FeatureItem icon={<TimerIcon />} label="Timely Service" />
+              <FeatureItem
+                icon={<TimerIcon />}
+                label="Timely Service"
+              />
+
+              <p className="centeredHeroText">
+                I replace slow builder platform websites with{" "}
+                <strong>high-performance</strong> custom websites!
+                I do not use website design templates!
+              </p>
+            </div>
+
+            {/* RIGHT COLUMN */}
+            <div className="heroColumn rightColumn">
 
               <div className="rightImageContainer">
                 <Image
@@ -121,52 +169,44 @@ export default async function Home() {
                   width={600}
                   height={300}
                   className="rightImage"
-                ></Image>
-                <p>Increased Revenue</p>
+                />
+
+                <p className="revenueText">
+                  Increased Revenue
+                </p>
               </div>
-          </Stack>
-        </Box>
 
-        <p className="centered-text space-above-below">
-          I replace slow website builders with high-performance custom websites!
-        </p>
+              <section className="blogSection">
+                <h2>Blog</h2>
 
-        <section>
-          <h2>Blog</h2>
+                {posts.length === 0 ? (
+                  <p>No posts found.</p>
+                ) : (
+                  <ul className="blogList">
+                    {posts.map((post) => (
+                      <li key={post.id}>
+                        <Link href={`/blog/${post.slug}`}>
+                          {post.title || "Untitled Post"}
+                        </Link>
 
-          {posts.length === 0 ? (
-            <p>No posts found.</p>
-          ) : (
-            <ul className="large-text">
-              {posts.map((post) => (
-                <li key={post.id}>
-                  <Link href={`/blog/${post.slug}`}>
-                    {post.title || "Untitled Post"}
-                  </Link>{" "}
-                  <span className="white-text">
-                    ({new Date(post.createdAt).toLocaleDateString()})
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
+                        <span className="whiteText">
+                          (
+                          {new Date(
+                            post.createdAt
+                          ).toLocaleDateString()}
+                          )
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            </div>
+          </div>
         </section>
-
-        <div className="business-types">
-          {items.map((item, index) => (
-            <span key={item} className="business-item">
-              {item}
-              {index !== items.length - 1 && (
-                <span className="separator">&middot;</span>
-              )}
-            </span>
-          ))}
-        </div>
-
         <div id="contact-form">
           <ContactForm />
         </div>
-
         <div className="businessGrid">
           <BusinessCard
             src="/images/manonphone.jpg"
@@ -177,18 +217,30 @@ export default async function Home() {
             alt="People in a meeting smiling."
           />
           <BusinessCard
+            src="/images/ladyatcomputer.jpg"
+            alt="Lady at a laptop computer smiling."
+          />
+          <BusinessCard src="/images/peopleingym.jpg"
+            alt="People in a gym." 
+          />
+          <BusinessCard
             src="/images/petcare.jpg"
             alt="Dog having fur groomed."
+          />
+          <BusinessCard src="/images/dentalhygienist.jpg" 
+            alt="Dental hygienist at work." 
           />
           <BusinessCard
             src="/images/gardener.jpg"
             alt="Gardener sitting down near plants."
           />
-          <BusinessCard src="/images/dentalhygienist.jpg" 
-            alt="Dental hygienist at work." 
+          <BusinessCard
+            src="/images/catering.jpg"
+            alt="Catered food on a table."
           />
-          <BusinessCard src="/images/peopleingym.jpg"
-            alt="People in a gym." 
+          <BusinessCard
+            src="/images/carpetcleaning.jpg"
+            alt="Carpet being cleaned."
           />
           <BusinessCard src="/images/plumberlookingatpipe.jpg" 
             alt="Plumber looking at a pipe."

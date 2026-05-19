@@ -78,7 +78,6 @@ p {
   }
 }
 
-
 /* Code blocks */
 code {
   font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New', monospace;
@@ -166,46 +165,7 @@ img {
   * { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
 
-/* ---------- HERO SECTION ---------- */
-/* Ensures the hero "background image" (<img>) fills the viewport like background-size: cover */
-.leftImageContainer {
-  width: 20%;
-  margin: 0 auto;
-}
 
-.leftImage {
-  width: 100%;
-  height: auto;
-  display: block;
-}
-
-.rightImageContainer {
-  width: 20%;
-  margin: 0 auto;
-}
-
-.rightImage {
-  width: 100%;
-  height: auto;
-  display: block;
-}
-
-.heroImageContainer {
-  width: 30%;
-  margin: 0 auto;
-}
-
-.hero {
-  width: 100%;
-  height: auto;
-  display: block;
-}
-
-@media (max-width: 768px) {
-  .heroImageContainer {
-    width: 90%;
-  }
-}
 
 /* ---- Site-wide fixed background image layer ---- */
 .bgFixed {
@@ -283,8 +243,6 @@ img {
   margin-left: 12px;
   color: white;
 }
-
-
 
 /* ---------- RESPONSIVE BEHAVIOR ---------- */
 @media (max-width: 768px) {
@@ -1155,4 +1113,124 @@ html[data-theme="dark"] {
 
 .displayFlex {
   display: flex;
+}
+
+
+
+
+.heroSection {
+  width: 100%;
+  padding: 40px 20px;
+}
+
+.heroRow {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 40px;
+  flex-wrap: wrap;
+}
+
+.heroColumn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 1;
+  min-width: 300px;
+  max-width: 500px;
+}
+
+.leftImage,
+.rightImage,
+.hero {
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+}
+
+.featureItem {
+  margin-top: 16px;
+  text-align: center;
+}
+
+.featureLabel {
+  font-size: 30px;
+  font-weight: 600;
+}
+
+.featureIcon {
+  display: flex;
+  justify-content: center;
+  margin-top: 10px;
+}
+
+.businessLinks {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 30px;
+  width: 100%;
+  text-align: center;
+}
+
+.businessLinks a {
+  color: white;
+  text-decoration: none;
+  font-size: 22px;
+  font-weight: 500;
+  transition: opacity 0.2s ease;
+}
+
+.businessLinks a:hover {
+  opacity: 0.8;
+}
+
+.centeredHeroText {
+  margin-top: 30px;
+  text-align: center;
+  font-size: 24px;
+  line-height: 1.6;
+  max-width: 700px;
+}
+
+.blogSection {
+  margin-top: 30px;
+  width: 100%;
+  text-align: center;
+}
+
+.blogSection h2 {
+  margin-bottom: 20px;
+}
+
+.blogList {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.blogList li {
+  margin-bottom: 18px;
+}
+
+.blogList a {
+  color: white;
+  font-size: 22px;
+  text-decoration: none;
+}
+
+.blogList a:hover {
+  text-decoration: underline;
+}
+
+.whiteText {
+  color: white;
+  margin-left: 6px;
+}
+
+.revenueText {
+  margin-top: 14px;
+  font-size: 40px;
+  font-weight: 800;
+  text-align: center;
 }

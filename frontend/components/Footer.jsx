@@ -5,9 +5,9 @@ export default function Footer() {
   const year = new Date().getFullYear();
 
   const links = [
-    { href: "/privacypolicy", label: "Privacy Policy" },
-    { href: "/termsofservice", label: "Terms of Service" },
-    { href: "/cookiepolicy", label: "Cookie Policy" },
+    { href: "/privacy-policy", label: "Privacy Policy" },
+    { href: "/terms-of-service", label: "Terms of Service" },
+    { href: "/cookie-policy", label: "Cookie Policy" },
   ];
 
   return (
