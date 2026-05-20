@@ -1,11 +1,12 @@
 import StarIcon from "@mui/icons-material/Star";
 import TimerIcon from "@mui/icons-material/Timer";
-import { Box, Stack } from "@mui/material";
+import FAQ from '@/components/FAQ.jsx';
 import ContactForm from "../components/ContactForm.jsx";
 import Link from "next/link";
 import BusinessCard from "../components/BusinessCard.jsx";
 import FeatureItem from "../components/FeatureItem.jsx";
 import Image from "next/image";
+import CustomDevelopmentTable from "@/components/CustomDevelopmentTable.jsx";
 
 /* ----------------------------------
    SEO (App Router way)
@@ -158,7 +159,6 @@ export default async function Home() {
                 I do not use website design templates!
               </p>
             </div>
-
             {/* RIGHT COLUMN */}
             <div className="heroColumn rightColumn">
 
@@ -204,9 +204,78 @@ export default async function Home() {
             </div>
           </div>
         </section>
+        
+        <section className="moreInfoSection">
+
+          <div className="moreInfoRow">
+
+            {/* LEFT COLUMN */}
+            <div className="moreInfoColumn">
+              <ul>
+                <li><strong><b>What I do:</b></strong></li>
+                <li>Custom business websites</li>
+                <li>SEO-focused page structure</li>
+                <li>Mobile responsive layouts</li>
+                <li>Website speed optimization</li>
+                <li>Contact forms and lead generation</li>
+                <li>Secure payment integration</li>
+                <li>Booking systems</li>
+                <li>Blog systems</li>
+                <li>Ongoing maintenance</li>
+                <li>Cloudflare protection and security hardening</li>
+              </ul>
+            </div>
+            <div className="moreInfoColumn">
+              <ul>
+                <li><strong><b>Technologies Used:</b></strong></li>
+                <li>Next.js</li>
+                <li>Node.js</li>
+                <li>Cloudflare</li>
+                <li>Redis</li>
+                <li>MySQL</li>
+                <li>Square</li>
+              </ul>
+            </div>
+            <div className="moreInfoColumn">
+              <strong><b>The Process - How it Works:</b></strong>
+              <ol>
+                <li>Discovery Call</li>
+                <li>Design & Planning</li>
+                <li>Development & Testing</li>
+                <li>Launch & Support</li>
+              </ol>
+            </div>
+            <div className="moreInfoColumn">
+              <strong><b>Security:</b></strong>
+              <ul>
+                <li>SSL security</li>
+                <li>Cloudflare protection</li>
+                <li>Secure forms</li>
+                <li>Spam protection with reCAPTCHA</li>
+              </ul>
+            </div>
+            <div className="moreInfoColumn">
+              <strong><b>Performance:</b></strong>
+              <ul>
+                <li>Mobile optimization</li>
+                <li>Fast loading pages</li>
+                <li>SEO-friendly architecture</li>
+                <li>Cloudflare CDN</li>
+                <li>Accessibility considerations</li>
+                <li>Optimized images</li>
+                <li>Spam protection with reCAPTCHA</li>
+              </ul>
+            </div>
+          </div>
+          </section>
         <div id="contact-form">
           <ContactForm />
         </div>
+
+        <CustomDevelopmentTable />
+
+        <FAQ />
+
         <div className="businessGrid">
           <BusinessCard
             src="/images/manonphone.jpg"
