@@ -1,12 +1,231 @@
-/* ---------- Page structure (does NOT wrap the Hero) ---------- */
-.page {
-  /* Use this for the content BELOW the hero */
+/* ---------- FINAL HOMEPAGE GRID + CARD STYLING ---------- */
+.businessGrid {
+  display: flex;
+  gap: 2rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2rem 1rem;
+  max-width: 100%;
+  scroll-behavior: smooth;
+  /* Optional nicer scrolling on mobile */
+  -webkit-overflow-scrolling: touch;
+}
+
+.businessGrid::-webkit-scrollbar {
+  display: none;
+}
+
+.businessGrid {
+  scrollbar-width: none;
+}
+
+/* Prevent cards from shrinking */
+.businessGrid > * {
+  flex: 0 0 auto;
+}
+
+.business-types {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 20px;
+}
+
+.business-item {
+  display: flex;
+  align-items: center;
+  font-size: 20px;
+  font-weight: 500;
+  white-space: nowrap;
+  color: white;
+}
+
+.separator {
+  margin-left: 12px;
+  color: white;
+}
+
+/* ---------- RESPONSIVE BEHAVIOR ---------- */
+@media (max-width: 768px) {
+  .businessGrid {
+    gap: 1.5rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .businessGrid {
+    gap: 1rem;
+  }
+}
+
+section {
+  text-align: center;      /* centers text inside list items */
+}
+
+section ul {
+  list-style: none;        /* removes bullets */
+  padding: 0;              /* removes default padding */
+  margin: 0 auto;          /* centers the list itself */
+  text-align: center;      /* centers text inside list items */
+}
+
+section li {
+  margin: 0.5rem 0;        /* spacing between items */
+}
+
+section li a {
+  text-decoration: none;   /* optional: remove underline */
+  color: #ffffff;          /* optional: link color */
+}
+
+section li a:hover {
+  text-decoration: underline;
+}
+
+.hero__content p {
+  font-size: 22px;
+  line-height: 1.8;
+  font-weight: 500;
+}
+
+.header-text {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: 1rem 2rem;
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  background: rgba(0, 0, 0, 0.85);
+  backdrop-filter: blur(6px);
+  border-bottom: 1px solid #333;
+}
+
+.right-aligned-controls {
+  display: flex; 
+  justify-content: flex-end; 
+  gap: 1rem; 
+  align-items: center;
+}
+
+.revenueText {
+  margin-top: 14px;
+  font-size: 40px;
+  font-weight: 800;
+  text-align: center;
+}
+
+ul li{
+  list-style: none;
+  text-align: left;
+}
+
+.leftColumn,
+.centerColumn,
+.rightColumn
+.moreInfoColumn {
+  border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 12px;
+  padding: 20px;
+  background: #4b0082;
+}
+
+.customDevelopmentSection {
+  position: relative;
+
+  padding: 100px 20px;
+
+  /* background-image: url("");*/
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.75);
+}
+
+.moreInfoSection {
+  background: rgba(0, 0, 0, 0.75);
+  z-index: 1;
+  font-size: 20px;
+}
+
+.heroSection {
+  width: 100%;
+  padding: 40px 20px;
+  background-image: url("/images/chipsandcircuits.webp")
+}
+
+.heroRow {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 40px;
+  flex-wrap: wrap;
+}
+
+.heroColumn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 1;
+  min-width: 300px;
+  max-width: 500px;
+  background: #4b0082;
+}
+
+.moreInfoRow {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 40px;
+  flex-wrap: wrap;
+}
+
+.moreInfoColumn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 1;
+  min-width: 300px;
+  max-width: 500px;
+}
+
+.leftImage,
+.rightImage,
+.hero {
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+}
+
+.featureItem {
+  margin-top: 16px;
+  text-align: center;
+}
+
+.featureLabel {
+  font-size: 30px;
+  font-weight: 600;
+}
+
+.featureIcon {
+  display: flex;
+  justify-content: center;
+  margin-top: 10px;
+}
+
+/* code that wasnt being used anywhere */
+
+/* .page {
   padding: 20px;
   max-width: 1200px;
   margin: 0 auto;
 }
 
-/* ---------- Headings / text helpers ---------- */
 .headerText {
   text-align: center;
 }
@@ -25,7 +244,7 @@
   display: grid;
   place-items: center;
   margin: 0 auto 1.5rem;
-  width: min(100%, 250px);  /* Now max width is 250px instead of 600px */
+  width: min(100%, 250px);
 }
 
 .image {
@@ -33,10 +252,8 @@
   height: auto;
   display: block;
   margin: 0 auto;
-  /* Do NOT force a fixed width here; let the parent cap it */
 }
 
-/* ---------- Buttons ---------- */
 .button {
   background-color: #fff;
   color: #000;
@@ -50,7 +267,6 @@
   font-weight: 650px;
 }
 
-/* Centered button row */
 .centerButton {
   display: flex;
   justify-content: center;
@@ -59,10 +275,13 @@
   max-width: 300px;
 }
 
-/* Right-aligned link row */
 .flexContainer {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
   width: 100%;
-}
+} 
+
+*/
+
+/* Need to ask chatgpt to correct errors in page.jsx, and help sort out what should be in globals.css, home.module.css and the other css files */

@@ -7,6 +7,7 @@ import BusinessCard from "../components/BusinessCard.jsx";
 import FeatureItem from "../components/FeatureItem.jsx";
 import Image from "next/image";
 import CustomDevelopmentTable from "@/components/CustomDevelopmentTable.jsx";
+import styles from '../styles/home.module.css';
 
 /* ----------------------------------
    SEO (App Router way)
@@ -266,8 +267,9 @@ export default async function Home() {
               </ul>
             </div>
           </div>
-          </section>
+        </section>
         <div id="contact-form">
+          <div>Contact Us</div>
           <ContactForm />
         </div>
         

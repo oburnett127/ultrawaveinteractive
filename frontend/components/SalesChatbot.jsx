@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { solvePuzzle } from "../lib/solvePuzzle.js";
+import styles from './SalesChatbot.module.css';
 
 export default function SalesChatbot() {
   const [isOpen, setIsOpen] = useState(false);
@@ -195,10 +196,10 @@ export default function SalesChatbot() {
   };
 
   return (
-    <div className="chatbot-wrapper">
+    <div className={styles.chatbotWrapper}>
       {!isOpen && (
         <button
-          className="chatbot-fab"
+          className={styles.chatbotFab}
           onClick={() => setIsOpen(true)}
           aria-label="Open chat"
         >
@@ -207,11 +208,11 @@ export default function SalesChatbot() {
       )}
 
       {isOpen && (
-        <div className="chatbot-window">
-          <div className="chatbot-header">
+        <div className={styles.chatbotWindow}>
+          <div className={styles.chatbotHeader}>
             <span>💡 Sales Assistant</span>
             <button
-              className="chatbot-close"
+              className={styles.chatbotClose}
               onClick={() => setIsOpen(false)}
               aria-label="Close chat"
             >
@@ -219,7 +220,7 @@ export default function SalesChatbot() {
             </button>
           </div>
 
-          <div className="chatbot-body">
+          <div className="chatbotBody">
             {messages.map((msg, idx) => (
               <div key={idx} className={`chatbot-msg ${msg.role}`}>
                 {msg.content}
@@ -227,21 +228,21 @@ export default function SalesChatbot() {
             ))}
 
             {isLoading && (
-              <div className="chatbot-msg assistant typing">
+              <div className={[styles.chatbotMsg, styles.assistant, styles.typing]}>
                 <span className="dot"></span>
                 <span className="dot"></span>
                 <span className="dot"></span>
               </div>
             )}
 
-            {errorMsg && <div className="chatbot-error">{errorMsg}</div>}
+            {errorMsg && <div className={styles.chatbotError}>{errorMsg}</div>}
 
             <div ref={messagesEndRef} />
           </div>
 
-          <div className="chatbot-footer">
+          <div className={styles.chatbotFooter}>
             <input
-              className="chatbot-input"
+              className={styles.chatbotInput}
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder={isLoading ? "Please wait..." : "Ask me anything..."}
@@ -250,7 +251,7 @@ export default function SalesChatbot() {
             />
 
             <button
-              className="chatbot-send"
+              className={styles.chatbotSend}
               onClick={sendMessage}
               disabled={isLoading || !input.trim()}
             >
