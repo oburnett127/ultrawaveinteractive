@@ -61,28 +61,24 @@
   }
 }
 
-section {
+.sect {
   text-align: center;      /* centers text inside list items */
 }
 
-section ul {
+.unorderedList {
   list-style: none;        /* removes bullets */
   padding: 0;              /* removes default padding */
   margin: 0 auto;          /* centers the list itself */
   text-align: center;      /* centers text inside list items */
 }
 
-section li {
+.link {
   margin: 0.5rem 0;        /* spacing between items */
 }
 
-section li a {
+.anchor {
   text-decoration: none;   /* optional: remove underline */
   color: #ffffff;          /* optional: link color */
-}
-
-section li a:hover {
-  text-decoration: underline;
 }
 
 .hero__content p {
@@ -118,7 +114,7 @@ section li a:hover {
   text-align: center;
 }
 
-ul li{
+.ulItem {
   list-style: none;
   text-align: left;
 }
@@ -218,70 +214,67 @@ ul li{
   margin-top: 10px;
 }
 
-/* code that wasnt being used anywhere */
-
-/* .page {
-  padding: 20px;
-  max-width: 1200px;
-  margin: 0 auto;
-}
-
-.headerText {
+.blogSection {
+  margin-top: 30px;
+  width: 100%;
   text-align: center;
 }
 
-.blockContainer {
-  padding: 20px 0;
+.blogSection h2 {
+  margin-bottom: 20px;
 }
 
-.flexCenter {
+.blogList a:hover {
+  text-decoration: underline;
+}
+
+.blogList {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.blogList li {
+  margin-bottom: 18px;
+}
+
+.blogList a {
+  color: white;
+  font-size: 22px;
+  text-decoration: none;
+}
+
+.businessLinks {
   display: flex;
-  justify-content: center;
-  align-items: center;
-}
-
-.imageContainer {
-  display: grid;
-  place-items: center;
-  margin: 0 auto 1.5rem;
-  width: min(100%, 250px);
-}
-
-.image {
-  max-width: 100%;
-  height: auto;
-  display: block;
-  margin: 0 auto;
-}
-
-.button {
-  background-color: #fff;
-  color: #000;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 30px;
   width: 100%;
-  max-width: 300px;
-  margin: 10px auto;
-  border: 1px solid #ccc;
-  border-radius: 5px;
-  cursor: pointer;
-  font-size: 20px;
-  font-weight: 650px;
+  text-align: center;
 }
 
-.centerButton {
-  display: flex;
-  justify-content: center;
-  margin: 20px auto;
-  width: 100%;
-  max-width: 300px;
+.businessLinks a {
+  color: white;
+  text-decoration: none;
+  font-size: 22px;
+  font-weight: 500;
+  transition: opacity 0.2s ease;
 }
 
-.flexContainer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-  width: 100%;
-} 
+.businessLinks a:hover {
+  opacity: 0.8;
+}
 
-*/
+.centeredHeroText {
+  margin-top: 30px;
+  text-align: center;
+  font-size: 24px;
+  line-height: 1.6;
+  max-width: 700px;
+}
 
-/* Need to ask chatgpt to correct errors in page.jsx, and help sort out what should be in globals.css, home.module.css and the other css files */
+.leftImageContainer,
+.rightImageContainer
+{
+  width: 500px;
+}

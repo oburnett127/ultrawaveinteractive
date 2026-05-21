@@ -23,8 +23,7 @@ export const metadata = {
 ---------------------------------- */
 async function getPosts() {
   try {
-    const res = await fetch('api/list', {
-      credentials: "include",
+    const res = await fetch(`${process.env.NEXT_PUBLIC_SITE_URL}/api/list`, {
       cache: "force-cache"
     });
     
@@ -57,7 +56,7 @@ export default async function Home() {
   ];
 
   const jsonLd = {
-    "@context": "http://schema.org",
+    "@context": "https://schema.org",
     "@type": "ProfessionalService",
     "name": "Ultrawave Interactive Web Design",
     "image": "/images/meeting.webp",
@@ -85,25 +84,25 @@ export default async function Home() {
       />
 
       <main id="main-content">
-        <section className="heroSection">
-          <div className="heroRow">
+        <section className={styles.heroSection}>
+          <div className={styles.heroRow}>
 
             {/* LEFT COLUMN */}
             <div className="heroColumn leftColumn">
 
-              <div className="leftImageContainer">
+              <div className={styles.leftImageContainer}>
                 <Image
                   src="/images/handholdingmenu.webp"
                   alt="Hand holding a digital menu."
-                  width={600}
-                  height={300}
-                  className="leftImage"
+                  width={1000}
+                  height={618}
+                  className={styles.leftImage}
                 />
               </div>
 
               <FeatureItem icon={<StarIcon />} label="Quality Work" />
 
-              <div className="businessLinks">
+              <div className={styles.businessLinks}>
                 <Link href="/services/law-firms">
                   Websites for Law Firms
                 </Link>
@@ -135,16 +134,16 @@ export default async function Home() {
             </div>
 
             {/* CENTER COLUMN */}
-            <div className="heroColumn centerColumn">
+            <div className={`${styles.heroColumn} ${styles.centerColumn}`}>
 
-              <div className="heroImageContainer">
+              <div className={styles.heroImageContainer}>
                 <Image
                   src="/images/rocketclock.webp"
                   alt="Flying rocket clock."
                   priority
                   width={1200}
                   height={600}
-                  className="hero"
+                  className={styles.hero}
                 />
               </div>
 
@@ -153,43 +152,43 @@ export default async function Home() {
                 label="Timely Service"
               />
 
-              <p className="centeredHeroText">
+              <p className={styles.centeredHeroText}>
                 I replace slow builder platform websites with{" "}
                 <strong>high-performance</strong> custom websites!
                 I do not use website design templates!
               </p>
             </div>
             {/* RIGHT COLUMN */}
-            <div className="heroColumn rightColumn">
+            <div className={`${styles.heroColumn} ${styles.rightColumn}`}>
 
-              <div className="rightImageContainer">
+              <div className={styles.rightImageContainer}>
                 <Image
                   src="/images/revchart.webp"
                   alt="Revenue chart showing an increase in revenue."
                   width={600}
                   height={300}
-                  className="rightImage"
+                  className={styles.rightImage}
                 />
 
-                <p className="revenueText">
+                <p className={styles.revenueText}>
                   Increased Revenue
                 </p>
               </div>
 
-              <section className="blogSection">
+              <section className={`${styles.blogSection} ${styles.sect}`}>
                 <h2>Blog</h2>
 
                 {posts.length === 0 ? (
                   <p>No posts found.</p>
                 ) : (
-                  <ul className="blogList">
+                  <ul className={styles.blogList}>
                     {posts.map((post) => (
-                      <li key={post.id}>
-                        <Link href={`/blog/${post.slug}`}>
+                      <li className={styles.ulItem} key={post.id}>
+                        <Link className={styles.anchor} href={`/blog/${post.slug}`}>
                           {post.title || "Untitled Post"}
                         </Link>
 
-                        <span className="whiteText">
+                        <span className={styles.whiteText}>
                           (
                           {new Date(
                             post.createdAt
@@ -205,39 +204,39 @@ export default async function Home() {
           </div>
         </section>
         
-        <section className="moreInfoSection">
+        <section className={`${styles.moreInfoSection} ${styles.sect}`}>
 
-          <div className="moreInfoRow">
+          <div className={styles.moreInfoRow}>
 
             {/* LEFT COLUMN */}
-            <div className="moreInfoColumn">
-              <ul>
-                <li><strong><b>What I do:</b></strong></li>
-                <li>Custom business websites</li>
-                <li>SEO-focused page structure</li>
-                <li>Mobile responsive layouts</li>
-                <li>Website speed optimization</li>
-                <li>Contact forms and lead generation</li>
-                <li>Secure payment integration</li>
-                <li>Booking systems</li>
-                <li>Blog systems</li>
-                <li>Ongoing maintenance</li>
-                <li>Cloudflare protection and security hardening</li>
+            <div className={styles.moreInfoColumn}>
+              <ul className={styles.unorderedList}>
+                <li className={styles.ulItem}><strong>What I do:</strong></li>
+                <li className={styles.ulItem}>Custom business websites</li>
+                <li className={styles.ulItem}>SEO-focused page structure</li>
+                <li className={styles.ulItem}>Mobile responsive layouts</li>
+                <li className={styles.ulItem}>Website speed optimization</li>
+                <li className={styles.ulItem}>Contact forms and lead generation</li>
+                <li className={styles.ulItem}>Secure payment integration</li>
+                <li className={styles.ulItem}>Booking systems</li>
+                <li className={styles.ulItem}>Blog systems</li>
+                <li className={styles.ulItem}>Ongoing maintenance</li>
+                <li className={styles.ulItem}>Cloudflare protection and security hardening</li>
               </ul>
             </div>
-            <div className="moreInfoColumn">
-              <ul>
-                <li><strong><b>Technologies Used:</b></strong></li>
-                <li>Next.js</li>
-                <li>Node.js</li>
-                <li>Cloudflare</li>
-                <li>Redis</li>
-                <li>MySQL</li>
-                <li>Square</li>
+            <div className={styles.moreInfoColumn}>
+              <ul className={styles.unorderedList}>
+                <li className={styles.ulItem}><strong>Technologies Used:</strong></li>
+                <li className={styles.ulItem}>Next.js</li>
+                <li className={styles.ulItem}>Node.js</li>
+                <li className={styles.ulItem}>Cloudflare</li>
+                <li className={styles.ulItem}>Redis</li>
+                <li className={styles.ulItem}>MySQL</li>
+                <li className={styles.ulItem}>Square</li>
               </ul>
             </div>
-            <div className="moreInfoColumn">
-              <strong><b>The Process - How it Works:</b></strong>
+            <div className={styles.moreInfoColumn}>
+              <strong>The Process - How it Works:</strong>
               <ol>
                 <li>Discovery Call</li>
                 <li>Design & Planning</li>
@@ -245,18 +244,18 @@ export default async function Home() {
                 <li>Launch & Support</li>
               </ol>
             </div>
-            <div className="moreInfoColumn">
-              <strong><b>Security:</b></strong>
-              <ul>
-                <li>SSL security</li>
-                <li>Cloudflare protection</li>
-                <li>Secure forms</li>
-                <li>Spam protection with reCAPTCHA</li>
+            <div className={styles.moreInfoColumn}>
+              <strong>Security:</strong>
+              <ul className={styles.unorderedList}>
+                <li className={styles.ulItem}>SSL security</li>
+                <li className={styles.ulItem}>Cloudflare protection</li>
+                <li className={styles.ulItem}>Secure forms</li>
+                <li className={styles.ulItem}>Spam protection with reCAPTCHA</li>
               </ul>
             </div>
-            <div className="moreInfoColumn">
-              <strong><b>Performance:</b></strong>
-              <ul>
+            <div className={styles.moreInfoColumn}>
+              <strong>Performance:</strong>
+              <ul className={styles.unorderedList}>
                 <li>Mobile optimization</li>
                 <li>Fast loading pages</li>
                 <li>SEO-friendly architecture</li>
@@ -273,13 +272,13 @@ export default async function Home() {
           <ContactForm />
         </div>
         
-        <section className="customDevelopmentSection">
+        <section className={`${styles.customDevelopmentSection} ${styles.sect}`}>
           <CustomDevelopmentTable />
         </section>
 
         <FAQ />
 
-        <div className="businessGrid">
+        <div className={styles.businessGrid}>
           <BusinessCard
             src="/images/manonphone.webp"
             alt="Lawyer talking on the phone."

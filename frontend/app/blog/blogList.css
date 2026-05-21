@@ -29,3 +29,74 @@
 .no-posts-message {
   margin-top: 12px;
 }
+
+.blog-container {
+  text-align: left;
+}
+
+.blog-post-container table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1.5rem 0;
+}
+
+.blog-post-container th,
+.blog-post-container td {
+  border: 1px solid #ddd;
+  padding: 8px;
+  text-align: left;
+}
+
+.blog-post-container th {
+  background-color: #333;
+  color: white;
+  font-weight: bold;
+}
+
+.blog-post-container,
+.blog-post-container p,
+.blog-post-container li,
+.blog-post-container ul,
+.blog-post-container ol {
+  color: white !important;
+}
+
+.blog-post-container ul,
+.blog-post-container ol {
+  margin-left: 1.5rem;
+  padding-left: 1.5rem;
+}
+
+.blog-post-container li {
+  margin-bottom: 0.5rem;
+  line-height: 1.6;
+  color: white !important;
+}
+
+.blog-post-container li::marker {
+  color: #00eaff; /* or any accent color you want for bullets */
+}
+
+.blog-list-container {
+  max-width: 600px;
+  margin: 2rem auto;
+  padding: 0 1rem;
+}
+
+.blog-list {
+  list-style: none;
+  padding: 0;
+}
+
+.blog-list li {
+  margin-bottom: 0.75rem;
+}
+
+.blog-list a {
+  text-decoration: none;
+  color: #2b6cb0;
+}
+
+.blog-list a:hover {
+  text-decoration: underline;
+}

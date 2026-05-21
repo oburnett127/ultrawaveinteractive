@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import styles from "../app/register/register.module.css";
 
 export default function RegisterForm() {
   const router = useRouter();
@@ -112,7 +113,7 @@ export default function RegisterForm() {
   }
 
   return (
-    <div className="register-styling">
+    <div className={styles.register-styling}>
 
       <h1>Create Account</h1>
 

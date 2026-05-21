@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Protected from "@/components/Protected.jsx";
-import "./changePassword.css";
+import styles from "./changePassword.css";
 
 export default function ChangePasswordClient() {
   const siteKey = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
@@ -164,7 +164,7 @@ export default function ChangePasswordClient() {
         <h2>Change Password</h2>
 
         <form onSubmit={handleSubmit} noValidate>
-          <div className="form-group">
+          <div className={styles.form-group}>
             <label htmlFor="currentPassword">Current Password</label>
             <input
               id="currentPassword"
@@ -178,7 +178,7 @@ export default function ChangePasswordClient() {
             />
           </div>
 
-          <div className="form-group">
+          <div className={styles.form-group}>
             <label htmlFor="newPassword">New Password</label>
             <input
               id="newPassword"

@@ -16,3 +16,45 @@
   color: #b00020;
   padding: 10px 0;
 }
+
+.blog-content {
+  line-height: 1.7;
+  font-size: 1.1rem;
+}
+
+.blog-content h1,
+.blog-content h2,
+.blog-content h3 {
+  margin-top: 1.8rem;
+  margin-bottom: 0.8rem;
+}
+
+.blog-content p {
+  margin-bottom: 1rem;
+}
+
+.blog-content img {
+  max-width: 100%;
+  height: auto;
+  margin: 1.5rem 0;
+  border-radius: 8px;
+}
+
+.blog-content table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1.5rem 0;
+}
+
+.blog-content th,
+.blog-content td {
+  border: 1px solid #ccc;
+  padding: 8px 12px;
+}
+
+.blog-content blockquote {
+  border-left: 4px solid #888;
+  padding-left: 1rem;
+  margin: 1.5rem 0;
+  color: #666;
+}
