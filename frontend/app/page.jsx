@@ -100,36 +100,38 @@ export default async function Home() {
                 />
               </div>
 
-              <FeatureItem icon={<StarIcon />} label="Quality Work" />
+              <div className={styles.leftColumn}>
+                <FeatureItem icon={<StarIcon />} label="Quality Work" />
 
-              <div className={styles.businessLinks}>
-                <Link href="/services/law-firms">
-                  Websites for Law Firms
-                </Link>
-                <Link href="/services/marketing">
-                  Websites for Marketing
-                </Link>
-                <Link href="/services/online-coaching">
-                  Websites for Online Coaching
-                </Link>
-                <Link href="/services/fitness">
-                  Websites for Fitness Training/Gyms
-                </Link>
-                <Link href="/services/petcare">
-                  Websites for Pet Care
-                </Link>
-                <Link href="/services/dental">
-                  Websites for Dental Care
-                </Link>
-                <Link href="/services/landscaping">
-                  Websites for Landscaping
-                </Link>
-                <Link href="/services/catering">
-                  Websites for Catering
-                </Link>
-                <Link href="/services/hvac">
-                  Websites for HVAC/Electrical/Plumbing/Cleaning Services
-                </Link>
+                <div className={styles.businessLinks}>
+                  <Link href="/services/law-firms">
+                    Websites for Law Firms
+                  </Link>
+                  <Link href="/services/marketing">
+                    Websites for Marketing
+                  </Link>
+                  <Link href="/services/online-coaching">
+                    Websites for Online Coaching
+                  </Link>
+                  <Link href="/services/fitness">
+                    Websites for Fitness Training/Gyms
+                  </Link>
+                  <Link href="/services/petcare">
+                    Websites for Pet Care
+                  </Link>
+                  <Link href="/services/dental">
+                    Websites for Dental Care
+                  </Link>
+                  <Link href="/services/landscaping">
+                    Websites for Landscaping
+                  </Link>
+                  <Link href="/services/catering">
+                    Websites for Catering
+                  </Link>
+                  <Link href="/services/hvac">
+                    Websites for HVAC/Electrical/Plumbing/Cleaning Services
+                  </Link>
+                </div>
               </div>
             </div>
 
@@ -165,8 +167,8 @@ export default async function Home() {
                 <Image
                   src="/images/revchart.webp"
                   alt="Revenue chart showing an increase in revenue."
-                  width={600}
-                  height={300}
+                  width={500}
+                  height={250}
                   className={styles.rightImage}
                 />
 
@@ -236,17 +238,17 @@ export default async function Home() {
               </ul>
             </div>
             <div className={styles.moreInfoColumn}>
-              <strong>The Process - How it Works:</strong>
-              <ol>
+              <ul className={styles.unorderedList}>
+                <li><strong>The Process - How it Works:</strong></li>
                 <li>Discovery Call</li>
                 <li>Design & Planning</li>
                 <li>Development & Testing</li>
                 <li>Launch & Support</li>
-              </ol>
+              </ul>
             </div>
             <div className={styles.moreInfoColumn}>
-              <strong>Security:</strong>
               <ul className={styles.unorderedList}>
+                <li className={styles.ulItem}><strong>Security:</strong></li>
                 <li className={styles.ulItem}>SSL security</li>
                 <li className={styles.ulItem}>Cloudflare protection</li>
                 <li className={styles.ulItem}>Secure forms</li>
@@ -254,8 +256,8 @@ export default async function Home() {
               </ul>
             </div>
             <div className={styles.moreInfoColumn}>
-              <strong>Performance:</strong>
               <ul className={styles.unorderedList}>
+                <li className={styles.ulItem}><strong>Performance:</strong></li>
                 <li>Mobile optimization</li>
                 <li>Fast loading pages</li>
                 <li>SEO-friendly architecture</li>
@@ -267,8 +269,8 @@ export default async function Home() {
             </div>
           </div>
         </section>
-        <div id="contact-form">
-          <div>Contact Us</div>
+        <div id="contact-form" className={styles.addTopMargin}>
+          <h2>Contact Us</h2>
           <ContactForm />
         </div>
         
