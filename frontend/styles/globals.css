@@ -1015,45 +1015,6 @@ textarea {
   margin-bottom: "16px";
 }
 
-/* ------------------------------------ */
-/* THEME: LIGHT (default)               */
-/* ------------------------------------ */
-:root {
-  --bg-color: #ffffff;
-  --text-color: #111111;
-  --card-bg: #f7f7f7;
-  --border-color: #e5e5e5;
-
-  --button-bg: green;
-  --button-text: #ffffff;
-
-  --input-bg: #ffffff;
-  --input-text: #111111;
-  --input-border: #cccccc;
-
-  --link-color: white;
-}
-
-/* ------------------------------------ */
-/* THEME: DARK                          */
-/* Triggered when <html data-theme="dark"> */
-/* ------------------------------------ */
-html[data-theme="dark"] {
-   --bg-color: #ffffff;
-  --text-color: #111111;
-  --card-bg: #f7f7f7;
-  --border-color: #e5e5e5;
-
-  --button-bg: green;
-  --button-text: #ffffff;
-
-  --input-bg: #ffffff;
-  --input-text: #111111;
-  --input-border: #cccccc;
-
-  --link-color: green;
-}
-
 .blog-content {
   line-height: 1.7;
   font-size: 1.1rem;
@@ -1118,6 +1079,7 @@ html[data-theme="dark"] {
 .heroSection {
   width: 100%;
   padding: 40px 20px;
+  background-image: url("/images/chipsandcircuits.webp")
 }
 
 .heroRow {
@@ -1135,6 +1097,7 @@ html[data-theme="dark"] {
   flex: 1;
   min-width: 300px;
   max-width: 500px;
+  background: #4b0082;
 }
 
 .moreInfoRow {
@@ -1261,4 +1224,25 @@ ul li{
   border: 1px solid rgba(255,255,255,0.15);
   border-radius: 12px;
   padding: 20px;
+  background: #4b0082;
+}
+
+.customDevelopmentSection {
+  position: relative;
+
+  padding: 100px 20px;
+
+  /* background-image: url("");*/
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.75);
+}
+
+.moreInfoSection {
+  background: rgba(0, 0, 0, 0.75);
+  z-index: 1;
+  font-size: 20px;
 }

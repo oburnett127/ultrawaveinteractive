@@ -1,8 +1,37 @@
 .faqSection {
   width: 100%;
-  max-width: 900px;
   margin: 0 auto;
-  padding: 80px 20px;
+  position: relative;
+  padding: 100px 20px;
+  background-image: url("/images/uidesign.webp");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  overflow: hidden;
+}
+
+.faqSection::before {
+  content: "";
+
+  position: absolute;
+  inset: 0;
+
+  background: rgba(0, 0, 0, 0.75);
+
+  z-index: 1;
+}
+
+.faqContent {
+  position: relative;
+  color: white;
+  z-index: 2;
+}
+
+.faqContent h2,
+.faqContent button,
+.faqContent p,
+.faqContent div {
+  color: white;
 }
 
 .heading {
@@ -66,12 +95,13 @@
   padding: 0 24px 24px 24px;
   line-height: 1.7;
   font-size: 18px;
-  color: #dddddd;
+  color: white;
 }
 
 @media (max-width: 768px) {
   .heading {
     font-size: 32px;
+    color: white;
   }
 
   .questionButton {
@@ -81,5 +111,6 @@
 
   .answer {
     font-size: 16px;
+    color: white;
   }
 }

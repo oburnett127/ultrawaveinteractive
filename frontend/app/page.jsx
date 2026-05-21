@@ -59,7 +59,7 @@ export default async function Home() {
     "@context": "http://schema.org",
     "@type": "ProfessionalService",
     "name": "Ultrawave Interactive Web Design",
-    "image": "/images/meeting.jpg",
+    "image": "/images/meeting.webp",
     "address": {
       "@type": "PostalAddress",
       "streetAddress": "5620 NW 103rd Street",
@@ -85,7 +85,6 @@ export default async function Home() {
 
       <main id="main-content">
         <section className="heroSection">
-
           <div className="heroRow">
 
             {/* LEFT COLUMN */}
@@ -93,7 +92,7 @@ export default async function Home() {
 
               <div className="leftImageContainer">
                 <Image
-                  src="/images/handholdingmenu.jpg"
+                  src="/images/handholdingmenu.webp"
                   alt="Hand holding a digital menu."
                   width={600}
                   height={300}
@@ -139,7 +138,7 @@ export default async function Home() {
 
               <div className="heroImageContainer">
                 <Image
-                  src="/images/rocketclock-min.jpg"
+                  src="/images/rocketclock.webp"
                   alt="Flying rocket clock."
                   priority
                   width={1200}
@@ -164,7 +163,7 @@ export default async function Home() {
 
               <div className="rightImageContainer">
                 <Image
-                  src="/images/revchart-min.jpg"
+                  src="/images/revchart.webp"
                   alt="Revenue chart showing an increase in revenue."
                   width={600}
                   height={300}
@@ -271,63 +270,56 @@ export default async function Home() {
         <div id="contact-form">
           <ContactForm />
         </div>
-
-        <CustomDevelopmentTable />
+        
+        <section className="customDevelopmentSection">
+          <CustomDevelopmentTable />
+        </section>
 
         <FAQ />
 
         <div className="businessGrid">
           <BusinessCard
-            src="/images/manonphone.jpg"
+            src="/images/manonphone.webp"
             alt="Lawyer talking on the phone."
           />
           <BusinessCard
-            src="/images/meeting.jpg"
+            src="/images/meeting.webp"
             alt="People in a meeting smiling."
           />
           <BusinessCard
-            src="/images/ladyatcomputer.jpg"
+            src="/images/ladyatcomputer.webp"
             alt="Lady at a laptop computer smiling."
           />
-          <BusinessCard src="/images/peopleingym.jpg"
+          <BusinessCard src="/images/peopleingym.webp"
             alt="People in a gym." 
           />
           <BusinessCard
-            src="/images/petcare.jpg"
+            src="/images/petcare.webp"
             alt="Dog having fur groomed."
           />
-          <BusinessCard src="/images/dentalhygienist.jpg" 
+          <BusinessCard src="/images/dentalhygienist.webp" 
             alt="Dental hygienist at work." 
           />
           <BusinessCard
-            src="/images/gardener.jpg"
+            src="/images/gardener.webp"
             alt="Gardener sitting down near plants."
           />
           <BusinessCard
-            src="/images/catering.jpg"
+            src="/images/catering.webp"
             alt="Catered food on a table."
           />
           <BusinessCard
-            src="/images/carpetcleaning.jpg"
+            src="/images/carpetcleaning.webp"
             alt="Carpet being cleaned."
           />
-          <BusinessCard src="/images/plumberlookingatpipe.jpg" 
+          <BusinessCard src="/images/plumberlookingatpipe.webp" 
             alt="Plumber looking at a pipe."
           />
-          <BusinessCard src="/images/hvacmenu.jpg"
+          <BusinessCard src="/images/hvacmenu.webp"
             alt="Technician touches HVAC menu." 
           />
-          <BusinessCard src="/images/electricalreadingdevice.jpg"
+          <BusinessCard src="/images/electricalreadingdevice.webp"
             alt="Technician takes electrical reading using a device."
-          />
-        </div>
-        <div className="uiDesignContainer">
-          <Image
-            src="/images/uidesign.jpg"
-                  alt="User interface design app in use."
-                  width={1200}
-                  height={600}
-                  className="sideImage"
           />
         </div>
       </main>

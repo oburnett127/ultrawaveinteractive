@@ -39,31 +39,33 @@ export default function FAQ() {
 
   return (
     <section className={styles.faqSection}>
-      <h2 className={styles.heading}>Frequently Asked Questions</h2>
+      <div className={styles.faqContent}>
+        <h2 className={styles.heading}>Frequently Asked Questions</h2>
 
-      <div className={styles.faqContainer}>
-        {faqItems.map((item, index) => (
-          <div key={index} className={styles.faqItem}>
-            <button
-              className={styles.questionButton}
-              onClick={() => toggleFAQ(index)}
-            >
-              <span>{item.question}</span>
+        <div className={styles.faqContainer}>
+          {faqItems.map((item, index) => (
+            <div key={index} className={styles.faqItem}>
+              <button
+                className={styles.questionButton}
+                onClick={() => toggleFAQ(index)}
+              >
+                <span>{item.question}</span>
 
-              <span className={styles.symbol}>
-                {openIndex === index ? "−" : "+"}
-              </span>
-            </button>
+                <span className={styles.symbol}>
+                  {openIndex === index ? "−" : "+"}
+                </span>
+              </button>
 
-            <div
-              className={`${styles.answerWrapper} ${
-                openIndex === index ? styles.open : ""
-              }`}
-            >
-              <p className={styles.answer}>{item.answer}</p>
+              <div
+                className={`${styles.answerWrapper} ${
+                  openIndex === index ? styles.open : ""
+                }`}
+              >
+                <p className={styles.answer}>{item.answer}</p>
+              </div>
             </div>
-          </div>
         ))}
+        </div>
       </div>
     </section>
   );

@@ -3,6 +3,31 @@
   max-width: 900px;
   margin: 0 auto;
   padding: 80px 20px;
+  background-image: url("/images/futuristictech.webp");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  overflow: hidden;
+  color: white;
+  position: relative;
+}
+
+.heading,
+.intro,
+.tableWrapper {
+  position: relative;
+  z-index: 2;
+}
+
+.section::before {
+  content: "";
+
+  position: absolute;
+  inset: 0;
+
+  background: rgba(0, 0, 0, 0.55);
+
+  z-index: 1;
 }
 
 .heading {
@@ -15,7 +40,7 @@
   max-width: 700px;
   margin: 0 auto 40px auto;
   text-align: center;
-  font-size: 18px;
+  font-size: 22px;
   line-height: 1.7;
 }
 
