@@ -12,7 +12,7 @@ export default function RootLayout({ children }) {
   return (
     <html lang="en">
       <body>
-        <a href="#main-content" className="skip-link">
+        <a href="#main-content" className="skipLink">
           Skip to main content
         </a>
 

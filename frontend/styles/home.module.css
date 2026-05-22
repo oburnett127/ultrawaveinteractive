@@ -1,4 +1,31 @@
-/* ---------- FINAL HOMEPAGE GRID + CARD STYLING ---------- */
+@media (max-width: 900px) {
+
+  .heroRow {
+    flex-direction: column;
+    align-items: center;
+    gap: 60px;
+  }
+
+  .heroColumn {
+    width: 100%;
+    max-width: 600px;
+  }
+
+  .centeredHeroText {
+    font-size: 20px;
+    padding: 0 20px;
+  }
+
+  .blogList a {
+    font-size: 18px;
+  }
+
+  .businessLinks a {
+    font-size: 18px;
+    line-height: 1.4;
+  }
+}
+
 .businessGrid {
   display: flex;
   gap: 2rem;
@@ -48,7 +75,6 @@
   color: white;
 }
 
-/* ---------- RESPONSIVE BEHAVIOR ---------- */
 @media (max-width: 768px) {
   .businessGrid {
     gap: 1.5rem;
@@ -109,7 +135,7 @@
 
 .revenueText {
   margin-top: 14px;
-  font-size: 48px;
+  font-size: clamp(28px, 5vw, 48px);
   font-weight: 800;
   text-align: center;
 }
@@ -121,12 +147,14 @@
 
 .leftColumn,
 .centerColumn,
-.rightColumn
+.rightColumn,
 .moreInfoColumn {
   border: 1px solid rgba(255,255,255,0.15);
   border-radius: 12px;
   padding: 20px;
   background: #4b0082;
+  overflow: hidden;
+  max-width: 350px;
 }
 
 .customDevelopmentSection {
@@ -151,8 +179,11 @@
 
 .heroSection {
   width: 100%;
-  padding: 40px 20px;
-  background-image: url("/images/chipsandcircuits.webp")
+  padding: 20px 10px;
+  background-image: url("/images/chipsandcircuits.webp");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
 }
 
 .heroRow {
@@ -168,8 +199,8 @@
   flex-direction: column;
   align-items: center;
   flex: 1;
-  min-width: 300px;
-  max-width: 500px;
+  min-width: 200px;
+  max-width: 600px;
   background: #4b0082;
 }
 
@@ -204,7 +235,7 @@
 }
 
 .featureLabel {
-  font-size: 30px;
+  font-size: clamp(22px, 4vw, 30px);
   font-weight: 600;
 }
 
@@ -250,6 +281,7 @@
   gap: 14px;
   margin-top: 15px;
   width: 100%;
+  max-width: 100%;
   text-align: center;
 }
 
@@ -259,6 +291,9 @@
   font-size: 22px;
   font-weight: 500;
   transition: opacity 0.2s ease;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: anywhere;
 }
 
 .businessLinks a:hover {
@@ -273,14 +308,10 @@
   max-width: 700px;
 }
 
-.leftImageContainer
-{
-  width: 620px;
-}
-
-.rightImageContainer
-{
-  width: 500px;
+.leftImageContainer,
+.rightImageContainer {
+  width: 100%;
+  max-width: 350px;
 }
 
 .addTopMargin {

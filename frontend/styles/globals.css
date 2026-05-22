@@ -125,10 +125,20 @@ button {
   transition: background-color .3s ease, transform .2s ease;
 }
 
-button:hover   { background-color: #0056b3; transform: scale(1.05); }
-button:active  { transform: scale(0.98); }
+button:hover   { 
+  background-color: #0056b3; 
+  transform: scale(1.05); 
+}
+button:active  { 
+  transform: scale(0.98); 
+}
 
-@media (max-width: 768px) { button { font-size: 17px; padding: 8px 16px; } }
+@media (max-width: 768px) { 
+  button { 
+    font-size: 17px; 
+    padding: 8px 16px; 
+  } 
+}
 
 /* ---------- Layout helpers ---------- */
 .container { padding: 20px; margin: 0 auto; max-width: 1200px; }
@@ -284,38 +294,6 @@ button[disabled] {
   margin-top: 10px;
 }
 
-.signin-form {
-  max-width: 400px;
-  margin: 0 auto;
-}
-
-.signin-label {
-  display: block;
-  margin-top: 1rem;
-  margin-bottom: 0.25rem;
-}
-
-.signin-button {
-  margin-top: 1.5rem;
-  padding: 0.6rem 1rem;
-  background: #2b6cb0;
-  color: white;
-  border: none;
-  border-radius: 4px;
-  cursor: pointer;
-}
-
-.signin-button[disabled] {
-  opacity: 0.7;
-  cursor: not-allowed;
-}
-
-.signin-error {
-  color: #ff6b6b;
-  margin-top: 1rem;
-  font-weight: 500;
-}
-
 .error-message {
   color: #ff6b6b;
   font-weight: 500;
@@ -394,4 +372,27 @@ textarea:focus-visible {
 .whiteText {
   color: white;
   margin-left: 6px;
+}
+
+.skipLink {
+  position: absolute;
+  left: -9999px;
+  top: auto;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.skipLink:focus {
+  position: fixed;
+  top: 20px;
+  left: 20px;
+  width: auto;
+  height: auto;
+  padding: 12px 20px;
+  background: white;
+  color: black;
+  z-index: 9999;
+  overflow: visible;
+  border-radius: 8px;
 }

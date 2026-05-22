@@ -83,7 +83,7 @@ export default function Header() {
 
   return (
     <header className={styles.header}>
-      <div className={styles.nav} aria-label="Main">
+      <nav className={styles.nav} aria-label="Main navigation">
         {/* ✅ HAMBURGER */}
         <button
           className={`${styles.hamburger} ${isOpen ? styles.open : ""}`}
@@ -103,7 +103,7 @@ export default function Header() {
         </Link>
 
         {/* ✅ USER EMAIL */}
-        {!authChecked && user?.email && (
+        {authChecked && user?.email && (
           <span className={styles.userEmail}>
             {user.email}
           </span>
@@ -112,12 +112,10 @@ export default function Header() {
         {/* ✅ MENU */}
         <ul
           id="main-menu"
-          className={styles.menu}
-          style={{ display: isOpen ? "flex" : "none" }}
-          role="menu"
+          className={`${styles.menu} ${isOpen ? styles.menuOpen : ""}`}
         >
-          <li role="none">
-            <Link role="menuitem" href="/" onClick={itemClickAction}>
+          <li>
+            <Link href="/" onClick={itemClickAction}>
               Home
             </Link>
           </li>
@@ -125,18 +123,16 @@ export default function Header() {
           {/* ✅ NOT LOGGED IN */}
           {authChecked && !user && (
             <>
-              <li role="none">
+              <li>
                 <Link
-                  role="menuitem"
                   href="/signin"
                   onClick={itemClickAction}
                 >
                   Sign In
                 </Link>
               </li>
-              <li role="none">
+              <li>
                 <Link
-                  role="menuitem"
                   href="/register"
                   onClick={itemClickAction}
                 >
@@ -149,10 +145,9 @@ export default function Header() {
           {/* ✅ LOGGED IN */}
           {authChecked && user && (
             <>
-              <li role="none">
+              <li>
                 <button
                   className={styles.btnNoPadding}
-                  role="menuitem"
                   onClick={() => {
                     itemClickAction();
                     handleLogout();
@@ -162,9 +157,8 @@ export default function Header() {
                 </button>
               </li>
 
-              <li role="none">
+              <li>
                 <Link
-                  role="menuitem"
                   href="/account/change-password"
                   onClick={itemClickAction}
                 >
@@ -172,9 +166,8 @@ export default function Header() {
                 </Link>
               </li>
 
-              <li role="none">
+              <li>
                 <Link
-                  role="menuitem"
                   href="/payment"
                   onClick={itemClickAction}
                 >
@@ -184,7 +177,7 @@ export default function Header() {
             </>
           )}
         </ul>
-      </div>
+      </nav>
     </header>
   );
 }
