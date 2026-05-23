@@ -7,6 +7,7 @@ import BusinessCard from "../components/BusinessCard.jsx";
 import FeatureItem from "../components/FeatureItem.jsx";
 import Image from "next/image";
 import CustomDevelopmentTable from "@/components/CustomDevelopmentTable.jsx";
+import PricingComparisonTable from "@/components/PricingComparisonTable.jsx";
 import styles from '../styles/home.module.css';
 
 /* ----------------------------------
@@ -175,6 +176,12 @@ export default async function Home() {
                 <p className={styles.revenueText}>
                   Increased Revenue
                 </p>
+
+                <div className={styles.businessLinks}>
+                  <Link href="/portfolio">
+                    My Portfolio
+                  </Link>
+                  </div>
               </div>
 
               <section className={`${styles.blogSection} ${styles.sect}`}>
@@ -205,13 +212,19 @@ export default async function Home() {
             </div>
           </div>
         </section>
+
+        <PricingComparisonTable />
+
+        <div className={styles.advAppText}>
+          Advanced Applications/Mobile Apps Development starting at $8,000
+        </div>
         
         <section className={`${styles.moreInfoSection} ${styles.sect}`}>
 
           <div className={styles.moreInfoRow}>
 
             {/* LEFT COLUMN */}
-            <div className={styles.moreInfoColumn}>
+            <div className={`${styles.moreInfoColumn} ${styles.spaceBelow}`}>
               <ul className={styles.unorderedList}>
                 <li className={styles.ulItem}><strong>What I do:</strong></li>
                 <li className={styles.ulItem}>Custom business websites</li>
@@ -224,17 +237,6 @@ export default async function Home() {
                 <li className={styles.ulItem}>Blog systems</li>
                 <li className={styles.ulItem}>Ongoing maintenance</li>
                 <li className={styles.ulItem}>Cloudflare protection and security hardening</li>
-              </ul>
-            </div>
-            <div className={styles.moreInfoColumn}>
-              <ul className={styles.unorderedList}>
-                <li className={styles.ulItem}><strong>Technologies Used:</strong></li>
-                <li className={styles.ulItem}>Next.js</li>
-                <li className={styles.ulItem}>Node.js</li>
-                <li className={styles.ulItem}>Cloudflare</li>
-                <li className={styles.ulItem}>Redis</li>
-                <li className={styles.ulItem}>MySQL</li>
-                <li className={styles.ulItem}>Square</li>
               </ul>
             </div>
             <div className={styles.moreInfoColumn}>
@@ -255,7 +257,7 @@ export default async function Home() {
                 <li className={styles.ulItem}>Spam protection with reCAPTCHA</li>
               </ul>
             </div>
-            <div className={styles.moreInfoColumn}>
+            <div className={`${styles.moreInfoColumn} ${styles.spaceBelow}`}>
               <ul className={styles.unorderedList}>
                 <li className={styles.ulItem}><strong>Performance:</strong></li>
                 <li>Mobile optimization</li>
@@ -265,6 +267,17 @@ export default async function Home() {
                 <li>Accessibility considerations</li>
                 <li>Optimized images</li>
                 <li>Spam protection with reCAPTCHA</li>
+              </ul>
+            </div>
+              <div className={styles.moreInfoColumn}>
+              <ul className={styles.unorderedList}>
+                <li className={styles.ulItem}><strong>Technologies Used:</strong></li>
+                <li className={styles.ulItem}>Next.js</li>
+                <li className={styles.ulItem}>Node.js</li>
+                <li className={styles.ulItem}>Cloudflare</li>
+                <li className={styles.ulItem}>Redis</li>
+                <li className={styles.ulItem}>MySQL</li>
+                <li className={styles.ulItem}>Square</li>
               </ul>
             </div>
           </div>

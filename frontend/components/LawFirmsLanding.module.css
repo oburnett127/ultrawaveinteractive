@@ -1,0 +1,5 @@
+.unorderedList {
+  padding: 0;              /* removes default padding */
+  margin: 0 auto;          /* centers the list itself */
+  text-align: left;      /* centers text inside list items */
+}

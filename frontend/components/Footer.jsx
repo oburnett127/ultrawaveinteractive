@@ -8,6 +8,7 @@ export default function Footer() {
     { href: "/privacy-policy", label: "Privacy Policy" },
     { href: "/terms-of-service", label: "Terms of Service" },
     { href: "/cookie-policy", label: "Cookie Policy" },
+    { href: "https://facebook.com/ultrawaveinteractivewebdesign", label: "Facebook Page" },
   ];
 
   return (

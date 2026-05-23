@@ -317,3 +317,14 @@
 .addTopMargin {
   margin-top: 30px;
 }
+
+.spaceBelow {
+  margin-bottom: 30px;
+}
+
+.advAppText {
+  color: white;
+  font-size: 28px;
+  margin: 24px 0;
+  text-align: center;
+}

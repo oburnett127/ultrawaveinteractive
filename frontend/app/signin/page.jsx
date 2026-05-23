@@ -1,6 +1,5 @@
 // app/signin/page.jsx
 import SignInForm from "@/components/SignInForm.jsx";
-import Protected from "@/components/Protected.jsx";
 
 export const metadata = {
   title: "Sign In | Ultrawave Interactive",
