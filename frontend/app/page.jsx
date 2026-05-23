@@ -105,7 +105,7 @@ export default async function Home() {
                 <FeatureItem icon={<StarIcon />} label="Quality Work" />
 
                 <div className={styles.businessLinks}>
-                  <Link href="/services/law-firms">
+                  <Link href="/services/lawfirms">
                     Websites for Law Firms
                   </Link>
                   <Link href="/services/marketing">
@@ -179,7 +179,7 @@ export default async function Home() {
 
                 <div className={styles.businessLinks}>
                   <Link href="/portfolio">
-                    My Portfolio
+                    View Portfolio
                   </Link>
                   </div>
               </div>
