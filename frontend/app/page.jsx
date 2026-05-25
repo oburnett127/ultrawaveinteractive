@@ -213,15 +213,17 @@ export default async function Home() {
           </div>
         </section>
 
-        <PricingComparisonTable />
+        <div id="pricing">
+          <PricingComparisonTable />
+        </div>
 
-        <div className={styles.advAppText}>
-          Advanced Applications/Mobile Apps Development starting at $8,000
+        <div className={styles.feeNoteText}>
+          Advanced Applications/Mobile Apps Development starting at $8,000. Note that the prices given are not final prices. Each project is different and needs different pricing depending on the needs of your business.
         </div>
         
-        <section className={`${styles.moreInfoSection} ${styles.sect}`}>
+        <section className={`${styles.moreInfoSection} ${styles.sect} ${styles.addTopMargin}`}>
 
-          <div className={styles.moreInfoRow}>
+          <div className={`${styles.moreInfoRow} ${styles.addTopMargin}`}>
 
             {/* LEFT COLUMN */}
             <div className={`${styles.moreInfoColumn} ${styles.spaceBelow}`}>
