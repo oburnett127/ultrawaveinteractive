@@ -316,7 +316,7 @@ export default async function Home() {
             alt="Dog having fur groomed."
           />
           <BusinessCard src="/images/dentalhygienist.webp" 
-            alt="Dental hygienist at work." 
+            alt="Dental hygienist cleaning a man's teeth." 
           />
           <BusinessCard
             src="/images/gardener.webp"

@@ -15,27 +15,38 @@ export default function CateringLanding() {
         <div className={styles.container}>
           <div className={styles.leftImageContainer}>
             <Image
-              src="/images/lawyersmeeting.webp"
-              alt="Two Lawyers in a meeting."
+              src="/images/catering.webp"
+              alt="Catered food on a table."
               width={1000}
               height={654}
               className={styles.leftImage}
             />
           </div>
 
-          <p className={`${styles.subheading} ${styles.textBelow}`}>Websites for Many Types of Law Firms</p>
+          <p className={`${styles.subheading} ${styles.textBelow}`}>Websites for Many Types of Catering</p>
           <ul className={`${styles.unorderedList} ${styles.textBelow}`}>
-            <li className={styles.ulItem}>Personal Injury</li>
-            <li className={styles.ulItem}>Family Law</li>
-            <li className={styles.ulItem}>Criminal Defense</li>
-            <li className={styles.ulItem}>Immigration</li>
-            <li className={styles.ulItem}>Estate Planning</li>
-            <li className={styles.ulItem}>Bankruptcy</li>
-            <li className={styles.ulItem}>Business Law</li>
-            <li className={styles.ulItem}>Employment Law</li>
-            <li className={styles.ulItem}>Real Estate Law</li>
+            <li className={styles.ulItem}>Wedding Caterers</li>
+            <li className={styles.ulItem}>Corporate Catering Companies</li>
+            <li className={styles.ulItem}>Private Event Caterers</li>
+            <li className={styles.ulItem}>BBQ Catering Services</li>
+            <li className={styles.ulItem}>Food Truck Catering</li>
+            <li className={styles.ulItem}>Luxury Catering Companies</li>
+            <li className={styles.ulItem}>Buffet Catering Services</li>
+            <li className={styles.ulItem}>Banquet Caterers</li>
+            <li className={styles.ulItem}>Holiday Event Caterers</li>
+            <li className={styles.ulItem}>Meal Prep Catering Services</li>
+            <li className={styles.ulItem}>Birthday Party Caterers</li>
+            <li className={styles.ulItem}>Festival & Event Food Vendors</li>
+            <li className={styles.ulItem}>Mobile Catering Businesses</li>
+            <li className={styles.ulItem}>Catering Companies for Schools & Universities</li>
+            <li className={styles.ulItem}>Nonprofit Event Caterers</li>
+            <li className={styles.ulItem}>Sports Event Catering Companies</li>
+            <li className={styles.ulItem}>Farm-to-Table Catering Services</li>
+            <li className={styles.ulItem}>Dessert Catering Businesses</li>
+            <li className={styles.ulItem}>Vegan & Specialty Diet Caterers</li>
           </ul>       
         </div>
+
         <div className={styles.container}>
           <div className={styles.textOnRight}>
               <div className={styles.leftAlignedHeading}><strong>Catering Pain Points:</strong></div>

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import styles from '@/components/ServicesLanding.module.css';
 
-export default function HVACPlumbingElectricalCleaningLanding() {
+export default function HVACPlumbingElectricalCleaningHomeServicesLanding() {
 
   return (
     <main id="main-content">
@@ -15,8 +15,8 @@ export default function HVACPlumbingElectricalCleaningLanding() {
         <div className={styles.container}>
           <div className={styles.leftImageContainer}>
             <Image
-              src="/images/lawyersmeeting.webp"
-              alt="Two Lawyers in a meeting."
+              src="/images/hvacmenu.webp"
+              alt="Technician touches HVAC menu."
               width={1000}
               height={654}
               className={styles.leftImage}
@@ -25,15 +25,30 @@ export default function HVACPlumbingElectricalCleaningLanding() {
 
           <p className={`${styles.subheading} ${styles.textBelow}`}>Websites for Many Types of Law Firms</p>
           <ul className={`${styles.unorderedList} ${styles.textBelow}`}>
-            <li className={styles.ulItem}>Personal Injury</li>
-            <li className={styles.ulItem}>Family Law</li>
-            <li className={styles.ulItem}>Criminal Defense</li>
-            <li className={styles.ulItem}>Immigration</li>
-            <li className={styles.ulItem}>Estate Planning</li>
-            <li className={styles.ulItem}>Bankruptcy</li>
-            <li className={styles.ulItem}>Business Law</li>
-            <li className={styles.ulItem}>Employment Law</li>
-            <li className={styles.ulItem}>Real Estate Law</li>
+            <li className={styles.ulItem}>HVAC Companies</li>
+            <li className={styles.ulItem}>Plumbing Companies</li>
+            <li className={styles.ulItem}>Electrical Contractors</li>
+            <li className={styles.ulItem}>Residential Cleaning Services</li>
+            <li className={styles.ulItem}>Commercial Cleaning Companies</li>
+            <li className={styles.ulItem}>Carpet Cleaning Services</li>
+            <li className={styles.ulItem}>Window Cleaning Businesses</li>
+            <li className={styles.ulItem}>Pressure Washing Compnies</li>
+            <li className={styles.ulItem}>Applicance Repair Services</li>
+            <li className={styles.ulItem}>Roofing Contractors</li>
+            <li className={styles.ulItem}>Pest Control Companies</li>
+            <li className={styles.ulItem}>Handyman Services</li>
+            <li className={styles.ulItem}>Painting Contractors</li>
+            <li className={styles.ulItem}>Home Remodeling Compnies</li>
+            <li className={styles.ulItem}>Junk Removal Services</li>
+            <li className={styles.ulItem}>Garage Door Repair Companies</li>
+            <li className={styles.ulItem}>Water Damage Restoration Services</li>
+            <li className={styles.ulItem}>Locksmith Businesses</li>
+            <li className={styles.ulItem}>Chimney Cleaning Services</li>
+            <li className={styles.ulItem}>Concrete Contractors</li>
+            <li className={styles.ulItem}>Fence Installation Companies</li>
+            <li className={styles.ulItem}>Tree Removal Services</li>
+            <li className={styles.ulItem}>Solar Installation Companies</li>
+            <li className={styles.ulItem}>Security System Installers</li>
           </ul>       
         </div>
         <div className={styles.container}>

@@ -15,8 +15,8 @@ export default function DentalCareLanding() {
         <div className={styles.container}>
           <div className={styles.leftImageContainer}>
             <Image
-              src="/images/lawyersmeeting.webp"
-              alt="Two Lawyers in a meeting."
+              src="/images/dentalhygienist.webp"
+              alt="Dental hygienist cleaning a man's teeth."
               width={1000}
               height={654}
               className={styles.leftImage}
@@ -25,15 +25,23 @@ export default function DentalCareLanding() {
 
           <p className={`${styles.subheading} ${styles.textBelow}`}>Websites for Many Types of Law Firms</p>
           <ul className={`${styles.unorderedList} ${styles.textBelow}`}>
-            <li className={styles.ulItem}>Personal Injury</li>
-            <li className={styles.ulItem}>Family Law</li>
-            <li className={styles.ulItem}>Criminal Defense</li>
-            <li className={styles.ulItem}>Immigration</li>
-            <li className={styles.ulItem}>Estate Planning</li>
-            <li className={styles.ulItem}>Bankruptcy</li>
-            <li className={styles.ulItem}>Business Law</li>
-            <li className={styles.ulItem}>Employment Law</li>
-            <li className={styles.ulItem}>Real Estate Law</li>
+            <li className={styles.ulItem}>General Dentists</li>
+            <li className={styles.ulItem}>Costmetic Dentists</li>
+            <li className={styles.ulItem}>Family Dental Clinics</li>
+            <li className={styles.ulItem}>Pediatric Dentists</li>
+            <li className={styles.ulItem}>Orthodontists</li>
+            <li className={styles.ulItem}>Emergency Dental Clinics</li>
+            <li className={styles.ulItem}>Dental Implant Specialists</li>
+            <li className={styles.ulItem}>Oral Surgeons</li>
+            <li className={styles.ulItem}>Periodontists</li>
+            <li className={styles.ulItem}>Endodontists</li>
+            <li className={styles.ulItem}>Prosthodontists</li>
+            <li className={styles.ulItem}>TeethWhitening Clinics</li>
+            <li className={styles.ulItem}>Dental Hygienists</li>
+            <li className={styles.ulItem}>Holistic Dental Practices</li>
+            <li className={styles.ulItem}>Mobile Dental Clinics</li>
+            <li className={styles.ulItem}>Senior Dental Care Providers</li>
+            <li className={styles.ulItem}>TMJ Specialists</li>
           </ul>       
         </div>
         <div className={styles.container}>

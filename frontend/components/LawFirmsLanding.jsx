@@ -34,8 +34,36 @@ export default function LawFirmsLanding() {
             <li className={styles.ulItem}>Business Law</li>
             <li className={styles.ulItem}>Employment Law</li>
             <li className={styles.ulItem}>Real Estate Law</li>
-          </ul>       
+            <li className={styles.ulItem}>Divorce Attorneys</li>
+            <li className={styles.ulItem}>Probate Attorneys</li>
+            <li className={styles.ulItem}>Workers' Compensation Attorneys</li>
+            <li className={styles.ulItem}>Intellectual Property Law Firms</li>
+            <li className={styles.ulItem}>Trademark Attorneys</li>
+            <li className={styles.ulItem}>Tax Law Firms</li>
+            <li className={styles.ulItem}>Civil Litigation Firms</li>
+            <li className={styles.ulItem}>Medical Malpractice Attorneys</li>
+            <li className={styles.ulItem}>DUI Defense Lawyers</li>
+            <li className={styles.ulItem}>Social Security Disability Attorneys</li>
+            <li className={styles.ulItem}>Elder Law Attorneys</li>
+            <li className={styles.ulItem}>Securities & Investment Fraud Lawyers</li>
+            <li className={styles.ulItem}>Environmental Law Firms</li>
+            <li className={styles.ulItem}>Construction Law Firms</li>
+            <li className={styles.ulItem}>Insurance Defense Firms</li>
+            <li className={styles.ulItem}>Class Action Law Firms</li>
+            <li className={styles.ulItem}>Consumer Protection Attorneys</li>
+            <li className={styles.ulItem}>Maritime Law Firms</li>
+            <li className={styles.ulItem}>Entertainment Law Firms</li>
+            <li className={styles.ulItem}>Sports Law Firms</li>
+            <li className={styles.ulItem}>Education Law Attorneys</li>
+            <li className={styles.ulItem}>Franchise Law Firms</li>
+            <li className={styles.ulItem}>Government Contract Attorneys</li>
+            <li className={styles.ulItem}>Cryptocurrency & Blockchain Law Firms</li>
+            <li className={styles.ulItem}>Cybersecurity & Data Privacy Attorneys</li>
+            <li className={styles.ulItem}>Appeals & Appellate Law Firms</li>
+            <li className={styles.ulItem}>International Law Firms</li>
+          </ul>
         </div>
+        
         <div className={styles.container}>
           <div className={styles.textOnRight}>
               <div className={styles.leftAlignedHeading}><strong>Law Firm Pain Points:</strong></div>

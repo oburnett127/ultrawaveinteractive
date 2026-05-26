@@ -15,8 +15,8 @@ export default function LandscapingLanding() {
         <div className={styles.container}>
           <div className={styles.leftImageContainer}>
             <Image
-              src="/images/lawyersmeeting.webp"
-              alt="Two Lawyers in a meeting."
+              src="/images/gardener.webp"
+              alt="Gardener sitting down near plants."
               width={1000}
               height={654}
               className={styles.leftImage}
@@ -25,15 +25,25 @@ export default function LandscapingLanding() {
 
           <p className={`${styles.subheading} ${styles.textBelow}`}>Websites for Many Types of Law Firms</p>
           <ul className={`${styles.unorderedList} ${styles.textBelow}`}>
-            <li className={styles.ulItem}>Personal Injury</li>
-            <li className={styles.ulItem}>Family Law</li>
-            <li className={styles.ulItem}>Criminal Defense</li>
-            <li className={styles.ulItem}>Immigration</li>
-            <li className={styles.ulItem}>Estate Planning</li>
-            <li className={styles.ulItem}>Bankruptcy</li>
-            <li className={styles.ulItem}>Business Law</li>
-            <li className={styles.ulItem}>Employment Law</li>
-            <li className={styles.ulItem}>Real Estate Law</li>
+            <li className={styles.ulItem}>Residential Lanscaping Companies</li>
+            <li className={styles.ulItem}>Commercial Landscaping Services</li>
+            <li className={styles.ulItem}>Lawn Care Businesses</li>
+            <li className={styles.ulItem}>Landscape Design Companies</li>
+            <li className={styles.ulItem}>Hardscaping Cotnractors</li>
+            <li className={styles.ulItem}>Irrigation & Sprinler Copanies</li>
+            <li className={styles.ulItem}>Tree Trimming Services</li>
+            <li className={styles.ulItem}>Garden Design Businesses</li>
+            <li className={styles.ulItem}>OUtdoor Lighting Installers</li>
+            <li className={styles.ulItem}>Retaining Wall Contractors</li>
+            <li className={styles.ulItem}>Sod Installation Companies</li>
+            <li className={styles.ulItem}>Artificial Turf Installers</li>
+            <li className={styles.ulItem}>Snow Removal Companies</li>
+            <li className={styles.ulItem}>Patio & Deck Builders</li>
+            <li className={styles.ulItem}>Mulching Services</li>
+            <li className={styles.ulItem}>Lanscape Maintenance Providers</li>
+            <li className={styles.ulItem}>Drainage & Grading Contractors</li>
+            <li className={styles.ulItem}>Pond & Water Feature Installers</li>
+            <li className={styles.ulItem}>Outdoor Living Space Designers</li>
           </ul>       
         </div>
         <div className={styles.container}>

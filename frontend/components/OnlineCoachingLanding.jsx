@@ -15,7 +15,7 @@ export default function OnlineCoachingLanding() {
         <div className={styles.container}>
           <div className={styles.leftImageContainer}>
             <Image
-              src="/images/lawyersmeeting.webp"
+              src="/images/ladyatcomputer.webp"
               alt="Two Lawyers in a meeting."
               width={1000}
               height={654}
@@ -25,15 +25,26 @@ export default function OnlineCoachingLanding() {
 
           <p className={`${styles.subheading} ${styles.textBelow}`}>Websites for Many Types of Law Firms</p>
           <ul className={`${styles.unorderedList} ${styles.textBelow}`}>
-            <li className={styles.ulItem}>Personal Injury</li>
-            <li className={styles.ulItem}>Family Law</li>
-            <li className={styles.ulItem}>Criminal Defense</li>
-            <li className={styles.ulItem}>Immigration</li>
-            <li className={styles.ulItem}>Estate Planning</li>
-            <li className={styles.ulItem}>Bankruptcy</li>
-            <li className={styles.ulItem}>Business Law</li>
-            <li className={styles.ulItem}>Employment Law</li>
-            <li className={styles.ulItem}>Real Estate Law</li>
+            <li className={styles.ulItem}>Business Coaches</li>
+            <li className={styles.ulItem}>Life Coaches</li>
+            <li className={styles.ulItem}>Fitness Coaches</li>
+            <li className={styles.ulItem}>Nutrition Coaches</li>
+            <li className={styles.ulItem}>Executive Coaches</li>
+            <li className={styles.ulItem}>Career Coaches</li>
+            <li className={styles.ulItem}>Relationship Coaches</li>
+            <li className={styles.ulItem}>Mindset Coaches</li>
+            <li className={styles.ulItem}>Financial Coaches</li>
+            <li className={styles.ulItem}>Leadership Coaches</li>
+            <li className={styles.ulItem}>Wellness Coaches</li>
+            <li className={styles.ulItem}>Spiritual Coaches</li>
+            <li className={styles.ulItem}>Sales Coaches</li>
+            <li className={styles.ulItem}>Productivity Coaches</li>
+            <li className={styles.ulItem}>Public Speaking Coaches</li>
+            <li className={styles.ulItem}>ADHD Coaches</li>
+            <li className={styles.ulItem}>Accountability Coaches</li>
+            <li className={styles.ulItem}>Entrepreneurship Coaches</li>
+            <li className={styles.ulItem}>Online Course Creators</li>
+            <li className={styles.ulItem}>Personal Development Coaches</li>
           </ul>       
         </div>
         <div className={styles.container}>
