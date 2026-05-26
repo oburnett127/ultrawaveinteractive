@@ -23,7 +23,7 @@ export default function LandscapingLanding() {
             />
           </div>
 
-          <p className={`${styles.subheading} ${styles.textBelow}`}>Websites for Many Types of Law Firms</p>
+          <p className={`${styles.subheading} ${styles.textBelow}`}>Websites for Many Types of Landscaping Businesses</p>
           <ul className={`${styles.unorderedList} ${styles.textBelow}`}>
             <li className={styles.ulItem}>Residential Lanscaping Companies</li>
             <li className={styles.ulItem}>Commercial Landscaping Services</li>

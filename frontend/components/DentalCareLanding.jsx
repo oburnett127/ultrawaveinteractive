@@ -23,7 +23,7 @@ export default function DentalCareLanding() {
             />
           </div>
 
-          <p className={`${styles.subheading} ${styles.textBelow}`}>Websites for Many Types of Law Firms</p>
+          <p className={`${styles.subheading} ${styles.textBelow}`}>Websites for Many Types of Dental Care Practices</p>
           <ul className={`${styles.unorderedList} ${styles.textBelow}`}>
             <li className={styles.ulItem}>General Dentists</li>
             <li className={styles.ulItem}>Costmetic Dentists</li>

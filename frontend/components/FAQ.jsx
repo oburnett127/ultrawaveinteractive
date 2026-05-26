@@ -78,8 +78,12 @@ const faqItems = [
     question: "What happens if my website gets hacked?",
     answer:
       "While no website can be guaranteed 100% immune from attacks, security best practices are implemented to help reduce risk, including HTTPS, secure hosting practices, Cloudflare protection, spam prevention, and secure development techniques. If a security issue occurs, call me right away. The problem can be investigated and steps can be taken to restore and secure the website.",
+  },   
+  {
+    question: "What types of clients do you work with?",
+    answer:
+      "I work with many types of clients and many types of businesses in the United States only.",
   },
-  
 ];
 
 export default function FAQ() {

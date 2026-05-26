@@ -23,7 +23,7 @@ export default function MarketingLanding() {
             />
           </div>
 
-          <p className={`${styles.subheading} ${styles.textBelow}`}>Websites for Many Types of Law Firms</p>
+          <p className={`${styles.subheading} ${styles.textBelow}`}>Websites for Many Types of Marketing Businesses</p>
           <ul className={`${styles.unorderedList} ${styles.textBelow}`}>
             <li className={styles.ulItem}>Digital Marketing Agencies</li>
             <li className={styles.ulItem}>SEO Agencies</li>

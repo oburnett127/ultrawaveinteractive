@@ -23,7 +23,7 @@ export default function HVACPlumbingElectricalCleaningHomeServicesLanding() {
             />
           </div>
 
-          <p className={`${styles.subheading} ${styles.textBelow}`}>Websites for Many Types of Law Firms</p>
+          <p className={`${styles.subheading} ${styles.textBelow}`}>Websites for Many Types of Service Companies</p>
           <ul className={`${styles.unorderedList} ${styles.textBelow}`}>
             <li className={styles.ulItem}>HVAC Companies</li>
             <li className={styles.ulItem}>Plumbing Companies</li>

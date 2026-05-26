@@ -86,6 +86,7 @@ export default async function Home() {
 
       <main id="main-content">
         <section className={styles.heroSection}>
+          <h2>Web design/development and software development for businesses all over the United States</h2>
           <div className={styles.heroRow}>
 
             {/* LEFT COLUMN */}

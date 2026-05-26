@@ -23,7 +23,7 @@ export default function OnlineCoachingLanding() {
             />
           </div>
 
-          <p className={`${styles.subheading} ${styles.textBelow}`}>Websites for Many Types of Law Firms</p>
+          <p className={`${styles.subheading} ${styles.textBelow}`}>Websites for Many Types of Fitness Training/Gym Businesses</p>
           <ul className={`${styles.unorderedList} ${styles.textBelow}`}>
             <li className={styles.ulItem}>Personal Injury</li>
             <li className={styles.ulItem}>Family Law</li>
