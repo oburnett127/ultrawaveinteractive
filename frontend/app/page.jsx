@@ -111,16 +111,16 @@ export default async function Home() {
                   <Link href="/services/marketing">
                     Websites for Marketing
                   </Link>
-                  <Link href="/services/online-coaching">
+                  <Link href="/services/onlinecoaching">
                     Websites for Online Coaching
                   </Link>
-                  <Link href="/services/fitness">
+                  <Link href="/services/fitnesstraininggyms">
                     Websites for Fitness Training/Gyms
                   </Link>
                   <Link href="/services/petcare">
                     Websites for Pet Care
                   </Link>
-                  <Link href="/services/dental">
+                  <Link href="/services/dentalcare">
                     Websites for Dental Care
                   </Link>
                   <Link href="/services/landscaping">
@@ -129,7 +129,7 @@ export default async function Home() {
                   <Link href="/services/catering">
                     Websites for Catering
                   </Link>
-                  <Link href="/services/hvac">
+                  <Link href="/services/hvacplumbingelectricalcleaning">
                     Websites for HVAC/Electrical/Plumbing/Cleaning Services
                   </Link>
                 </div>
