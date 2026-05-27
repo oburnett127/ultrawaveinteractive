@@ -198,6 +198,8 @@ img {
   background: linear-gradient(180deg, rgba(0,0,0,.35), rgba(0,0,0,.35));
 }
 
+
+
 label {
   color: white;
 }
@@ -395,4 +397,20 @@ textarea:focus-visible {
   z-index: 9999;
   overflow: visible;
   border-radius: 8px;
+}
+
+.buttonLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 14px 24px;
+
+  background-color: #6b46c1;
+  color: white;
+
+  text-decoration: none;
+  border-radius: 6px;
+
+  cursor: pointer;
 }

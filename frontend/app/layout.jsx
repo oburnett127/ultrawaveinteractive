@@ -1,9 +1,10 @@
 import "../styles/globals.css";
 import Script from "next/script";
-import Providers from "./providers";
-import Header from "../components/Header";
-import Footer from "../components/Footer";
-import SalesChatbot from "../components/SalesChatbot";
+import Providers from "./providers.jsx";
+import Header from "@/components/Header.jsx";
+import Footer from "@/components/Footer.jsx";
+import SalesChatbot from "@/components/SalesChatbot.jsx";
+import StickyCTA from "@/components/StickyCTA.jsx";
 
 const SITE_KEY = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
 const isProduction = process.env.NODE_ENV === "production";
@@ -37,6 +38,7 @@ export default function RootLayout({ children }) {
 
         <Providers>
           <Header />
+          <StickyCTA />
           <main id="main-content">{children}</main>
           <SalesChatbot />
           <Footer />

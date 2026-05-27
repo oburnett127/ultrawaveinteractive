@@ -1,14 +1,15 @@
 import StarIcon from "@mui/icons-material/Star";
 import TimerIcon from "@mui/icons-material/Timer";
 import FAQ from '@/components/FAQ.jsx';
-import ContactForm from "../components/ContactForm.jsx";
+import ContactForm from "@/components/ContactForm.jsx";
 import Link from "next/link";
-import BusinessCard from "../components/BusinessCard.jsx";
-import FeatureItem from "../components/FeatureItem.jsx";
+import BusinessCard from "@/components/BusinessCard.jsx";
+import FeatureItem from "@/components/FeatureItem.jsx";
 import Image from "next/image";
 import CustomDevelopmentTable from "@/components/CustomDevelopmentTable.jsx";
 import PricingComparisonTable from "@/components/PricingComparisonTable.jsx";
-import styles from '../styles/home.module.css';
+import styles from '@/styles/home.module.css';
+import "@/styles/globals.css";
 
 /* ----------------------------------
    SEO (App Router way)
@@ -142,18 +143,10 @@ export default async function Home() {
             <div className={`${styles.heroColumn} ${styles.centerColumn}`}>
 
               <div className={styles.buttonContainer}>
-                <button className="button" type="submit">
-                  <Link href="">Call Us</Link>
-                </button>
-                <button className="button" type="submit">
-                  <Link href="/#contact-form">Request a free consultation</Link>
-                </button>
-                <button className="button" type="submit">
+                  <Link href="/#contact">Request a free consultation</Link>
+                  <Link href="tel:+14055198318">Call Us</Link>
                   <Link href="/#pricing">See pricing</Link>
-                </button>
-                <button className="button" type="submit">
-                  <Link href="/portfolio">View Portfolio</Link>
-                </button>
+                  <Link href="/portfolio">View Portfolio</Link
               </div>
               
               <FeatureItem
@@ -256,12 +249,12 @@ export default async function Home() {
             <div className={styles.moreInfoColumn}>
               <ul className={styles.unorderedList}>
                 <li><strong>The Process - How it Works:</strong></li>
-                <li>Discovery Call</li>
-                <li>Design & Planning</li>
-                <li>Development</li>
-                <li>Testing</li>
-                <li>Launch</li>
-                <li>Support</li>
+                <li>1. Discovery Call</li>
+                <li>2. Design & Planning</li>
+                <li>3. Development</li>
+                <li>4. Testing</li>
+                <li>5. Launch</li>
+                <li>6. Support</li>
               </ul>
             </div>
             <div className={styles.moreInfoColumn}>
@@ -298,8 +291,9 @@ export default async function Home() {
             </div>
           </div>
         </section>
-        <div id="contact-form" className={styles.addTopMargin}>
+        <div id="contact" className={styles.addTopMargin}>
           <h2>Contact Us</h2>
+          <h3 className="centered-text">Use this form to request a free consultation or to contact us.</h3>
           <ContactForm />
         </div>
         

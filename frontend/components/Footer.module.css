@@ -2,7 +2,10 @@
   background-color: #0a0a0a;
   color: #ccc;
   text-align: center;
-  padding: 2rem 1rem;
+  padding-top: 2rem;
+  padding-bottom: 6rem;
+  padding-right: 1rem;
+  padding-left: 1rem;
   font-size: 17px;
   border-top: 1px solid #222;
 }

@@ -90,7 +90,7 @@ export default function OnlineCoachingLanding() {
 
           <div className={styles.buttonContainer}>
             <button className="button" type="submit">
-              <Link href="/#contact-form">Request a free consultation</Link>
+              <Link href="/#contact">Request a free consultation</Link>
             </button>
             <button className="button" type="submit">
               <Link href="/#pricing">See pricing</Link>
