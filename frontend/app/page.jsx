@@ -86,7 +86,7 @@ export default async function Home() {
 
       <main id="main-content">
         <section className={styles.heroSection}>
-          <h2>Web design/development and software development for businesses all over the United States</h2>
+          <h2>Web design/development and software/mobile app development for businesses all over the United States.</h2>
           <div className={styles.heroRow}>
 
             {/* LEFT COLUMN */}
@@ -106,32 +106,33 @@ export default async function Home() {
                 <FeatureItem icon={<StarIcon />} label="Quality Work" />
 
                 <div className={styles.businessLinks}>
+                  Websites/software/mobile apps for...
                   <Link href="/services/lawfirms">
-                    Websites for Law Firms
+                    Law Firms
                   </Link>
                   <Link href="/services/marketing">
-                    Websites for Marketing
+                    Marketing
                   </Link>
                   <Link href="/services/onlinecoaching">
-                    Websites for Online Coaching
+                    Online Coaching
                   </Link>
                   <Link href="/services/fitnesstraininggyms">
-                    Websites for Fitness Training/Gyms
+                    Fitness Training/Gyms
                   </Link>
                   <Link href="/services/petcare">
-                    Websites for Pet Care
+                    Pet Care
                   </Link>
                   <Link href="/services/dentalcare">
-                    Websites for Dental Care
+                    Dental Care
                   </Link>
                   <Link href="/services/landscaping">
-                    Websites for Landscaping
+                    Landscaping
                   </Link>
                   <Link href="/services/catering">
-                    Websites for Catering
+                    Catering
                   </Link>
                   <Link href="/services/hvacplumbingelectricalcleaning">
-                    Websites for HVAC/Electrical/Plumbing/Cleaning Services
+                    HVAC/Electrical/Plumbing/Cleaning Services
                   </Link>
                 </div>
               </div>
@@ -139,6 +140,32 @@ export default async function Home() {
 
             {/* CENTER COLUMN */}
             <div className={`${styles.heroColumn} ${styles.centerColumn}`}>
+
+              <div className={styles.buttonContainer}>
+                <button className="button" type="submit">
+                  <Link href="">Call Us</Link>
+                </button>
+                <button className="button" type="submit">
+                  <Link href="/#contact-form">Request a free consultation</Link>
+                </button>
+                <button className="button" type="submit">
+                  <Link href="/#pricing">See pricing</Link>
+                </button>
+                <button className="button" type="submit">
+                  <Link href="/portfolio">View Portfolio</Link>
+                </button>
+              </div>
+              
+              <FeatureItem
+                icon={<TimerIcon />}
+                label="Timely Service"
+              />
+
+              <p className={styles.centeredHeroText}>
+                I build software/mobile apps and replace slow builder platform websites with{" "}
+                <strong>high-performance</strong> custom websites!
+                I do not use website design templates!
+              </p>
 
               <div className={styles.heroImageContainer}>
                 <Image
@@ -151,16 +178,6 @@ export default async function Home() {
                 />
               </div>
 
-              <FeatureItem
-                icon={<TimerIcon />}
-                label="Timely Service"
-              />
-
-              <p className={styles.centeredHeroText}>
-                I replace slow builder platform websites with{" "}
-                <strong>high-performance</strong> custom websites!
-                I do not use website design templates!
-              </p>
             </div>
             {/* RIGHT COLUMN */}
             <div className={`${styles.heroColumn} ${styles.rightColumn}`}>
@@ -177,12 +194,6 @@ export default async function Home() {
                 <p className={styles.revenueText}>
                   Increased Revenue
                 </p>
-
-                <div className={styles.businessLinks}>
-                  <Link href="/portfolio">
-                    View Portfolio
-                  </Link>
-                  </div>
               </div>
 
               <section className={`${styles.blogSection} ${styles.sect}`}>
@@ -247,8 +258,10 @@ export default async function Home() {
                 <li><strong>The Process - How it Works:</strong></li>
                 <li>Discovery Call</li>
                 <li>Design & Planning</li>
-                <li>Development & Testing</li>
-                <li>Launch & Support</li>
+                <li>Development</li>
+                <li>Testing</li>
+                <li>Launch</li>
+                <li>Support</li>
               </ul>
             </div>
             <div className={styles.moreInfoColumn}>

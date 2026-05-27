@@ -8,7 +8,6 @@ export const metadata = {
 export default async function LawFirmsPage() {
   return (
       <main id="main-content">
-        {/* need to add pricing and CTA, 'portfolio' link, social links in footer */}
         <LawFirmsLanding />
       </main>
   );

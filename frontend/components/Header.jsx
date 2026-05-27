@@ -99,7 +99,7 @@ export default function Header() {
 
         {/* ✅ BRAND */}
         <Link className={styles.brand} href="/">
-          Ultrawave Interactive Web Design
+          Ultrawave Interactive Web/Software/Mobile App Design
         </Link>
 
         {/* ✅ USER EMAIL */}
