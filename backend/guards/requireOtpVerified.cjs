@@ -1,57 +1,64 @@
 // middleware/requireOtpVerified.cjs
-const { getToken } = require("next-auth/jwt");
+
+const jwt = require("jsonwebtoken");
 const prisma = require("../lib/prisma.cjs");
 const logger = require("../lib/logger.cjs");
 
-async function getSessionSafe(req, res) {
+function getUserFromToken(req) {
   try {
-    const token = await getToken({
-      req,
-      secret: process.env.NEXTAUTH_SECRET,
-    });
+    // Example cookie name:
+    // token=eyJhbGciOi...
 
-    if (!token) return null;
+    const token = req.cookies?.token;
 
-    return {
-      user: {
-        email: token.email,
-        id: token.id,
-        isAdmin: token.isAdmin,
-        otpVerified: token.otpVerified,
-      },
-    };
+    if (!token) {
+      return null;
+    }
+
+    const decoded = jwt.verify(
+      token,
+      process.env.JWT_SECRET
+    );
+
+    return decoded;
   } catch (err) {
-    logger.warn("[requireOtpVerified] ⚠ Could not resolve session:", err.message);
+    logger.warn(
+      "[requireOtpVerified] ⚠ Invalid token:",
+      err.message
+    );
+
     return null;
   }
 }
 
-
 /**
  * 🔐 Reusable Middleware
  * Requires:
- *  - The user must be authenticated
- *  - The user's current session must have completed OTP verification
- *
- * If not:
- *  - 401 → Not Authenticated
- *  - 403 → OTP Required
+ *  - User authenticated
+ *  - OTP verified
  */
-module.exports = async function requireOtpVerified(req, res, next) {
-  try {
-    // 1) Get current NextAuth session
-   const session = await getSessionSafe(req, res);
 
-    if (!session || !session.user || !session.user.email) {
+module.exports = async function requireOtpVerified(
+  req,
+  res,
+  next
+) {
+  try {
+    // 1) Verify JWT token
+    const decoded = getUserFromToken(req);
+
+    if (!decoded || !decoded.email) {
       return res.status(401).json({
         ok: false,
         error: "User not authenticated.",
       });
     }
 
-    // 2) Fetch user from database
+    // 2) Load user from database
     const user = await prisma.user.findUnique({
-      where: { email: session.user.email },
+      where: {
+        email: decoded.email,
+      },
       select: {
         id: true,
         email: true,
@@ -67,7 +74,7 @@ module.exports = async function requireOtpVerified(req, res, next) {
       });
     }
 
-    // 3) Must be OTP-verified for THIS session
+    // 3) Require OTP verification
     if (user.otpVerified !== true) {
       return res.status(403).json({
         ok: false,
@@ -75,16 +82,23 @@ module.exports = async function requireOtpVerified(req, res, next) {
       });
     }
 
-    // Attach user to request for convenience
+    // 4) Attach user to request
     req.user = user;
 
     return next();
   } catch (err) {
-    logger.error("[requireOtpVerified] ❌ Middleware Error:", err);
+    logger.error(
+      "[requireOtpVerified] ❌ Middleware Error:",
+      err
+    );
+
     return res.status(500).json({
       ok: false,
       error: "OTP verification check failed.",
-      message: process.env.NODE_ENV === "development" ? err.message : undefined,
+      message:
+        process.env.NODE_ENV === "development"
+          ? err.message
+          : undefined,
     });
   }
-}
+};

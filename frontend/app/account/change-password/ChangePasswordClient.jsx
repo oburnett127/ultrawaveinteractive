@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Protected from "@/components/Protected.jsx";
-import styles from "./changePassword.css";
+import styles from "./changePassword.module.css";
 
 export default function ChangePasswordClient() {
   const siteKey = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
@@ -110,7 +110,7 @@ export default function ChangePasswordClient() {
     // }
 
     try {
-      const res = await fetch('api/change-password', {
+      const res = await fetch('/api/change-password', {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
@@ -160,11 +160,11 @@ export default function ChangePasswordClient() {
 
   return (
     <Protected otpRequired>
-      <main id="main-content" className="change-password-container">
+      <main id="main-content" className={styles.changePasswordContainer}>
         <h2>Change Password</h2>
 
         <form onSubmit={handleSubmit} noValidate>
-          <div className={styles.form-group}>
+          <div className={styles.formGroup}>
             <label htmlFor="currentPassword">Current Password</label>
             <input
               id="currentPassword"
@@ -178,7 +178,7 @@ export default function ChangePasswordClient() {
             />
           </div>
 
-          <div className={styles.form-group}>
+          <div className={styles.formGroup}>
             <label htmlFor="newPassword">New Password</label>
             <input
               id="newPassword"
@@ -192,7 +192,7 @@ export default function ChangePasswordClient() {
             />
           </div>
 
-          <button type="submit" disabled={isLoading}>
+          <button type="submit" disabled={isLoading} className={styles.submitButton}>
             {isLoading ? "Updating..." : "Update Password"}
           </button>
         </form>
