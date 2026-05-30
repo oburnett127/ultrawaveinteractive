@@ -41,22 +41,14 @@
 }
 
 .primaryButton {
-  background: #7c3aed;
+  background: #16a34a;
   color: white;
 }
 
 .primaryButton:hover {
-  background: #8b5cf6;
+  background: blue;
   transform: translateY(-2px);
-}
-
-.secondaryButton {
-  background: #27272a;
   color: white;
-}
-
-.secondaryButton:hover {
-  background: #3f3f46;
 }
 
 .callButton {
@@ -65,7 +57,8 @@
 }
 
 .callButton:hover {
-  background: #22c55e;
+  background: blue;
+  color: white;
 }
 
 @media (max-width: 768px) {

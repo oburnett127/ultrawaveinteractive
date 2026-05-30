@@ -96,15 +96,9 @@ export default function HVACPlumbingElectricalCleaningHomeServicesLanding() {
           </div>
 
           <div className={styles.buttonContainer}>
-            <button className="button" type="submit">
-              <Link href="/#contact">Request a free consultation</Link>
-            </button>
-            <button className="button" type="submit">
-              <Link href="/#pricing">See pricing</Link>
-            </button>
-            <button className="button" type="submit">
-              <Link href="/portfolio">View Portfolio</Link>
-            </button>
+              <Link href="/#contact" className="buttonLink">Request a free consultation</Link>
+              <Link href="/#pricing" className="buttonLink">See pricing</Link>
+              <Link href="/portfolio" className="buttonLink">View Portfolio</Link>
           </div>
       </section>
     </main>

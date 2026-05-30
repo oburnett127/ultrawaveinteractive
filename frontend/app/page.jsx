@@ -143,10 +143,10 @@ export default async function Home() {
             <div className={`${styles.heroColumn} ${styles.centerColumn}`}>
 
               <div className={styles.buttonContainer}>
-                  <Link href="/#contact">Request a free consultation</Link>
-                  <Link href="tel:+14055198318">Call Us</Link>
-                  <Link href="/#pricing">See pricing</Link>
-                  <Link href="/portfolio">View Portfolio</Link
+                  <Link href="/#contact" className="buttonLink">Request a free consultation</Link>
+                  <Link href="tel:+14055198318" className="buttonLink">Call Us</Link>
+                  <Link href="/#pricing" className="buttonLink">See pricing</Link>
+                  <Link href="/portfolio" className="buttonLink">View Portfolio</Link>
               </div>
               
               <FeatureItem
