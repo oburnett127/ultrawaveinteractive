@@ -12,59 +12,78 @@ const OTP_SESSION_TTL_SECONDS = 10 * 60;
 
 router.post("/", async (req, res) => {
   try {
+    const email = String(req.body.email || "")
+      .trim()
+      .toLowerCase();
 
-    console.log("ROUTE:", req.method, req.originalUrl);
-    console.log("RAW COOKIE HEADER:", req.headers.cookie);
-    console.log("PARSED COOKIES:", req.cookies);
-
-    console.log("authLogin ROUTE HIT!!!");
-
-    const email = String(req.body.email || "").trim().toLowerCase();
     const password = String(req.body.password || "");
 
     if (!email || !password) {
-      return res.status(400).json({ error: "Missing credentials." });
+      return res.status(400).json({
+        error: "Missing credentials.",
+      });
     }
 
     const user = await prisma.user.findUnique({
       where: { email },
     });
 
-    if (!user || !user.passwordHash || !user.isActive) {
-      return res.status(401).json({ error: "Invalid email or password." });
+    if (
+      !user ||
+      !user.passwordHash ||
+      !user.isActive
+    ) {
+      return res.status(401).json({
+        error: "Invalid email or password.",
+      });
     }
 
-    const passwordOk = await comparePassword(password, user.passwordHash);
+    const passwordOk = await comparePassword(
+      password,
+      user.passwordHash
+    );
 
     if (!passwordOk) {
-      return res.status(401).json({ error: "Invalid email or password." });
+      return res.status(401).json({
+        error: "Invalid email or password.",
+      });
     }
 
+    // TEMPORARY OTP SESSION
     const redis = await getRedis();
+
     const preAuthSid = generateSid(24);
 
     const payload = {
       userId: user.id,
       email: user.email,
       isAdmin: user.isAdmin,
+
       ipHash: hash(normalizeIp(getClientIp(req))),
       uaHash: hash(getUserAgent(req)),
+
       otpVerified: false,
+
       codeHash: null,
       codeExpiresAt: null,
+
       attempts: 0,
       maxAttempts: 5,
+
       createdAt: Date.now(),
       lastSentAt: 0,
     };
 
-    await redis.set(`otpSession:${preAuthSid}`, JSON.stringify(payload), {
-      EX: OTP_SESSION_TTL_SECONDS,
-    });
+    await redis.set(
+      `otpSession:${preAuthSid}`,
+      JSON.stringify(payload),
+      {
+        EX: OTP_SESSION_TTL_SECONDS,
+      }
+    );
 
+    // TEMP COOKIE ONLY
     setPreAuthCookie(res, preAuthSid);
-
-    console.log("HEADERS BEFORE SEND:", res.getHeaders());
 
     return res.json({
       ok: true,
@@ -72,7 +91,10 @@ router.post("/", async (req, res) => {
     });
   } catch (err) {
     console.error("auth login error:", err);
-    return res.status(500).json({ error: "Server error." });
+
+    return res.status(500).json({
+      error: "Server error.",
+    });
   }
 });
 

@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Protected from "./Protected.jsx";
-import BusinessCard from "./BusinessCard.jsx";
+import Image from "next/image";
+import styles from "./SquarePaymentForm.module.css";
 
 export default function SquarePaymentForm() {
   const router = useRouter();
@@ -170,14 +171,16 @@ export default function SquarePaymentForm() {
     <Protected>
       <main id="main-content">
         <div className="displayFlex">
-          <BusinessCard
-            src="/images/sslencryptionbadge.jpg"
+          <Image
+            src="/images/sslencryption.webp"
             alt="SSL encryption badge"
+            width={500}
+            height={250}
           />
 
           <form
             onSubmit={handlePayment}
-            className="square-payment-form"
+            className={styles.squarePaymentForm}
             noValidate
           >
             <h2>Make a Secure Payment</h2>

@@ -119,7 +119,7 @@ router.post(
       // --------------------------------------------------
       const user = await prisma.user.findUnique({
         where: { id: userId },
-        select: { id: true, hashedPassword: true },
+        select: { id: true, passwordHash: true },
       });
 
       if (!user) {
@@ -134,7 +134,7 @@ router.post(
       // --------------------------------------------------
       const isMatch = await bcrypt.compare(
         currentPassword,
-        user.hashedPassword
+        user.passwordHash
       );
 
       if (!isMatch) {
@@ -148,27 +148,33 @@ router.post(
 
       // --------------------------------------------------
       // 6) Hash new password
-      // --------------------------------------------------
       let hashedPassword;
+
       try {
-        hashedPassword = await bcrypt.hash(newPassword);
+        hashedPassword = await bcrypt.hash(
+          newPassword,
+          12
+        );
       } catch (hashErr) {
         logger.error(
           "[ChangePassword] Error hashing password:",
           hashErr
         );
-        return res
-          .status(500)
-          .json({ error: "Password hashing failed." });
+
+        return res.status(500).json({
+          error: "Password hashing failed.",
+        });
       }
 
       // --------------------------------------------------
       // 7) Update password in DB
-      // --------------------------------------------------
-      await prisma.user.update({
-        where: { id: userId },
-        data: { hashedPassword },
-      });
+        await prisma.user.update({
+          where: { id: userId },
+
+          data: {
+            passwordHash: hashedPassword,
+          },
+        });
 
       logger.info(
         `[ChangePassword] ✅ Password updated for user ID: ${userId}`

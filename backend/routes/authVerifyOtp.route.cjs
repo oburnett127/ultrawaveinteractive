@@ -5,6 +5,7 @@ const { getRedis } = require("../lib/redis.cjs");
 const { compareOtp } = require("../lib/otp.cjs");
 const { hash, normalizeIp, getClientIp, getUserAgent } = require("../utils/security.cjs");
 const logger = require("../lib/logger.cjs");
+const jwt = require("jsonwebtoken");
 
 const OTP_SESSION_TTL_SECONDS = 10 * 60;
 const AUTH_SESSION_TTL_SECONDS = 7 * 24 * 60 * 60;
@@ -97,27 +98,36 @@ router.post("/", async (req, res) => {
       });
     }
 
-    // ✅ Important: same session becomes authenticated.
-    session.otpVerified = true;
-    session.codeHash = null;
-    session.codeExpiresAt = null;
-    session.attempts = 0;
-    session.verifiedAt = Date.now();
+    const authToken = jwt.sign(
+      {
+        id: session.userId,
+        email: session.email,
+        isAdmin: session.isAdmin,
+      },
+      process.env.JWT_SECRET,
+      {
+        expiresIn: "7d",
+      }
+    );
 
-    await redis.set(sessionKey, JSON.stringify(session), {
-      EX: AUTH_SESSION_TTL_SECONDS,
+    res.cookie("token", authToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      maxAge: 7 * 24 * 60 * 60 * 1000,
     });
 
-    // ❌ Do NOT clear the otp_session cookie here.
-    // ❌ Do NOT call clearPreAuthCookie here.
-    // ❌ Do NOT replace the cookie unless you absolutely need to.
+    await redis.del(sessionKey);
+
+    res.clearCookie("otp_session");
 
     console.log("VERIFY OTP SUCCESS HEADERS:", res.getHeaders());
 
     return res.json({
       ok: true,
-      message: "OTP verified.",
+      authenticated: true,
     });
+
   } catch (err) {
     logger.error("[auth/verify-otp] error:", err);
     return res.status(500).json({
