@@ -5,7 +5,7 @@ const router = express.Router();
 const prisma = require("../lib/prisma.cjs");
 const requireAuth = require('../guards/requireOtpVerified.cjs');
 const { randomUUID } = require("crypto");
-const verifyRecaptcha = require("../utils/verifyRecaptcha.cjs");
+const verifyRecaptchaToken = require("../lib/verifyRecaptchaToken.cjs");
 
 const { Client, Environment } = require("square");
 
@@ -20,6 +20,33 @@ router.post("/", requireAuth, async (req, res) => {
 
     if (!sourceId || !amount) {
       return res.status(400).json({ error: "Missing fields" });
+    }
+
+    const origin = req.headers.origin;
+
+    if (
+      origin !== "https://ultrawaveinteractive.com"
+    ) {
+      return res
+        .status(403)
+        .json({ error: "Invalid origin" });
+    }
+
+    const recaptchaToken = req.body.recaptchaToken;
+
+    const safeRecaptchaToken = typeof recaptchaToken === "string" ? recaptchaToken.trim() : null;
+
+    if (!safeRecaptchaToken) {
+      return res.status(400).json({ ok: false, error: "Missing reCAPTCHA token." });
+    }
+
+    const recaptcha = await verifyRecaptchaToken(safeRecaptchaToken, "register");
+
+    if (!recaptcha.success) {
+      return res.status(400).json({
+        ok: false,
+        error: `Failed reCAPTCHA verification: ${recaptcha.error || "unknown"}`,
+      });
     }
 
     // 🔒 Convert to cents safely

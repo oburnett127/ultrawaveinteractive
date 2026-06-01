@@ -6,6 +6,7 @@ const { compareOtp } = require("../lib/otp.cjs");
 const { hash, normalizeIp, getClientIp, getUserAgent } = require("../utils/security.cjs");
 const logger = require("../lib/logger.cjs");
 const jwt = require("jsonwebtoken");
+const verifyRecaptchaToken = require("../lib/verifyRecaptchaToken.cjs");
 
 const OTP_SESSION_TTL_SECONDS = 10 * 60;
 const AUTH_SESSION_TTL_SECONDS = 7 * 24 * 60 * 60;
@@ -13,9 +14,26 @@ const MAX_OTP_ATTEMPTS = 5;
 
 router.post("/", async (req, res) => {
   try {
-    console.log("ROUTE:", req.method, req.originalUrl);
-    console.log("RAW COOKIE HEADER:", req.headers.cookie);
-    console.log("PARSED COOKIES:", req.cookies);
+    // console.log("ROUTE:", req.method, req.originalUrl);
+    // console.log("RAW COOKIE HEADER:", req.headers.cookie);
+    // console.log("PARSED COOKIES:", req.cookies);
+
+    const recaptchaToken = req.body.recaptchaToken;
+
+    const safeRecaptchaToken = typeof recaptchaToken === "string" ? recaptchaToken.trim() : null;
+
+    if (!safeRecaptchaToken) {
+      return res.status(400).json({ ok: false, error: "Missing reCAPTCHA token." });
+    }
+
+    const recaptcha = await verifyRecaptchaToken(safeRecaptchaToken, "register");
+
+    if (!recaptcha.success) {
+      return res.status(400).json({
+        ok: false,
+        error: `Failed reCAPTCHA verification: ${recaptcha.error || "unknown"}`,
+      });
+    }
 
     const redis = await getRedis();
     const sessionId = req.cookies.otp_session;
@@ -49,13 +67,13 @@ router.post("/", async (req, res) => {
       });
     }
 
-    console.log("VERIFY SESSION DATA:", {
-      hasCodeHash: Boolean(session.codeHash),
-      codeExpiresAt: session.codeExpiresAt,
-      otpVerified: session.otpVerified,
-      attempts: session.attempts,
-      lastSentAt: session.lastSentAt,
-    });
+    // console.log("VERIFY SESSION DATA:", {
+    //   hasCodeHash: Boolean(session.codeHash),
+    //   codeExpiresAt: session.codeExpiresAt,
+    //   otpVerified: session.otpVerified,
+    //   attempts: session.attempts,
+    //   lastSentAt: session.lastSentAt,
+    // });
 
     if (!session.codeHash || !session.codeExpiresAt) {
       return res.status(400).json({

@@ -7,6 +7,7 @@ const { generateSlug } = require("../utils/generateSlug");
 const requireOtpVerified = require("../guards/requireOtpVerified.cjs");
 const { sanitizeBlogTitle, sanitizeMarkdownContent } = require("../lib/sanitizers.cjs");
 const logger = require("../lib/logger.cjs");
+const verifyRecaptchaToken = require("../lib/verifyRecaptchaToken.cjs");
 
 // Markdown → HTML converter
 let marked;
@@ -45,6 +46,16 @@ router.post("/", requireOtpVerified, async (req, res) => {
     const user = req.user;
     if (!user) {
       return res.status(401).json({ error: "Unauthorized." });
+    }
+
+    const origin = req.headers.origin;
+
+    if (
+      origin !== "https://ultrawaveinteractive.com"
+    ) {
+      return res
+        .status(403)
+        .json({ error: "Invalid origin" });
     }
 
     // Admin-only blog creation

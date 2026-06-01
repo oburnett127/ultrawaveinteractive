@@ -39,7 +39,7 @@ export default function VerifyOTPForm() {
         });
       }
 
-      console.log("VerifyOTPForm sendOtpWithNonce, recaptchaToken=", recaptchaToken);
+      //console.log("VerifyOTPForm sendOtpWithNonce, recaptchaToken=", recaptchaToken);
 
       const res = await fetch('api/otp/send', {
         method: "POST",
@@ -123,6 +123,19 @@ export default function VerifyOTPForm() {
     setInfo("");
 
     try {
+      let recaptchaToken = null;
+
+      if (window.grecaptcha && process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY) {
+        recaptchaToken = await new Promise((resolve, reject) => {
+          window.grecaptcha.ready(() => {
+            window.grecaptcha
+              .execute(process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY, { action: "otp" })
+              .then(resolve)
+              .catch(reject);
+          });
+        });
+      }
+
       const res = await fetch('api/auth/verify-otp', {
         method: "POST",
         credentials: "include",
@@ -131,6 +144,7 @@ export default function VerifyOTPForm() {
         },
         body: JSON.stringify({
           code: otp,
+          recaptchaToken: recaptchaToken,
         }),
       });
 

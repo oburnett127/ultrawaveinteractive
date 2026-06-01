@@ -1,24 +1,24 @@
-const fetch = (...args) =>
-  import("node-fetch").then(({ default: fetch }) => fetch(...args));
+// const fetch = (...args) =>
+//   import("node-fetch").then(({ default: fetch }) => fetch(...args));
 
-async function verifyV3(token) {
+// async function verifyV3(token) {
 
-  const secret = process.env.RECAPTCHA_SECRET_KEY;
-  if (!secret || !token) return { success: false };
+//   const secret = process.env.RECAPTCHA_SECRET_KEY;
+//   if (!secret || !token) return { success: false };
 
-  const params = new URLSearchParams({ secret, response: token });
+//   const params = new URLSearchParams({ secret, response: token });
 
-  const res = await fetch(
-    "https://www.google.com/recaptcha/api/siteverify",
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: params.toString(),
-    }
-  );
+//   const res = await fetch(
+//     "https://www.google.com/recaptcha/api/siteverify",
+//     {
+//       method: "POST",
+//       headers: { "Content-Type": "application/x-www-form-urlencoded" },
+//       body: params.toString(),
+//     }
+//   );
 
-  const data = await res.json();
-  return data;
-}
+//   const data = await res.json();
+//   return data;
+// }
 
-module.exports = verifyV3;
+// module.exports = verifyV3;

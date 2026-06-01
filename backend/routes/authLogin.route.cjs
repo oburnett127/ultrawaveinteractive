@@ -5,6 +5,7 @@ const { generateSid } = require("../lib/otp.cjs");
 const { getRedis } = require("../lib/redis.cjs");
 const { setPreAuthCookie } = require("../lib/authCookies.cjs");
 const { hash, getClientIp, normalizeIp, getUserAgent } = require("../utils/security.cjs");
+const verifyRecaptchaToken = require("../lib/verifyRecaptchaToken.cjs");
 
 const router = express.Router();
 
@@ -21,6 +22,23 @@ router.post("/", async (req, res) => {
     if (!email || !password) {
       return res.status(400).json({
         error: "Missing credentials.",
+      });
+    }
+
+    const recaptchaToken = req.body.recaptchaToken;
+
+    const safeRecaptchaToken = typeof recaptchaToken === "string" ? recaptchaToken.trim() : null;
+
+    if (!safeRecaptchaToken) {
+      return res.status(400).json({ ok: false, error: "Missing reCAPTCHA token." });
+    }
+
+    const recaptcha = await verifyRecaptchaToken(safeRecaptchaToken, "register");
+
+    if (!recaptcha.success) {
+      return res.status(400).json({
+        ok: false,
+        error: `Failed reCAPTCHA verification: ${recaptcha.error || "unknown"}`,
       });
     }
 

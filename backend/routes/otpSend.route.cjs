@@ -24,7 +24,7 @@ router.post("/", async (req, res) => {
     console.log("RAW COOKIE HEADER:", req.headers.cookie);
     console.log("PARSED COOKIES:", req.cookies);
 
-    console.log("otpSend ROUTE HIT!!!");
+    //console.log("otpSend ROUTE HIT!!!");
 
     const redis = await getRedis();
 
@@ -36,19 +36,30 @@ router.post("/", async (req, res) => {
       });
     }
 
-    const { recaptchaToken, nonce } = req.body;
+    const recaptchaToken = req.body.recaptchaToken;
 
-    if (!recaptchaToken) {
-      return res.status(400).json({ error: "Recaptcha token missing." });
+    const nonce = req.body.nonce;
+
+    const recaptchaToken = req.body.recaptchaToken;
+
+    const safeRecaptchaToken = typeof recaptchaToken === "string" ? recaptchaToken.trim() : null;
+
+    if (!safeRecaptchaToken) {
+      return res.status(400).json({ ok: false, error: "Missing reCAPTCHA token." });
+    }
+
+    const recaptcha = await verifyRecaptchaToken(safeRecaptchaToken, "register");
+
+    if (!recaptcha.success) {
+      return res.status(400).json({
+        ok: false,
+        error: `Failed reCAPTCHA verification: ${recaptcha.error || "unknown"}`,
+      });
     }
 
     if (!nonce) {
       return res.status(400).json({ error: "Nonce missing." });
     }
-
-//console.log("recaptchaTokenOnBackend=",recaptchaToken);
-
-console.log("otpSend route line 1");
 
     // ----------------------------------------
     // ✅ Validate session
@@ -73,8 +84,6 @@ console.log("otpSend route line 1");
       });
     }
 
-    console.log("otpSend route line 2");
-
     // 🔥 ONE-TIME USE
     await redis.del(`otpNonce:${nonce}`);
 
@@ -94,8 +103,6 @@ console.log("otpSend route line 1");
     //     ),
     //   });
     // }
-
-console.log("otpSend route line 3");
 
     // ----------------------------------------
     // reCAPTCHA
@@ -128,8 +135,6 @@ console.log("otpSend route line 3");
     session.lastSentAt = now;
     session.otpVerified = false;
     session.attempts = 0;
-
-console.log("otpSend route line 4");
 
     await redis.set(sessionKey, JSON.stringify(session), {
       EX: OTP_SESSION_TTL_SECONDS,

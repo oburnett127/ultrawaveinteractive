@@ -4,7 +4,6 @@ const rateLimit = require("express-rate-limit");
 const sendContactEmail = require("../lib/sendContactEmail.cjs");
 const { sanitizeBasicText } = require("../lib/sanitizers.cjs");
 const { sanitizeContactMessage } = require("../lib/sanitizers.cjs");
-const verifyV3 = require("../lib/recaptcha/verifyV3.cjs");
 const logger = require("../lib/logger.cjs");
 
 const router = express.Router();
@@ -53,36 +52,26 @@ router.post("/", async (req, res) => {
       return res.status(400).json({ error: "Message exceeds maximum length (5000 chars)." });
     }
 
-    // --- 3️⃣ Verify reCAPTCHA ---
-    if (!recaptchaToken) {
-      return res.status(400).json({ error: "Missing reCAPTCHA token." });
-    }
-
-    let recaptchaResult;
-    try {
-      recaptchaResult = await verifyV3(recaptchaToken);
-    } catch (recaptchaErr) {
-      logger.error("[ContactRoute] ❌ reCAPTCHA API error:", recaptchaErr);
-      return res.status(503).json({
-        error: "Verification service unavailable. Please try again later.",
-      });
-    }
-
     // logger.info("[ContactRoute] reCAPTCHA:", {
     //   score: recaptchaResult.score,
     //   action: recaptchaResult.action,
     //   hostname: recaptchaResult.hostname,
     // });
 
-    if (!recaptchaResult?.success) {
-      //logger.warn("[ContactRoute] ⚠️ reCAPTCHA verification failed:", recaptchaResult);
-      return res.status(403).json({ error: "Failed reCAPTCHA verification." });
+    const safeRecaptchaToken =
+      typeof recaptchaToken === "string" ? recaptchaToken.trim() : null;
+
+    if (!safeRecaptchaToken) {
+      return res.status(400).json({ ok: false, error: "Missing reCAPTCHA token." });
     }
 
-    // Optional: reCAPTCHA score threshold
-    if (typeof recaptchaResult.score === "number" && recaptchaResult.score < 0.2) {
-      //logger.warn(`[ContactRoute] Low score: ${recaptchaResult.score}`);
-      return res.status(403).json({ error: "Suspicious activity detected. Please try again later." });
+    const recaptchaResult = await verifyRecaptchaToken(safeRecaptchaToken, "register");
+
+    if (!recaptchaResult.success) {
+      return res.status(400).json({
+        ok: false,
+        error: `Failed reCAPTCHA verification: ${recaptcha.error || "unknown"}`,
+      });
     }
 
     if (recaptchaResult.action !== "contact_form") {
