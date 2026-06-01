@@ -4,7 +4,7 @@ const bcrypt = require("bcryptjs");
 const rateLimit = require("express-rate-limit");
 const prisma = require("../lib/prisma.cjs");
 const verifyRecaptchaToken = require("../lib/verifyRecaptchaToken.cjs");
-const requireOtpVerified = require("../guards/requireOtpVerified.cjs");
+const requireAuth = require("../guards/requireOtpVerified.cjs");
 const logger = require("../lib/logger.cjs");
 
 // --- Sanitizers (only light sanitization allowed here) ---
@@ -32,7 +32,7 @@ const router = express.Router();
 // ---------------------------------------------
 router.post(
   "/",
-  requireOtpVerified,
+  requireAuth,
   async (req, res) => {
     try {
       const userId = req.user?.id;

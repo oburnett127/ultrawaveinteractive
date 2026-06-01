@@ -1,0 +1,4 @@
+Contact: mailto:owen@ultrawaveinteractive.com
+Canonical: https://ultrawaveinteractive.com/.well-known/security.txt
+Expires: 2039-01-01T00:00:00.000Z
+Preferred-Languages: en

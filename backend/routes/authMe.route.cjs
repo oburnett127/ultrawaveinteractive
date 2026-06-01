@@ -1,24 +1,17 @@
-//new version
 const express = require("express");
-const requireAuth = require("../middleware/requireAuth.cjs");
-const jwt = require("jsonwebtoken");
+const getUserFromToken = require("../utils/getUserFromToken.cjs");
 
 const router = express.Router();
 
 router.get("/", async (req, res) => {
   try {
-    const token = req.cookies?.token;
+    const decoded = getUserFromToken(req);
 
-    if (!token) {
+    if (!decoded) {
       return res.status(401).json({
         authenticated: false,
       });
     }
-
-    const decoded = jwt.verify(
-      token,
-      process.env.JWT_SECRET
-    );
 
     return res.json({
       authenticated: true,

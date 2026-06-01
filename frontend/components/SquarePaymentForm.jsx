@@ -106,48 +106,58 @@ export default function SquarePaymentForm() {
     setMessage("");
 
     try {
-      const cleanedAmount = amount.trim();
+      await grecaptcha.ready(async () => {
+        const recaptchaToken = await grecaptcha.execute(
+          process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY,
+          {
+            action: "payment",
+          }
+        );
 
-      if (!/^\d+(\.\d{1,2})?$/.test(cleanedAmount)) {
-        throw new Error("Please enter a valid amount.");
-      }
+        const cleanedAmount = amount.trim();
 
-      const card = cardRef.current;
-      if (!card) {
-        throw new Error("Payment form is not ready yet.");
-      }
+        if (!/^\d+(\.\d{1,2})?$/.test(cleanedAmount)) {
+          throw new Error("Please enter a valid amount.");
+        }
 
-      const result = await card.tokenize();
-      if (result.status !== "OK") {
-        throw new Error("Card could not be processed.");
-      }
+        const card = cardRef.current;
+        if (!card) {
+          throw new Error("Payment form is not ready yet.");
+        }
 
-      abortControllerRef.current?.abort();
-      const controller = new AbortController();
-      abortControllerRef.current = controller;
+        const result = await card.tokenize();
+        if (result.status !== "OK") {
+          throw new Error("Card could not be processed.");
+        }
 
-      const timeout = setTimeout(() => controller.abort(), 10000);
+        abortControllerRef.current?.abort();
+        const controller = new AbortController();
+        abortControllerRef.current = controller;
 
-      const res = await fetch(`${backendUrl}/payment`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({
-          sourceId: result.token,
-          amount: cleanedAmount,
-        }),
-        signal: controller.signal,
-      });
+        const timeout = setTimeout(() => controller.abort(), 10000);
 
-      clearTimeout(timeout);
+        const res = await fetch(`${backendUrl}/payment`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({
+            sourceId: result.token,
+            amount: cleanedAmount,
+            recaptchaToken: recaptchaToken,
+          }),
+          signal: controller.signal,
+        });
 
-      const data = await res.json().catch(() => null);
-      if (!res.ok) {
-        throw new Error(data?.error || "Payment failed.");
-      }
+        clearTimeout(timeout);
 
-      setMessage("✅ Payment successful!");
-      setAmount("");
+        const data = await res.json().catch(() => null);
+        if (!res.ok) {
+          throw new Error(data?.error || "Payment failed.");
+        }
+
+        setMessage("✅ Payment successful!");
+        setAmount("");
+      })
     } catch (err) {
       setMessage(
         err.name === "AbortError"

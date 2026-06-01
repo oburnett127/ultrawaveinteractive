@@ -62,7 +62,7 @@ module.exports = async function requireAuth(
       err
     );
 
-    return res.status(500).json({
+    return res.status(401).json({
       ok: false,
       error: "Authentication failed.",
     });
