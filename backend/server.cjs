@@ -31,7 +31,7 @@ async function shutdown(signal) {
   if (shuttingDown) return;
   shuttingDown = true;
 
-  //logger.info(`🛑 ${signal} received. Draining connections...`);
+  logger.info(`🛑 ${signal} received. Draining connections...`);
 
   // Stop accepting new connections
   server.close(async (err) => {
@@ -41,7 +41,7 @@ async function shutdown(signal) {
     }
 
     try {
-      //logger.info("⏳ Waiting for in-flight Square webhooks...");
+      logger.info("⏳ Waiting for in-flight Square webhooks...");
       while (activeWebhooks > 0) {
         await new Promise((r) => setTimeout(r, 100));
       }
