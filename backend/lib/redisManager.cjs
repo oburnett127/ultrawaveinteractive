@@ -15,7 +15,7 @@ async function getClient() {
     });
 
     redisClient.on("error", (err) => {
-      logger.error("❌ Redis Client Error:", err.message);
+      logger.error("❌ Redis Client Error:", err.message, err.stack);
     });
 
     await redisClient.connect();
@@ -30,7 +30,7 @@ async function ensureRedisConnected() {
     await client.ping();
     logger.info("✅ Redis connected");
   } catch (err) {
-    logger.error("❌ Failed to connect to Redis:", err.message);
+    logger.error("❌ Failed to connect to Redis:", err.message, err.stack);
     throw err;
   }
 }

@@ -52,12 +52,6 @@ router.post("/", async (req, res) => {
       return res.status(400).json({ error: "Message exceeds maximum length (5000 chars)." });
     }
 
-    // logger.info("[ContactRoute] reCAPTCHA:", {
-    //   score: recaptchaResult.score,
-    //   action: recaptchaResult.action,
-    //   hostname: recaptchaResult.hostname,
-    // });
-
     const safeRecaptchaToken =
       typeof recaptchaToken === "string" ? recaptchaToken.trim() : null;
 
@@ -87,7 +81,7 @@ router.post("/", async (req, res) => {
         message: contactMessageSanitized,
       });
     } catch (emailErr) {
-      logger.error("[ContactRoute] ❌ Email send failure:", emailErr);
+      logger.error("[ContactRoute] ❌ Email send failure:", emailErr.message, emailErr.stack);
       // Still respond with 200 to avoid spam retries from bots
       return res.status(200).json({
         ok: false,
@@ -105,7 +99,7 @@ router.post("/", async (req, res) => {
       message: "Your message was sent successfully!",
     });
   } catch (err) {
-    logger.error("[ContactRoute] ❌ Unexpected error:", err);
+    logger.error("[ContactRoute] ❌ Unexpected error:", err.message, err.stack);
 
     return res.status(500).json({
       error: "Internal server error.",

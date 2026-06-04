@@ -168,7 +168,7 @@ router.post(
       } catch (hashErr) {
         logger.error(
           "[ChangePassword] Error hashing password:",
-          hashErr
+          hashErr.message, hashErr.stack
         );
 
         return res.status(500).json({
@@ -193,7 +193,7 @@ router.post(
         .status(200)
         .json({ message: "Password updated successfully!" });
     } catch (error) {
-      logger.error("[ChangePassword] ❌ Unexpected error:", error);
+      logger.error("[ChangePassword] ❌ Unexpected error:", error.message, error.stack);
 
       // Prisma known errors
       if (error.code === "P2025") {

@@ -46,7 +46,7 @@ ${message}
 
     return true;
   } catch (err) {
-    logger.error("Error in sendContactEmail:", err);
+    logger.error("Error in sendContactEmail:", err.message, err.stack);
     throw err;
   }
 }

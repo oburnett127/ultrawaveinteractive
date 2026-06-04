@@ -45,21 +45,15 @@
 
 // // --- Main Route ---
 // router.post("/verify-recaptcha", async (req, res) => {
-
-// //logger.info("VERIFY RECAPTCHA ROUTE CALLED");
   
 //   const start = Date.now();
 
 //   try {
 //     const { recaptchaToken } = req.body || {};
     
-//     //logger.info('verifyRecaptcha route, recaptchaToken=', recaptchaToken);
-    
 //     if (!recaptchaToken) {
 //       return respond(res, 400, { ok: false, error: "Token missing." });
 //     }
-
-//     //logger.info('verifyRecaptcha route, recaptchaToken is not null');
 
 //     // --- Rate limit by IP ---
 //     const ip = getRealIp(req);
@@ -76,12 +70,9 @@
 //     // --- Verify token with Google ---
 //     const data = await verifyV3(recaptchaToken);
 
-//     //logger.info("verifyRecaptcha route, data.score=", data.score);
-
 
 //     if(process.env.NODE_ENV === 'production') {
 //       if (data.success && (data.score ?? 0) >= 0.5) {
-//         //logger.info(`[verify-recaptcha] ✅ Success for ${ip} (${Date.now() - start}ms)`);
 //         return respond(res, 200, {
 //           ok: true,
 //           message: "reCAPTCHA verification successful.",

@@ -9,6 +9,7 @@ const verifyRecaptchaToken = require("../lib/verifyRecaptchaToken.cjs");
 const logger = require("../lib/logger.cjs");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
+const { safeUser, clean } = require("../lib/safeLog.cjs");
 
 const router = express.Router();
 
@@ -114,7 +115,9 @@ router.post("/", async (req, res) => {
 
         logger.warn("Account locked after failed logins", {
           userId: user.id,
-          email: user.email,
+          ...safeUser({
+            emailHash: user.email,
+          }),
           failedAttempts,
           lockoutUntil,
         });

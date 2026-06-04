@@ -23,7 +23,7 @@ module.exports = (req, res) => {
 
     return res.status(200).send("ok");
   } catch (err) {
-    logger.error("❌ Failed to parse webhook:", err);
+    logger.error("❌ Failed to parse webhook:", err.message, err.stack);
     return res.status(400).send("Invalid JSON");
   }
 };

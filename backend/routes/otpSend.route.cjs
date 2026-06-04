@@ -19,13 +19,6 @@ function generateOtp() {
 
 router.post("/", async (req, res) => {
   try {
-
-    logger.info("ROUTE:", req.method, req.originalUrl);
-    logger.info("RAW COOKIE HEADER:", req.headers.cookie);
-    logger.info("PARSED COOKIES:", req.cookies);
-
-    //logger.info("otpSend ROUTE HIT!!!");
-
     const redis = await getRedis();
 
     const otpSessionId = req.cookies.otp_session;
@@ -140,15 +133,13 @@ router.post("/", async (req, res) => {
       EX: OTP_SESSION_TTL_SECONDS,
     });
 
-    logger.info("otpSend route finished successfully");
-
     return res.json({
       ok: true,
       message: "OTP sent.",
       cooldownRemaining: RESEND_COOLDOWN_SECONDS,
     });
   } catch (err) {
-    logger.error("[otp/send] error:", err);
+    logger.error("[otp/send] error:", err.message, err.stack);
     return res.status(500).json({ error: "Failed to send OTP." });
   }
 });

@@ -20,5 +20,5 @@ const generateSitemap = async () => {
 };
 
 generateSitemap().catch((err) => {
-  logger.error('Error generating sitemap:', err);
+  logger.error('Error generating sitemap:', err.message, err.stack);
 });

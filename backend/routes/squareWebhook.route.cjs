@@ -113,7 +113,7 @@ router.post("/", async (req, res) => {
     } catch (err) {
       logger.error(
         "[SquareWebhook] Signature verification failed:",
-        err
+        err.message, err.stack
       );
 
       return res.status(500).json({
@@ -131,7 +131,7 @@ router.post("/", async (req, res) => {
     } catch (err) {
       logger.error(
         "[SquareWebhook] Invalid JSON:",
-        err
+        err.message, err.stack
       );
 
       return res
@@ -162,9 +162,9 @@ router.post("/", async (req, res) => {
     const payment =
       event?.data?.object?.payment;
 
-    logger.info(
-      `[SquareWebhook] Event received: ${eventType}`
-    );
+    // logger.info(
+    //   `[SquareWebhook] Event received: ${eventType}`
+    // );
 
     // --------------------------------------------------
     // Ignore non-payment events safely
@@ -217,9 +217,9 @@ router.post("/", async (req, res) => {
       amount_money,
     } = payment;
 
-    logger.info(
-      `[SquareWebhook] Payment ${squarePaymentId} -> ${status}`
-    );
+    // logger.info(
+    //   `[SquareWebhook] Payment ${squarePaymentId} -> ${status}`
+    // );
 
     // --------------------------------------------------
     // 💾 Update DB
@@ -251,9 +251,9 @@ router.post("/", async (req, res) => {
         },
       });
 
-      logger.info(
-        `[SquareWebhook] DB updated for ${squarePaymentId}`
-      );
+      // logger.info(
+      //   `[SquareWebhook] DB updated for ${squarePaymentId}`
+      // );
 
       const dbPayment =
         await prisma.payment.findFirst({
@@ -295,13 +295,13 @@ router.post("/", async (req, res) => {
             },
           });
 
-          logger.info(`[SquareWebhook] Receipt sent for ${squarePaymentId}`);
+          //logger.info(`[SquareWebhook] Receipt sent for ${squarePaymentId}`);
         } catch (err) {
-          logger.error("[SquareWebhook] Receipt email failed:", err);
+          logger.error("[SquareWebhook] Receipt email failed:", err.message, err.stack);
         }
       }
     } catch (err) {
-      logger.error("[SquareWebhook] DB update failed:", err);
+      logger.error("[SquareWebhook] DB update failed:", err.message, err.stack);
 
       // Return 200 so Square doesn't endlessly retry
       return res.status(200).json({
@@ -348,7 +348,7 @@ router.post("/", async (req, res) => {
   } catch (err) {
     logger.error(
       "[SquareWebhook] Fatal webhook error:",
-      err
+      err.message, err.stack
     );
 
     // IMPORTANT:

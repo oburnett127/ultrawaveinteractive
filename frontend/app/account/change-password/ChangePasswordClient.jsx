@@ -147,7 +147,7 @@ export default function ChangePasswordClient() {
       }
     } catch (err) {
       if (err?.name !== "AbortError") {
-        //logger.error("Change password error:", err);
+        //logger.error("Change password error:", err.message, err.stack);
         setStatus({
           error: "Unable to connect. Please try again later.",
           success: "",

@@ -13,7 +13,7 @@ async function getRedis() {
   });
 
   client.on("error", (err) => {
-    logger.error("Redis error:", err);
+    logger.error("Redis error:", err.message, err.stack);
   });
 
   await client.connect();

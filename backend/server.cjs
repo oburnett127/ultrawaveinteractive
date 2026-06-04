@@ -36,7 +36,7 @@ async function shutdown(signal) {
   // Stop accepting new connections
   server.close(async (err) => {
     if (err) {
-      logger.error("❌ Error closing server", err);
+      logger.error("❌ Error closing server", err.message, err.stack);
       process.exit(1);
     }
 
@@ -49,13 +49,12 @@ async function shutdown(signal) {
       try {
         await disconnectRedisClient();
       } catch (err) {
-        logger.error("[Redis shutdown error]", err);
-      }
+        logger.error("[Redis shutdown error]", err.message, err.stack);
 
       logger.info("✅ Shutdown complete");
       process.exit(0);
     } catch (err) {
-      logger.error("❌ Shutdown error", err);
+      logger.error("❌ Shutdown error", err.message, err.stack);
       process.exit(1);
     }
   });
@@ -75,12 +74,12 @@ process.on("SIGINT", shutdown);
 
 // ❗ These should NOT call shutdown directly
 process.on("uncaughtException", (err) => {
-  logger.error("❌ Uncaught exception", err);
+  logger.error("❌ Uncaught exception", err.message, err.stack);
   shutdown("uncaughtException");
 });
 
 process.on("unhandledRejection", (err) => {
-  logger.error("❌ Unhandled rejection", err);
+  logger.error("❌ Unhandled rejection", err.message, err.stack);
   shutdown("unhandledRejection");
 });
 

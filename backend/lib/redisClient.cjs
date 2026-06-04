@@ -37,13 +37,13 @@ async function createRedisClient() {
   redisClient.on("ready", () => logger.info("[Redis ✅] Ready"));
   redisClient.on("end", () => logger.warn("[Redis ⛔] Connection closed"));
   redisClient.on("reconnecting", () => logger.info("[Redis 🔄] Reconnecting..."));
-  redisClient.on("error", (err) => logger.error("[Redis ❌ Error]", err.message));
+  redisClient.on("error", (err) => logger.error("[Redis ❌ Error]", err.message, err.stack));
 
   try {
     await redisClient.connect();
     logger.info("[Redis ✅] Connected successfully");
   } catch (err) {
-    logger.error("[Redis ❌] Initial connection failed:", err.message);
+    logger.error("[Redis ❌] Initial connection failed:", err.message, err.stack);
   }
 
   if (!heartbeatInterval) {
@@ -70,7 +70,7 @@ async function disconnectRedisClient() {
       await redisClient.quit();
       logger.info("[Redis ✅] Connection closed cleanly");
     } catch (err) {
-      logger.warn("[Redis ⚠️] Error during disconnect:", err.message);
+      logger.warn("[Redis ⚠️] Error during disconnect:", err.message, err.stack);
     }
   }
 }

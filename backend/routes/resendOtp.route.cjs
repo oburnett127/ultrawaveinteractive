@@ -31,11 +31,9 @@ router.post("/resend-otp", async (req, res) => {
 
     await redis.set(key, JSON.stringify(session), { EX: 600 });
 
-    logger.info("Resent OTP:", otp);
-
     return res.json({ ok: true });
   } catch (err) {
-    logger.error(err);
+    logger.error(err.message, err.stack);
     res.status(500).json({ error: "Server error." });
   }
 });

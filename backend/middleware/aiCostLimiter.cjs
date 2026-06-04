@@ -98,7 +98,7 @@ function makeAiCostLimiter({ getRedis, isProd }) {
 
       return next();
     } catch (err) {
-      logger.error("[AiCostLimiter] fail-open:", err);
+      logger.error("[AiCostLimiter] fail-open:", err.message, err.stack);
       // You can choose fail-open or fail-closed here.
       // For cost control, many teams choose fail-closed in prod.
       return next();

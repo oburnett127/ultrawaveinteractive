@@ -6,8 +6,6 @@ const fetch = (...args) =>
   import("node-fetch").then(({ default: fetch }) => fetch(...args));
 
 async function verifyRecaptchaToken(token, expectedAction = null) {
-  logger.info("VERIFY RECAPTCHA FUNCTION CALLED, NOT THE ROUTE");
-
   if (!token) {
     return { success: false, error: "missing-input-response" };
   }
@@ -35,32 +33,20 @@ async function verifyRecaptchaToken(token, expectedAction = null) {
 
     if (!res.ok) {
       //logger.error(`reCAPTCHA HTTP error: ${res.status}`);
-      logger.info('recaptcha http error=', `${res.status}`);
       return { success: false, error: "http-failure" };
     }
 
     const data = await res.json();
 
-    logger.info("🔍 RECAPTCHA RESPONSE:", data);
-  
-    //logger.info("🔍 Google response data:", data);
-    logger.info('Google response data:', data);
-
-
     if (!data.success) {
-      logger.error(
-        "[verifyRecaptchaToken] ❌ Google rejected token:",
-        JSON.stringify(data, null, 2)
-      );
+      // logger.error(
+      //   "[verifyRecaptchaToken] ❌ Google rejected token:",
+      //   JSON.stringify(data, null, 2)
+      // );
       return { success: false, error: data["error-codes"] || "failed" };
     }
 
-    logger.info("expectedAction:", expectedAction);
-    logger.info("data.action:", data.action);
-
     if (expectedAction && data.action !== expectedAction) {
-      logger.error("[verifyRecaptchaToken] ❌ data.action !== expectedAction", " " + data.action + " " + expectedAction);
-      logger.info("[verifyRecaptchaToken] ❌ data.action !== expectedAction", " " + data.action + " " + expectedAction);
       return { success: false, error: "invalid-action" };
     }
 

@@ -102,7 +102,7 @@ router.post("/", requireAuth, async (req, res) => {
     res.json({ success: true });
 
   } catch (err) {
-    logger.error("❌ Payment error:", err);
+    logger.error("❌ Payment error:", err.message, err.stack);
 
     res.status(500).json({
       error: "Payment failed",

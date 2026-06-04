@@ -8,6 +8,7 @@ const requireOtpVerified = require("../guards/requireOtpVerified.cjs");
 const { sanitizeBlogTitle, sanitizeMarkdownContent } = require("../lib/sanitizers.cjs");
 const logger = require("../lib/logger.cjs");
 const verifyRecaptchaToken = require("../lib/verifyRecaptchaToken.cjs");
+const { hash } = require('../lib/safeLog.cjs');
 
 // Markdown → HTML converter
 let marked;
@@ -61,7 +62,7 @@ router.post("/", requireOtpVerified, async (req, res) => {
     // Admin-only blog creation
     if (!user.isAdmin) {
       logger.warn(
-        `[BlogCreate] Unauthorized attempt by user ${user.email || user.id}`
+        `[BlogCreate] Unauthorized attempt by user ${hash(user.email) || user.id}`
       );
       return res.status(403).json({ error: "Forbidden." });
     }
@@ -169,9 +170,9 @@ router.post("/", requireOtpVerified, async (req, res) => {
       },
     });
 
-    logger.info(
-      `[BlogCreate] ✅ Blog post created by admin (${user.email}): ${slug}`
-    );
+    // logger.info(
+    //   `[BlogCreate] ✅ Blog post created by admin (${user.email}): ${slug}`
+    // );
 
     // -------------------------------------
     // 6) Return response
@@ -181,7 +182,7 @@ router.post("/", requireOtpVerified, async (req, res) => {
       post: newPost,
     });
   } catch (error) {
-    logger.error("[BlogCreate] ❌ Error creating blog post:", error);
+    logger.error("[BlogCreate] ❌ Error creating blog post:", error.message, error.stack);
 
     // Prisma: Unique constraint
     if (error.code === "P2002") {

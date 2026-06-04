@@ -59,7 +59,7 @@ module.exports = async function requireAuth(
   } catch (err) {
     logger.error(
       "[requireAuth] Middleware error:",
-      err
+      err.message, err.stack
     );
 
     return res.status(401).json({

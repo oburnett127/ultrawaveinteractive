@@ -21,7 +21,7 @@ async function sendOtpEmail(toEmail, otp) {
 
     return response;
   } catch (err) {
-    logger.error("❌ Resend error:", err);
+    logger.error("❌ Resend error:", err.message, err.stack);
     throw err;
   }
 }

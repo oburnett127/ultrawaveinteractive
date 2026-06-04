@@ -76,7 +76,7 @@ async function sendReceiptEmail({
   } catch (err) {
     logger.error(
       "❌ Failed to send receipt email:",
-      err
+      err.message, err.stack
     );
 
     throw err;

@@ -22,7 +22,6 @@ export default function PrivacyPolicyPage() {
   try {
     privacyPolicyText = fs.readFileSync(filePath, "utf8");
   } catch (err) {
-    //logger.error("Error reading privacy policy file:", err.message);
     privacyPolicyText = "Privacy Policy could not be loaded.";
   }
 

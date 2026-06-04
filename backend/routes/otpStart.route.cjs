@@ -9,8 +9,6 @@ const NONCE_TTL_SECONDS = 120;
 const logger = require("../lib/logger.cjs");
 
 router.post("/", async (req, res) => {
-  logger.info("OTP START HIT");
-
   try {
     const redis = await getRedis();
 
@@ -113,7 +111,7 @@ router.post("/", async (req, res) => {
     return res.json({ ok: true, nonce });
 
   } catch (e) {
-    logger.error("[otp/start] error:", e);
+    logger.error("[otp/start] error:", e.message, e.stack);
     return res.status(500).json({
       error: "Failed to start OTP session.",
     });

@@ -140,7 +140,7 @@ router.post("/", async (req, res) => {
       },
     });
   } catch (err) {
-    logger.error("[LeadsRoute] ❌ Lead creation error:", err);
+    logger.error("[LeadsRoute] ❌ Lead creation error:", err.message, err.stack);
 
     // Prisma unique constraint or validation errors
     if (err.code === "P2002") {

@@ -54,7 +54,7 @@ async function sendOTPEmail({ to, code }) {
       html,
     });
   } catch (err) {
-    logger.error("❌ OTP email failed:", err);
+    logger.error("❌ OTP email failed:", err.message, err.stack);
   }
 }
 

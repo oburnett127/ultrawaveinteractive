@@ -40,7 +40,7 @@ router.get("/list", async (req, res) => {
       }
     } catch (cacheErr) {
       // Cache failures should NEVER break the request
-      logger.warn("[BlogList] Redis cache miss/error:", cacheErr.message);
+      logger.warn("[BlogList] Redis cache miss/error:", cacheErr.message, cacheErr.stack);
     }
 
     // --- 2️⃣ DB query ---
@@ -65,7 +65,7 @@ router.get("/list", async (req, res) => {
 
     res.json(responsePayload);
   } catch (err) {
-    logger.error("[BlogList] error:", err);
+    logger.error("[BlogList] error:", err.message, err.stack);
     res.status(500).json({ error: "Failed to load blog posts." });
   }
 });

@@ -357,9 +357,6 @@ function looksLikeBotOrSpam(message) {
 function looksLikeLeadAnswer(message, nextField) {
   const text = String(message || "").trim();
 
-  // logger.info('text entered: ', text);
-  // logger.info('nextField: ', nextField);
-
   if (!text || !nextField) return false;
 
   if (isSimpleConfirmation(text)) return true;
@@ -469,8 +466,6 @@ async function evaluateSalesbotGuardrail({
 
     return { allow: false, reason: "bot_or_spam" };
   }
-
-  logger.info('isCollectingLead: ', isCollectingLead);
 
   // If we are already collecting lead fields, allow normal answers without using AI.
   if (isCollectingLead && looksLikeLeadAnswer(text, nextField)) {
@@ -1008,7 +1003,6 @@ router.post("/", async (req, res) => {
     const now = Date.now();
 
     if (now - (session.updatedAt || 0) > SESSION_TIMEOUT_MS) {
-      //logger.info("[Salesbot] Session expired → resetting");
 
       session = {
         messages: [],
@@ -1023,8 +1017,6 @@ router.post("/", async (req, res) => {
 
     // IMPORTANT: update AFTER timeout check
     session.updatedAt = now;
-
-    //logger.info("LOADED STEP:", session.currentStep);
 
     if (detectBotTraffic(session, userMessage)) {
         return res.json({
@@ -1243,7 +1235,7 @@ router.post("/", async (req, res) => {
         session.leadId = newLead.id;
 
       } catch (err) {
-        logger.error("[Salesbot] Lead create error:", err);
+        logger.error("[Salesbot] Lead create error:", err.message, err.stack);
       }
     }
 
@@ -1266,7 +1258,7 @@ router.post("/", async (req, res) => {
           });
         }
       } catch (err) {
-        logger.error("[Salesbot] Lead update error:", err);
+        logger.error("[Salesbot] Lead update error:", err.message, err.stack);
       }
     }
 
@@ -1303,7 +1295,7 @@ router.post("/", async (req, res) => {
       latency_ms: Date.now() - started,
     });
 } catch (err) {
-  logger.error("[Salesbot] Unhandled error:", err);
+  logger.error("[Salesbot] Unhandled error:", err.message, err.stack);
   return res.status(500).json({
     ok: false,
     error: "Internal server error",

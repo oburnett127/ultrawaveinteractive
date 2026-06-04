@@ -79,7 +79,6 @@ export default function SignInForm() {
       // (Optional future case: direct login without OTP)
       router.push("/dashboard");
     } catch (error) {
-      logger.error("Login error:", error);
       setErr(error.message || "Login failed. Please try again.");
     } finally {
       setLoading(false);

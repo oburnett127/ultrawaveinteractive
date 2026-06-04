@@ -22,7 +22,6 @@ export default function TermsOfServicePage() {
   try {
     termsOfServiceText = fs.readFileSync(filePath, "utf8");
   } catch (err) {
-    //logger.error("Error reading terms of service file:", err.message);
     termsOfServiceText = "Terms of Service could not be loaded.";
   }
 

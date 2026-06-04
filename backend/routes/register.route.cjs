@@ -115,7 +115,7 @@ router.post("/", async (req, res) => {
       user,
     });
   } catch (err) {
-    logger.error("[Register] ❌ Unexpected error:", err);
+    logger.error("[Register] ❌ Unexpected error:", err.message, err.stack);
 
     return res.status(500).json({
       ok: false,

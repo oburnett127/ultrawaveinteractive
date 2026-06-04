@@ -175,7 +175,7 @@ function createSlidingLimiter({ prefix, limit, windowSeconds, keyType, failClose
 
       next();
     } catch (err) {
-      logger.error("Limiter error", { error: err.message });
+      logger.error("Limiter error", err.message, err.stack);
 
       if (failClosed) {
         return res.status(503).json({ error: "limiter_failure" });
@@ -258,7 +258,7 @@ app.get("/ready", async (req, res) => {
 
     res.json({ status: "ready" });
   } catch (err) {
-    logger.error("Readiness error", { error: err.message });
+    logger.error("Readiness error", err.message, err.stack);
     res.status(503).json({ status: "redis_error" });
   }
 });
@@ -287,7 +287,7 @@ const waitForRedis = async (req, res, next) => {
 
     next();
   } catch (err) {
-    logger.error("Redis unavailable", { error: err.message });
+    logger.error("Redis unavailable", err.message, err.stack);
     res.status(503).json({ error: "redis_unavailable" });
   }
 };
@@ -326,7 +326,7 @@ const rateLimit = (name) =>
 
           return limiter(req, res, next);
         } catch (err) {
-          logger.error("Rate limiter failure", { name, error: err.message });
+          logger.error("Rate limiter failure", name, err.message, err.stack);
           next();
         }
       };

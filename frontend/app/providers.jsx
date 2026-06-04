@@ -12,7 +12,7 @@ export default function Providers({ children }) {
         document.documentElement.setAttribute("data-theme", saved);
       }
     } catch (err) {
-      logger.error("Theme load error:", err);
+      //logger.error("Theme load error:", err.message, err.stack);
     }
   }, []);
 

@@ -14,10 +14,6 @@ const MAX_OTP_ATTEMPTS = 5;
 
 router.post("/", async (req, res) => {
   try {
-    // logger.info("ROUTE:", req.method, req.originalUrl);
-    // logger.info("RAW COOKIE HEADER:", req.headers.cookie);
-    // logger.info("PARSED COOKIES:", req.cookies);
-
     const recaptchaToken = req.body.recaptchaToken;
 
     const safeRecaptchaToken = typeof recaptchaToken === "string" ? recaptchaToken.trim() : null;
@@ -66,14 +62,6 @@ router.post("/", async (req, res) => {
         error: "Security check failed. Please sign in again.",
       });
     }
-
-    // logger.info("VERIFY SESSION DATA:", {
-    //   hasCodeHash: Boolean(session.codeHash),
-    //   codeExpiresAt: session.codeExpiresAt,
-    //   otpVerified: session.otpVerified,
-    //   attempts: session.attempts,
-    //   lastSentAt: session.lastSentAt,
-    // });
 
     if (!session.codeHash || !session.codeExpiresAt) {
       return res.status(400).json({
@@ -139,15 +127,13 @@ router.post("/", async (req, res) => {
 
     res.clearCookie("otp_session");
 
-    logger.info("VERIFY OTP SUCCESS HEADERS:", res.getHeaders());
-
     return res.json({
       ok: true,
       authenticated: true,
     });
 
   } catch (err) {
-    logger.error("[auth/verify-otp] error:", err);
+    logger.error("[auth/verify-otp] error:", err.message, err.stack);
     return res.status(500).json({
       error: "Failed to verify OTP.",
     });

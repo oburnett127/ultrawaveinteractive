@@ -47,7 +47,7 @@ async function getAuthSession(sessionId, req = null) {
     const currentUaHash = hash(getUserAgent(req));
 
     if (session.ipHash !== currentIpHash || session.uaHash !== currentUaHash) {
-      logger.info("ipHashes not equal or ua hashes not equal");
+      //logger.info("ipHashes not equal or ua hashes not equal");
       return null;
     }
   }

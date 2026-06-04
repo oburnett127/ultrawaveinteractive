@@ -46,7 +46,7 @@ export default async function BlogListPage() {
         throw new Error(`HTTP ${res.status}`);
       }
     } catch (err) {
-      logger.error("❌ Blog list fetch failed (build-safe):", err);
+      //logger.error("❌ Blog list fetch failed (build-safe):", err);
       // DO NOT throw — allow ISR to recover later
     }
   }

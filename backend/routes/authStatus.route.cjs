@@ -5,15 +5,10 @@ const { getRedis } = require("../lib/redis.cjs");
 
 router.get("/", async (req, res) => {
   try {
-    logger.info("ROUTE:", req.method, req.originalUrl);
-    logger.info("RAW COOKIE HEADER:", req.headers.cookie);
-    logger.info("PARSED COOKIES:", req.cookies);
-
     const redis = await getRedis();
     const sessionId = req.cookies.otp_session;
 
     if (!sessionId) {
-      logger.info("❌ NO COOKIE");
       return res.status(401).json({
         authenticated: false,
         error: "Not authenticated.",
@@ -47,7 +42,7 @@ router.get("/", async (req, res) => {
       },
     });
   } catch (err) {
-    logger.error("[auth/status] error:", err);
+    logger.error("[auth/status] error:", err.message, err.stack);
     return res.status(500).json({
       authenticated: false,
       error: "Server error.",
