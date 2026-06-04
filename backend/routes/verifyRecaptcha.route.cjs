@@ -46,20 +46,20 @@
 // // --- Main Route ---
 // router.post("/verify-recaptcha", async (req, res) => {
 
-// //console.log("VERIFY RECAPTCHA ROUTE CALLED");
+// //logger.info("VERIFY RECAPTCHA ROUTE CALLED");
   
 //   const start = Date.now();
 
 //   try {
 //     const { recaptchaToken } = req.body || {};
     
-//     //console.log('verifyRecaptcha route, recaptchaToken=', recaptchaToken);
+//     //logger.info('verifyRecaptcha route, recaptchaToken=', recaptchaToken);
     
 //     if (!recaptchaToken) {
 //       return respond(res, 400, { ok: false, error: "Token missing." });
 //     }
 
-//     //console.log('verifyRecaptcha route, recaptchaToken is not null');
+//     //logger.info('verifyRecaptcha route, recaptchaToken is not null');
 
 //     // --- Rate limit by IP ---
 //     const ip = getRealIp(req);
@@ -76,7 +76,7 @@
 //     // --- Verify token with Google ---
 //     const data = await verifyV3(recaptchaToken);
 
-//     //console.log("verifyRecaptcha route, data.score=", data.score);
+//     //logger.info("verifyRecaptcha route, data.score=", data.score);
 
 
 //     if(process.env.NODE_ENV === 'production') {

@@ -14,9 +14,9 @@ const MAX_OTP_ATTEMPTS = 5;
 
 router.post("/", async (req, res) => {
   try {
-    // console.log("ROUTE:", req.method, req.originalUrl);
-    // console.log("RAW COOKIE HEADER:", req.headers.cookie);
-    // console.log("PARSED COOKIES:", req.cookies);
+    // logger.info("ROUTE:", req.method, req.originalUrl);
+    // logger.info("RAW COOKIE HEADER:", req.headers.cookie);
+    // logger.info("PARSED COOKIES:", req.cookies);
 
     const recaptchaToken = req.body.recaptchaToken;
 
@@ -67,7 +67,7 @@ router.post("/", async (req, res) => {
       });
     }
 
-    // console.log("VERIFY SESSION DATA:", {
+    // logger.info("VERIFY SESSION DATA:", {
     //   hasCodeHash: Boolean(session.codeHash),
     //   codeExpiresAt: session.codeExpiresAt,
     //   otpVerified: session.otpVerified,
@@ -139,7 +139,7 @@ router.post("/", async (req, res) => {
 
     res.clearCookie("otp_session");
 
-    console.log("VERIFY OTP SUCCESS HEADERS:", res.getHeaders());
+    logger.info("VERIFY OTP SUCCESS HEADERS:", res.getHeaders());
 
     return res.json({
       ok: true,

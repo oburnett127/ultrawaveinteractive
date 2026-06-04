@@ -23,7 +23,7 @@ async function getAuthSession(sessionId, req = null) {
   const raw = await redis.get(`otpSession:${sessionId}`);
 
   if (!raw) {
-    console.log("The session could not be found in redis.");
+    //logger.info("The session could not be found in redis.");
     return null;
   }
 
@@ -32,13 +32,12 @@ async function getAuthSession(sessionId, req = null) {
   try {
     session = JSON.parse(raw);
   } catch {
-    console.log("Session could not be parsed");
+    //logger.info("Session could not be parsed");
     return null;
   }
 
   // User is not fully authenticated until OTP succeeds
   if (!session.otpVerified) {
-    console.log("returning 401, otp was not verified");
     return null;
   }
 
@@ -48,7 +47,7 @@ async function getAuthSession(sessionId, req = null) {
     const currentUaHash = hash(getUserAgent(req));
 
     if (session.ipHash !== currentIpHash || session.uaHash !== currentUaHash) {
-      console.log("ipHashes not equal or ua hashes not equal");
+      logger.info("ipHashes not equal or ua hashes not equal");
       return null;
     }
   }

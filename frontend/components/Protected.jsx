@@ -21,25 +21,25 @@ export default function Protected({ children }) {
         });
 
         if (res.status === 401) {
-          console.log("Protected: 401 from /api/auth/me");
+          logger.info("Protected: 401 from /api/auth/me");
           router.replace("/signin");
           return;
         }
 
         if (!res.ok) {
-          console.log("Protected: non-OK response from /api/auth/me:", res.status);
+          logger.info("Protected: non-OK response from /api/auth/me:", res.status);
           throw new Error("Auth check failed");
         }
 
         const data = await res.json();
-        console.log("Protected: auth check passed:", data);
+        logger.info("Protected: auth check passed:", data);
 
         if (!isMounted) return;
 
         setAllowed(true);
         setLoading(false);
       } catch (err) {
-        console.error("Protected error:", err);
+        logger.error("Protected error:", err);
 
         if (isMounted) {
           router.replace("/signin");

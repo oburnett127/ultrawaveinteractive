@@ -98,9 +98,6 @@ export default function SalesChatbot() {
   */
 
   const sendMessage = useCallback(async () => {
-
-    console.log('beginning of the sendMessage callback');
-
     if (!input.trim() || isLoading) return;
 
     const userMessage = input.trim();
@@ -111,27 +108,15 @@ export default function SalesChatbot() {
     setIsLoading(true);
     setErrorMsg("");
 
-    console.log('before the abort');
-
     abortControllerRef.current?.abort();
-
-    console.log('after the abort');
 
     const controller = new AbortController();
     abortControllerRef.current = controller;
 
     try {
-      console.log('beginning of try');
-
       const sessionId = getSessionId();
 
-      console.log('after getSessionId()');
-
       const token = await getSalesbotToken(sessionId);
-
-      console.log("sessionId:", sessionId);
-      console.log("token:", token);
-      console.log("Sending salesbot request...");
 
       const res = await fetch('/api/salesbot', {
         method: "POST",
@@ -158,16 +143,10 @@ export default function SalesChatbot() {
       if (!res.ok) {
         const errorText = await res.text();
 
-        console.log("Salesbot error status:", res.status);
-        console.log("Salesbot error body:", errorText);
-
         throw new Error(`Server responded with ${res.status}`);
       }
 
       const data = await res.json();
-
-      console.log("Log output:");
-      console.log(data);
 
       const reply = data?.reply?.trim();
 

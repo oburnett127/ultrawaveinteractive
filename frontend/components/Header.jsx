@@ -35,7 +35,7 @@ export default function Header() {
       setUser(data.user || null);
       setAuthChecked(true);
     } catch (err) {
-      console.error("Header auth check error:", err);
+      logger.error("Header auth check error:", err);
       setUser(null);
       setAuthChecked(true);
     }
@@ -62,7 +62,7 @@ export default function Header() {
         credentials: "include",
       });
     } catch (err) {
-      console.error("Logout error:", err);
+      logger.error("Logout error:", err);
     }
 
     setUser(null);

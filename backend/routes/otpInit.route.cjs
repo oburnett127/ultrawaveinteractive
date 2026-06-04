@@ -9,9 +9,9 @@ const NONCE_TTL_SECONDS = 120;
 router.post("/", async (req, res) => {
   try {
 
-    console.log("ROUTE:", req.method, req.originalUrl);
-    console.log("RAW COOKIE HEADER:", req.headers.cookie);
-    console.log("PARSED COOKIES:", req.cookies);
+    logger.info("ROUTE:", req.method, req.originalUrl);
+    logger.info("RAW COOKIE HEADER:", req.headers.cookie);
+    logger.info("PARSED COOKIES:", req.cookies);
 
     const redis = await getRedis();
 
@@ -40,7 +40,7 @@ router.post("/", async (req, res) => {
 
     return res.json({ nonce });
   } catch (err) {
-    console.error("[otp/init] error:", err);
+    logger.error("[otp/init] error:", err);
     res.status(500).json({ error: "Server error" });
   }
 });

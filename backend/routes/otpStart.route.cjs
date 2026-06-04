@@ -9,7 +9,7 @@ const NONCE_TTL_SECONDS = 120;
 const logger = require("../lib/logger.cjs");
 
 router.post("/", async (req, res) => {
-  console.log("OTP START HIT");
+  logger.info("OTP START HIT");
 
   try {
     const redis = await getRedis();

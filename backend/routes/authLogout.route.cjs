@@ -27,7 +27,7 @@ router.post("/", async (req, res) => {
       await redis.del(`otpSession:${sessionId}`);
     }
   } catch (err) {
-    console.error("Logout Redis cleanup error:", err);
+    logger.error("Logout Redis cleanup error:", err);
   }
 
   res.clearCookie("otp_session", getAuthCookieOptions());

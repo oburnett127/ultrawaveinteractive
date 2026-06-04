@@ -20,11 +20,11 @@ function generateOtp() {
 router.post("/", async (req, res) => {
   try {
 
-    console.log("ROUTE:", req.method, req.originalUrl);
-    console.log("RAW COOKIE HEADER:", req.headers.cookie);
-    console.log("PARSED COOKIES:", req.cookies);
+    logger.info("ROUTE:", req.method, req.originalUrl);
+    logger.info("RAW COOKIE HEADER:", req.headers.cookie);
+    logger.info("PARSED COOKIES:", req.cookies);
 
-    //console.log("otpSend ROUTE HIT!!!");
+    //logger.info("otpSend ROUTE HIT!!!");
 
     const redis = await getRedis();
 
@@ -140,7 +140,7 @@ router.post("/", async (req, res) => {
       EX: OTP_SESSION_TTL_SECONDS,
     });
 
-    console.log("otpSend route finished successfully");
+    logger.info("otpSend route finished successfully");
 
     return res.json({
       ok: true,

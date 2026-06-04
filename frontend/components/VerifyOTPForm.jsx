@@ -39,7 +39,7 @@ export default function VerifyOTPForm() {
         });
       }
 
-      //console.log("VerifyOTPForm sendOtpWithNonce, recaptchaToken=", recaptchaToken);
+      //logger.info("VerifyOTPForm sendOtpWithNonce, recaptchaToken=", recaptchaToken);
 
       const res = await fetch('api/otp/send', {
         method: "POST",
@@ -91,7 +91,7 @@ export default function VerifyOTPForm() {
         // ✅ immediately send OTP AFTER nonce is ready
         await sendOtpWithNonce(data.nonce);
       } catch (err) {
-        console.error("OTP init error:", err);
+        logger.error("OTP init error:", err);
         setError(err.message || "Failed to initialize OTP.");
       }
     }
@@ -236,7 +236,7 @@ export default function VerifyOTPForm() {
       setInfo("We sent a 6-digit code to your email.");
       setCooldown(30);
     } catch (err) {
-      console.error("OTP send error:", err);
+      logger.error("OTP send error:", err);
       setError(err.message || "Failed to send OTP.");
     } finally {
       setSending(false);

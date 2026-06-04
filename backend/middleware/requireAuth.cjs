@@ -17,7 +17,7 @@
 //     req.auth = session;
 //     next();
 //   } catch (err) {
-//     console.error("requireAuth error:", err);
+//     logger.error("requireAuth error:", err);
 //     return res.status(500).json({ error: "Server error" });
 //   }
 // }
