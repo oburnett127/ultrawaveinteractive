@@ -3,7 +3,7 @@
 const express = require("express");
 const router = express.Router();
 const prisma = require("../lib/prisma.cjs");
-const requireAuth = require('../guards/requireOtpVerified.cjs');
+const { requireAuth } = require('../guards/requireOtpVerified.cjs');
 const { randomUUID } = require("crypto");
 const verifyRecaptchaToken = require("../lib/verifyRecaptchaToken.cjs");
 

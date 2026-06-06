@@ -1,5 +1,5 @@
 const express = require("express");
-const getUserFromToken = require("../utils/getUserFromToken.cjs");
+const getUserFromToken = require("../guards/requireOtpVerified.cjs");
 
 const router = express.Router();
 

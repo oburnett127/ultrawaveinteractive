@@ -4,7 +4,7 @@ const bcrypt = require("bcryptjs");
 const rateLimit = require("express-rate-limit");
 const prisma = require("../lib/prisma.cjs");
 const verifyRecaptchaToken = require("../lib/verifyRecaptchaToken.cjs");
-const requireAuth = require("../guards/requireOtpVerified.cjs");
+const { requireAuth } = require("../guards/requireOtpVerified.cjs");
 const logger = require("../lib/logger.cjs");
 
 // --- Sanitizers (only light sanitization allowed here) ---

@@ -33,21 +33,18 @@ router.post("/", async (req, res) => {
 
     const nonce = req.body.nonce;
 
-    const recaptchaToken = req.body.recaptchaToken;
-
     const safeRecaptchaToken = typeof recaptchaToken === "string" ? recaptchaToken.trim() : null;
 
     if (!safeRecaptchaToken) {
       return res.status(400).json({ ok: false, error: "Missing reCAPTCHA token." });
     }
 
-    const recaptcha = await verifyRecaptchaToken(safeRecaptchaToken, "register");
+    const recaptcha = await verifyRecaptchaToken(safeRecaptchaToken, "otp");
 
     if (!recaptcha.success) {
-      return res.status(400).json({
-        ok: false,
-        error: `Failed reCAPTCHA verification: ${recaptcha.error || "unknown"}`,
-      });
+      const err = new Error("Failed reCAPTCHA.");
+      err.status = 400;
+      throw err;
     }
 
     if (!nonce) {
@@ -96,17 +93,6 @@ router.post("/", async (req, res) => {
     //     ),
     //   });
     // }
-
-    // ----------------------------------------
-    // reCAPTCHA
-    // ----------------------------------------
-    const recaptcha = await verifyRecaptchaToken(recaptchaToken, "otp");
-
-    if (!recaptcha.success) {
-      const err = new Error("Failed reCAPTCHA.");
-      err.status = 400;
-      throw err;
-    }
 
     // ----------------------------------------
     // ✅ Generate OTP (server-side)

@@ -50,9 +50,11 @@ async function shutdown(signal) {
         await disconnectRedisClient();
       } catch (err) {
         logger.error("[Redis shutdown error]", err.message, err.stack);
-
+      }
+      
       logger.info("✅ Shutdown complete");
       process.exit(0);
+      
     } catch (err) {
       logger.error("❌ Shutdown error", err.message, err.stack);
       process.exit(1);

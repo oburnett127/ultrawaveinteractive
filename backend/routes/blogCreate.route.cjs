@@ -4,7 +4,7 @@ const prisma = require("../lib/prisma.cjs");
 const sanitizeHtml = require("sanitize-html");
 const rateLimit = require("express-rate-limit");
 const { generateSlug } = require("../utils/generateSlug");
-const requireOtpVerified = require("../guards/requireOtpVerified.cjs");
+const { requireAuth } = require("../guards/requireOtpVerified.cjs");
 const { sanitizeBlogTitle, sanitizeMarkdownContent } = require("../lib/sanitizers.cjs");
 const logger = require("../lib/logger.cjs");
 const verifyRecaptchaToken = require("../lib/verifyRecaptchaToken.cjs");
@@ -39,7 +39,7 @@ router.use(express.json({ limit: "2mb" }));
 // POST /api/blog/create
 // Admin-only
 // -----------------------------------------
-router.post("/", requireOtpVerified, async (req, res) => {
+router.post("/", requireAuth, async (req, res) => {
   try {
     // -------------------------------------
     // 1) Auth check

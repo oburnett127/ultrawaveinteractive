@@ -61,7 +61,7 @@ export default async function Home() {
     "@context": "https://schema.org",
     "@type": "ProfessionalService",
     "name": "Ultrawave Interactive Web Design",
-    "image": "/images/meeting.webp",
+    "image": "/images/revchart.webp",
     "address": {
       "@type": "PostalAddress",
       "streetAddress": "5620 NW 103rd Street",
@@ -87,7 +87,7 @@ export default async function Home() {
 
       <main id="main-content">
         <section className={styles.heroSection}>
-          <h2>Web design/development and software/mobile app development for businesses all over the United States.</h2>
+          <h2>Web design/development and software/mobile app development for small and medium-size businesses all over the United States.</h2>
           <div className={styles.heroRow}>
 
             {/* LEFT COLUMN */}

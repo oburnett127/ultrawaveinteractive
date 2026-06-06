@@ -19,11 +19,7 @@ function getUserFromToken(req) {
   }
 }
 
-module.exports = async function requireAuth(
-  req,
-  res,
-  next
-) {
+async function requireAuth(req, res, next) {
   try {
     const decoded = getUserFromToken(req);
 
@@ -67,4 +63,9 @@ module.exports = async function requireAuth(
       error: "Authentication failed.",
     });
   }
+};
+
+module.exports = {
+  requireAuth,
+  getUserFromToken,
 };
