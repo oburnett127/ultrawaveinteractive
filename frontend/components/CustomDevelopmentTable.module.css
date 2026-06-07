@@ -95,3 +95,7 @@
     padding: 16px;
   }
 }
+
+.tableRow {
+  text-align: left;
+}

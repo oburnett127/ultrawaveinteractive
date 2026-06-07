@@ -22,8 +22,8 @@ const rows = [
     business: "Custom functionality",
   },
   {
-    starter: "Starting at $800",
-    business: "Starting at $2,500",
+    starter: "Starting at $800 (one time flat fee)",
+    business: "Starting at $2,500 (one time flat fee)",
   },
 ];
 

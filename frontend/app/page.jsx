@@ -105,9 +105,9 @@ export default async function Home() {
 
               <div className={styles.leftColumn}>
                 <FeatureItem icon={<StarIcon />} label="Quality Work" />
-
+                <hr />
                 <div className={styles.businessLinks}>
-                  Websites/software/mobile apps for...
+                  <p className={styles.listStartText}>Websites/software/mobile apps for...</p>
                   <Link href="/services/lawfirms">
                     Law Firms
                   </Link>
@@ -223,18 +223,22 @@ export default async function Home() {
         </div>
 
         <div className={styles.feeNoteText}>
-          Advanced Applications/Mobile Apps Development starting at $8,000. Note that the prices given are not final prices. Each project is different and needs different pricing depending on the needs of your business.
+          Advanced Applications/Mobile Apps Development starting at $8,000 (one time flat fee). Note that the prices given are not final prices. Each project is different and needs different pricing depending on the needs of your business.
         </div>
         
+        <hr />
+
         <section className={`${styles.moreInfoSection} ${styles.sect} ${styles.addTopMargin}`}>
 
           <div className={`${styles.moreInfoRow} ${styles.addTopMargin}`}>
 
             {/* LEFT COLUMN */}
-            <div className={`${styles.moreInfoColumn} ${styles.spaceBelow}`}>
+            <div className={`${styles.moreInfoColumn} ${styles.spaceBelow} ${styles.addTopMargin}`}>
               <ul className={styles.unorderedList}>
                 <li className={styles.ulItem}><strong>What I do:</strong></li>
                 <li className={styles.ulItem}>Custom business websites</li>
+                <li className={styles.ulItem}>Custom web app development</li>
+                <li className={styles.ulItem}>Mobile app development</li>
                 <li className={styles.ulItem}>SEO-focused page structure</li>
                 <li className={styles.ulItem}>Mobile responsive layouts</li>
                 <li className={styles.ulItem}>Website speed optimization</li>
@@ -244,9 +248,10 @@ export default async function Home() {
                 <li className={styles.ulItem}>Blog systems</li>
                 <li className={styles.ulItem}>Ongoing maintenance</li>
                 <li className={styles.ulItem}>Cloudflare protection and security hardening</li>
+                <li className={styles.ulItem}>Reporting apps</li>
               </ul>
             </div>
-            <div className={styles.moreInfoColumn}>
+            <div className={`${styles.moreInfoColumn} ${styles.spaceBelow} ${styles.addTopMargin}`}>
               <ul className={styles.unorderedList}>
                 <li><strong>The Process - How it Works:</strong></li>
                 <li>1. Discovery Call</li>
@@ -257,7 +262,7 @@ export default async function Home() {
                 <li>6. Support</li>
               </ul>
             </div>
-            <div className={styles.moreInfoColumn}>
+            <div className={`${styles.moreInfoColumn} ${styles.spaceBelow} ${styles.addTopMargin}`}>
               <ul className={styles.unorderedList}>
                 <li className={styles.ulItem}><strong>Security:</strong></li>
                 <li className={styles.ulItem}>SSL security</li>
@@ -266,7 +271,7 @@ export default async function Home() {
                 <li className={styles.ulItem}>Spam protection with reCAPTCHA</li>
               </ul>
             </div>
-            <div className={`${styles.moreInfoColumn} ${styles.spaceBelow}`}>
+            <div className={`${styles.moreInfoColumn} ${styles.spaceBelow} ${styles.addTopMargin}`}>
               <ul className={styles.unorderedList}>
                 <li className={styles.ulItem}><strong>Performance:</strong></li>
                 <li>Mobile optimization</li>
@@ -278,7 +283,7 @@ export default async function Home() {
                 <li>Spam protection with reCAPTCHA</li>
               </ul>
             </div>
-              <div className={styles.moreInfoColumn}>
+              <div className={`${styles.moreInfoColumn} ${styles.spaceBelow} ${styles.addTopMargin}`}>
               <ul className={styles.unorderedList}>
                 <li className={styles.ulItem}><strong>Technologies Used:</strong></li>
                 <li className={styles.ulItem}>Next.js</li>

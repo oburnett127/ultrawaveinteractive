@@ -45,8 +45,8 @@ export default function CustomDevelopmentTable() {
           <tbody>
             {rows.map((row, index) => (
               <tr key={index}>
-                <td>{row.template}</td>
-                <td>{row.custom}</td>
+                <td className={styles.tableRow}>{row.template}</td>
+                <td className={styles.tableRow}>{row.custom}</td>
               </tr>
             ))}
           </tbody>

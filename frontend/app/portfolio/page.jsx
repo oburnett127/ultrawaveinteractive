@@ -1,15 +1,14 @@
-import LawFirmsLanding from '@/components/LawFirmsLanding.jsx';
+import Portfolio from '@/components/Portfolio.jsx';
 
 export const metadata = {
   title: "",
   description: "",
 };
 
-export default async function LawFirmsPage() {
+export default async function PortfolioPage() {
   return (
       <main id="main-content">
-        {/* need to add pricing and CTA, 'portfolio' link, social links in footer */}
-        <LawFirmsLanding />
+        <Portfolio />
       </main>
   );
 }

@@ -313,6 +313,10 @@
   max-width: 350px;
 }
 
+.listStartText {
+  font-size: 1.5rem;
+}
+
 .addTopMargin {
   margin-top: 30px;
 }

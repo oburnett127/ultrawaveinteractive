@@ -15,7 +15,7 @@ export default function OnlineCoachingLanding() {
         <div className={styles.container}>
           <div className={styles.leftImageContainer}>
             <Image
-              src="/images/lawyersmeeting.webp"
+              src="/images/peopleingym.webp"
               alt="Two Lawyers in a meeting."
               width={1000}
               height={654}

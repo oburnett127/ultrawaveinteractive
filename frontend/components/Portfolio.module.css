@@ -1,0 +1,75 @@
+.container {
+  display: flex;
+  flex-direction: column;
+}
+
+.contentSection {
+  display: flex;
+  align-items: flex-start;
+  gap: 2.5rem;
+
+  width: 100%;
+}
+
+.leftImageContainer {
+  display: flex;
+  flex: 1;
+  max-width: 700px;
+  flex-direction: column;
+}
+
+.leftImage {
+  width: 100%;
+  height: auto;
+  display: block;
+  margin-top: 1rem;
+}
+
+.textOnRight {
+  flex: 1;
+}
+
+.unorderedList {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  align-items: center;
+}
+
+.spaceBelow {
+  margin-bottom: 0.6rem;
+}
+
+.leftAlignedHeading {
+  font-size: 2rem;
+  font-weight: 800;
+  text-align: left;
+  margin-bottom: 0.6rem;
+}
+
+.spaceOnLeft {
+  margin-left: 1rem;
+}
+
+.subheading {
+  font-size: 1.5rem;
+  font-weight: 400;
+  text-align: center;
+  margin-top: 3.5rem;
+}
+
+.ulItem {
+  font-size:  1.125rem;
+}
+
+.buttonContainer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.textBelow {
+  display: flex;
+  flex-direction: column;
+}
