@@ -18,6 +18,11 @@
   flex-direction: column;
 }
 
+.rightImageContainer {
+  width: 100%;
+  max-width: 1500px;
+}
+
 .leftImage {
   width: 100%;
   height: auto;

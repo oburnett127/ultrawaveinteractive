@@ -9,7 +9,7 @@ export default function Portfolio() {
   return (
     <main id="main-content">
       <h1>Portfolio</h1>
-      <p className={styles.subheading}>Web Apps</p>
+      <h2>Web Apps</h2>
       
       <section className={styles.contentSection}>
         <div className={styles.container}>
@@ -17,59 +17,95 @@ export default function Portfolio() {
             <Image
               src="/images/nsdologin.webp"
               alt="NSDO Asset Management and Inventory login screen."
-              width={1000}
-              height={654}
+              width={417}
+              height={779}
               className={styles.leftImage}
             />
           </div>
-
-          <p className={`${styles.subheading} ${styles.textBelow}`}>Websites for Many Types of Law Firms</p>
-          <ul className={`${styles.unorderedList} ${styles.textBelow}`}>
-            <li className={styles.ulItem}>Personal Injury</li>
-          </ul>
+          <div className={styles.leftImageContainer}>
+            <Image
+              src="/images/nsdoeditprofilescreen.webp"
+              alt="NSDO AMI edit user profile screen."
+              width={437}
+              height={766}
+              className={styles.leftImage}
+            />
+          </div>
+          <div className={styles.leftImageContainer}>
+            <Image
+              src="/images/nsdosidebarmenuopen.webp"
+              alt="NSDO AMI sidebar menu opened."
+              width={258}
+              height={360}
+              className={styles.leftImage}
+            />
+          </div>
         </div>
         
         <div className={styles.container}>
           <div className={styles.textOnRight}>
-              <div className={styles.leftAlignedHeading}><strong>Law Firm Pain Points:</strong></div>
-              
+              <div className={styles.leftAlignedHeading}><strong>1. Asset Management and Inventory System</strong></div>
+                <p className={styles.leftAlignedHeading}>New Way Social Development Organization (non-profit)</p>
               <ul className={`${styles.unorderedList} ${styles.spaceOnLeft}`}>  
                 <div className={styles.spaceBelow}>
-                  <li className={styles.ulItem}><strong>Poor Mobile Experience</strong></li>
-                  <li>Many law firm websites are difficult to use on phones, causing potential clients to leave quickly</li>
+                  <li className={styles.ulItem}><strong>Needed dashboard for quickly accessing various functionality.</strong></li>
                 </div>
                 <div className={styles.spaceBelow}>
-                  <li className={styles.ulItem}><strong>Slow Website Speed</strong></li>
-                  <li>Slow-loading pages can reduce trust and hurt Google rankings</li>
+                  <li className={styles.ulItem}><strong>Needed user management screen for performing admin tasks.</strong></li>
+                  <li>Needed to be able to edit, deactivate, activate, unlock, delete and add user accounts.</li>
                 </div>
                 <div className={styles.spaceBelow}>
-                  <li className={styles.ulItem}><strong>Outdated Design</strong></li>
-                  <li>An outdated website can make a law firm appear less established or less trustworthy</li>
+                  <li className={styles.ulItem}><strong>Needed activity logs for user accounts.</strong></li>
+                  <li>Activity logs which allowed admins to see what actions a user had taken and which actions were taken on a user.</li>
                 </div>
                 <div className={styles.spaceBelow}>
-                  <li className={styles.ulItem}><strong>Lack of Clear Calls-to-Action</strong></li>
-                  <li>Visitors often cannot quickly find how to contact the firm or request a consultation</li>              
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li className={styles.ulItem}><strong>Weak Local SEO</strong></li>
-                  <li>Many firms are difficult to find in Google searches for local legal services</li>              
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li className={styles.ulItem}><strong>Generic Template Websites</strong></li>
-                  <li>Cookie-cutter websites often fail to communicate what makes a law firm different</li>              
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li className={styles.ulItem}><strong>Difficult Maintenance</strong></li>
-                  <li>Some websites become difficult or expensive to update over time</li>              
+                  <li className={styles.ulItem}><strong>Needed download/upload CSV for user account data.</strong></li>              
                 </div>
               </ul>
-            </div>
           </div>
-          <div className={styles.buttonContainer}>
-            <Link href="/#contact" className="buttonLink">Request a free consultation</Link>
-            <Link href="/#pricing" className="buttonLink">See pricing</Link>
-            <Link href="/portfolio" className="buttonLink">View Portfolio</Link>
+          <div className={styles.rightImageContainer}>
+            <Image
+              src="/images/nsdoallusersdashboard.webp"
+              alt="NSDO AMI all users management dashboard."
+              width={1660}
+              height={635}
+              className={styles.leftImage}
+            />
           </div>
+          <div className={styles.rightImageContainer}>
+            <Image
+              src="/images/nsdoadmindashboard.webp"
+              alt="NSDO AMI admin dashboard."
+              width={1911}
+              height={870}
+              className={styles.leftImage}
+            />
+          </div>
+          <div className={styles.rightImageContainer}>
+            <Image
+              src="/images/nsdouseractivitylogs.webp"
+              alt="NSDO AMI user activity log screen. Shows actions performed on a user and actions performed by a user."
+              width={1639}
+              height={853}
+              className={styles.leftImage}
+            />
+          </div>
+          <div className={styles.rightImageContainer}>
+            <Image
+              src="/images/nsdouserdatacsv.webp"
+              alt="CSV file showing NSDO AMI user data."
+              width={1721}
+              height={383}
+              className={styles.leftImage}
+            />
+          </div>
+        </div>
+
+        <div className={styles.buttonContainer}>
+          <Link href="/#contact" className="buttonLink">Request a free consultation</Link>
+          <Link href="/#pricing" className="buttonLink">See pricing</Link>
+          <Link href="/portfolio" className="buttonLink">View Portfolio</Link>
+        </div>
       </section>
     </main>
   );

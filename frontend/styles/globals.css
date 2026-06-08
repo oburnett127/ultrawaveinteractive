@@ -19,7 +19,7 @@
 }
 
 html {
-  font-size: 17px;
+  font-size: 1.15rem;
   scroll-behavior: smooth;
   /* Prevent iOS rubber-band background flashes under fixed bg */
   background: transparent;
@@ -43,7 +43,7 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   line-height: 1.6;
-  font-size: 17px;
+  font-size: 1.15rem;
   color: var(--text-color);
   transition: background 0.3s ease, color 0.3s ease;
   background-color: #4b0082;
