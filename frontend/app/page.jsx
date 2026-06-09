@@ -1,5 +1,3 @@
-import StarIcon from "@mui/icons-material/Star";
-import TimerIcon from "@mui/icons-material/Timer";
 import FAQ from '@/components/FAQ.jsx';
 import ContactForm from "@/components/ContactForm.jsx";
 import Link from "next/link";

@@ -1,7 +1,6 @@
 // /routes/changePassword.route.cjs
 const express = require("express");
-const bcrypt = require("bcryptjs");
-const rateLimit = require("express-rate-limit");
+const bcrypt = require("bcrypt");
 const prisma = require("../lib/prisma.cjs");
 const verifyRecaptchaToken = require("../lib/verifyRecaptchaToken.cjs");
 const { requireAuth } = require("../guards/requireOtpVerified.cjs");

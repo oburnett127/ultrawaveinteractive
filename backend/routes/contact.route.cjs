@@ -1,6 +1,5 @@
 const express = require("express");
 const validator = require("validator");
-const rateLimit = require("express-rate-limit");
 const sendContactEmail = require("../lib/sendContactEmail.cjs");
 const { sanitizeBasicText } = require("../lib/sanitizers.cjs");
 const { sanitizeContactMessage } = require("../lib/sanitizers.cjs");

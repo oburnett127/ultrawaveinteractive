@@ -2,7 +2,6 @@
 const express = require("express");
 const prisma = require("../lib/prisma.cjs");
 const sanitizeHtml = require("sanitize-html");
-const rateLimit = require("express-rate-limit");
 const { generateSlug } = require("../utils/generateSlug");
 const { requireAuth } = require("../guards/requireOtpVerified.cjs");
 const { sanitizeBlogTitle, sanitizeMarkdownContent } = require("../lib/sanitizers.cjs");

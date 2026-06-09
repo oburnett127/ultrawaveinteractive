@@ -1,4 +1,3 @@
-import { Box, Typography } from "@mui/material";
 import styles from './FeatureItem.module.css';
 
 // Reusable feature item for icons

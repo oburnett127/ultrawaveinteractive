@@ -7,7 +7,7 @@ const { setPreAuthCookie } = require("../lib/authCookies.cjs");
 const { hash, getClientIp, normalizeIp, getUserAgent } = require("../utils/security.cjs");
 const verifyRecaptchaToken = require("../lib/verifyRecaptchaToken.cjs");
 const logger = require("../lib/logger.cjs");
-const bcrypt = require("bcryptjs");
+const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const { safeUser, clean } = require("../lib/safeLog.cjs");
 

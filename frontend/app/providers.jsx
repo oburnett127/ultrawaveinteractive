@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect } from "react";
-import MuiCacheProvider from "../app/mui-cache";
 
 export default function Providers({ children }) {
   // ✅ Theme restore
@@ -42,8 +41,6 @@ export default function Providers({ children }) {
   }, []);
 
   return (
-    <MuiCacheProvider>
-      {children}
-    </MuiCacheProvider>
+    {children}
   );
 }

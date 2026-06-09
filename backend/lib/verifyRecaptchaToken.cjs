@@ -1,10 +1,6 @@
 // verifyRecaptchaToken.cjs
 const logger = require("./logger.cjs");
 
-// ✔ FIX: fetch for CommonJS Node.js
-const fetch = (...args) =>
-  import("node-fetch").then(({ default: fetch }) => fetch(...args));
-
 async function verifyRecaptchaToken(token, expectedAction = null) {
   if (!token) {
     return { success: false, error: "missing-input-response" };

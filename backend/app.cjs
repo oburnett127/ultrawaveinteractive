@@ -271,8 +271,8 @@ app.get("/ready", async (req, res) => {
 // --------------------------------------------------
 // Body parsing
 // --------------------------------------------------
-app.use("/api", bodyParser.json({ limit: "1mb" }));
-app.use("/api", bodyParser.urlencoded({ extended: true, limit: "1mb" }));
+app.use("/api", express.json({ limit: "1mb" }));
+app.use("/api", express.urlencoded({ extended: true, limit: "1mb" }));
 
 // --------------------------------------------------
 // Redis readiness middleware

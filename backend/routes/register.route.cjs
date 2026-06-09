@@ -1,6 +1,6 @@
 // /routes/register.route.cjs
 const express = require("express");
-const bcrypt = require("bcryptjs");
+const bcrypt = require("bcrypt");
 const prisma = require("../lib/prisma.cjs");
 const verifyRecaptchaToken = require("../lib/verifyRecaptchaToken.cjs");
 const { sanitizeEmail, sanitizeBasicText } = require("../lib/sanitizers.cjs");

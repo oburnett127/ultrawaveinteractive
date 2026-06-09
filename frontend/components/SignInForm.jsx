@@ -1,8 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Visibility from "@mui/icons-material/Visibility";
-import VisibilityOff from "@mui/icons-material/VisibilityOff";
 import { useRouter } from "next/navigation";
 import styles from './SignInForm.module.css';
 
