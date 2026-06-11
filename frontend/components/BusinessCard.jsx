@@ -4,7 +4,7 @@ import styles from './BusinessCard.module.css';
 function BusinessCard({ src, alt, text }) {
   return (
     <div className={styles.card}>
-      <Image src={src} alt={alt} loading="lazy" width={250} height={150} />
+      <Image src={src} alt={alt} loading="lazy" width={250} height={150} className={styles.cardImage} />
       <p className="centered-text">{text}</p>
     </div>
   );

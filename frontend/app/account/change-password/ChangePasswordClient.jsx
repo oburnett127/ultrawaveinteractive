@@ -11,6 +11,7 @@ export default function ChangePasswordClient() {
   const [newPassword, setNewPassword] = useState("");
   const [status, setStatus] = useState({ error: "", success: "" });
   const [isLoading, setIsLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   const abortControllerRef = useRef(null);
   const recaptchaLoadedRef = useRef(false);
@@ -168,7 +169,7 @@ export default function ChangePasswordClient() {
             <label htmlFor="currentPassword">Current Password</label>
             <input
               id="currentPassword"
-              type="password"
+              type={showPassword ? "text" : "password"}
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
               required
@@ -176,13 +177,19 @@ export default function ChangePasswordClient() {
               className="passwordInput"
               autoComplete="current-password"
             />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+            >
+              {showPassword ? "Hide" : "Show"}
+            </button>
           </div>
 
           <div className={styles.formGroup}>
             <label htmlFor="newPassword">New Password</label>
             <input
               id="newPassword"
-              type="password"
+              type={showPassword ? "text" : "password"}
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               required
@@ -190,6 +197,12 @@ export default function ChangePasswordClient() {
               className="passwordInput"
               autoComplete="new-password"
             />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+            >
+              {showPassword ? "Hide" : "Show"}
+            </button>
           </div>
 
           <button type="submit" disabled={isLoading} className={styles.submitButton}>

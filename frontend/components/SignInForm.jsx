@@ -110,15 +110,13 @@ export default function SignInForm() {
           autoComplete="current-password"
         />
 
-        {/* ✅ FIXED: not a submit button */}
         <button
           type="button"
-          onClick={() => setShowPassword((p) => !p)}
-          className="passwordEye"
-          aria-label={showPassword ? "Hide password" : "Show password"}
+          onClick={() => setShowPassword((prev) => !prev)}
         >
-          {showPassword ? <VisibilityOff /> : <Visibility />}
+          {showPassword ? "Hide" : "Show"}
         </button>
+        
       </div>
 
       <button type="submit" disabled={loading}>

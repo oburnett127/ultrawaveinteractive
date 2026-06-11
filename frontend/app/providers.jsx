@@ -28,7 +28,7 @@ export default function Providers({ children }) {
           position: "bottom",
           content: {
             message:
-              "This website uses cookies to ensure you get the best experience.",
+              "This website uses cookies and similar technologies necessary for security, authentication, payment processing, and website functionality. By continuing to use the site, you acknowledge this use. See our Privacy Policy for more information.",
             dismiss: "Got it!",
             link: "Learn more",
             href: "/privacypolicy",
@@ -40,7 +40,5 @@ export default function Providers({ children }) {
     return () => clearTimeout(timer);
   }, []);
 
-  return (
-    {children}
-  );
+  return children;
 }

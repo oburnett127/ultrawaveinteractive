@@ -30,3 +30,10 @@
   font-size: 1rem;
   line-height: 1.4;
 }
+
+.cardImage {
+  width: 250px;
+  height: 150px;
+  object-fit: cover;
+  display: block;
+}

@@ -12,6 +12,7 @@ export default function RegisterForm() {
   const [password, setPassword] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   const siteKey = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
 
@@ -154,12 +155,18 @@ export default function RegisterForm() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
-            type="password"
+            type={showPassword ? "text" : "password"}
             disabled={submitting}
             minLength={8}
             autoComplete="new-password"
           />
         </label>
+        <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+            >
+              {showPassword ? "Hide" : "Show"}
+        </button>
 
         {errorMsg && <p className="red-text">⚠️ {errorMsg}</p>}
 

@@ -2,7 +2,6 @@ import FAQ from '@/components/FAQ.jsx';
 import ContactForm from "@/components/ContactForm.jsx";
 import Link from "next/link";
 import BusinessCard from "@/components/BusinessCard.jsx";
-import FeatureItem from "@/components/FeatureItem.jsx";
 import Image from "next/image";
 import CustomDevelopmentTable from "@/components/CustomDevelopmentTable.jsx";
 import PricingComparisonTable from "@/components/PricingComparisonTable.jsx";
@@ -102,7 +101,7 @@ export default async function Home() {
               </div>
 
               <div className={styles.leftColumn}>
-                <FeatureItem icon={<StarIcon />} label="Quality Work" />
+                <h3>Quality Work</h3>
                 <hr />
                 <div className={styles.businessLinks}>
                   <p className={styles.listStartText}>Websites/software/mobile apps for...</p>
@@ -140,17 +139,14 @@ export default async function Home() {
             {/* CENTER COLUMN */}
             <div className={`${styles.heroColumn} ${styles.centerColumn}`}>
 
-              <div className={styles.buttonContainer}>
+              <div className={`${styles.buttonContainer} ${styles.spaceBelow}`}>
                   <Link href="/#contact" className="buttonLink">Request a free consultation</Link>
                   <Link href="tel:+14055198318" className="buttonLink">Call Us</Link>
                   <Link href="/#pricing" className="buttonLink">See pricing</Link>
                   <Link href="/portfolio" className="buttonLink">View Portfolio</Link>
               </div>
               
-              <FeatureItem
-                icon={<TimerIcon />}
-                label="Timely Service"
-              />
+              <h3>Timely Service</h3>
 
               <p className={styles.centeredHeroText}>
                 I build software/mobile apps and replace slow builder platform websites with{" "}
