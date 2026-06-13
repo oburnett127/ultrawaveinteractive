@@ -114,66 +114,72 @@ export default function RegisterForm() {
   }
 
   return (
-    <div className={styles.register-styling}>
+    <>
+      <Script
+          src={`https://www.google.com/recaptcha/api.js?render=${SITE_KEY}`}
+          strategy="afterInteractive"
+        />
+      <div className={styles.register-styling}>
 
-      <h1>Create Account</h1>
+        <h1>Create Account</h1>
 
-      {!siteKey && (
-        <p className="red-text">
-          Missing NEXT_PUBLIC_RECAPTCHA_SITE_KEY — reCAPTCHA will not load.
-        </p>
-      )}
+        {!siteKey && (
+          <p className="red-text">
+            Missing NEXT_PUBLIC_RECAPTCHA_SITE_KEY — reCAPTCHA will not load.
+          </p>
+        )}
 
-      <form onSubmit={handleRegister} noValidate>
-        <label>
-          Name
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            required
-            type="text"
-            disabled={submitting}
-            autoComplete="name"
-          />
-        </label>
+        <form onSubmit={handleRegister} noValidate>
+          <label>
+            Name
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              required
+              type="text"
+              disabled={submitting}
+              autoComplete="name"
+            />
+          </label>
 
-        <label>
-          Email
-          <input
-            value={emailText}
-            onChange={(e) => setEmailText(e.target.value)}
-            required
-            type="email"
-            disabled={submitting}
-            autoComplete="email"
-          />
-        </label>
+          <label>
+            Email
+            <input
+              value={emailText}
+              onChange={(e) => setEmailText(e.target.value)}
+              required
+              type="email"
+              disabled={submitting}
+              autoComplete="email"
+            />
+          </label>
 
-        <label>
-          Password
-          <input
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-            type={showPassword ? "text" : "password"}
-            disabled={submitting}
-            minLength={8}
-            autoComplete="new-password"
-          />
-        </label>
-        <button
-              type="button"
-              onClick={() => setShowPassword((prev) => !prev)}
-            >
-              {showPassword ? "Hide" : "Show"}
-        </button>
+          <label>
+            Password
+            <input
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              type={showPassword ? "text" : "password"}
+              disabled={submitting}
+              minLength={8}
+              autoComplete="new-password"
+            />
+          </label>
+          <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+              >
+                {showPassword ? "Hide" : "Show"}
+          </button>
 
-        {errorMsg && <p className="red-text">⚠️ {errorMsg}</p>}
+          {errorMsg && <p className="red-text">⚠️ {errorMsg}</p>}
 
-        <button type="submit" disabled={submitting}>
-          {submitting ? "Creating..." : "Create Account"}
-        </button>
-      </form>
-    </div>
+          <button type="submit" disabled={submitting}>
+            {submitting ? "Creating..." : "Create Account"}
+          </button>
+        </form>
+      </div>
+    </>
   );
 }

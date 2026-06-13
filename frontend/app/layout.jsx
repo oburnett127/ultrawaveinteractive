@@ -1,5 +1,4 @@
 import "../styles/globals.css";
-import Script from "next/script";
 import Providers from "./providers.jsx";
 import Header from "@/components/Header.jsx";
 import Footer from "@/components/Footer.jsx";
@@ -17,25 +16,6 @@ export default function RootLayout({ children }) {
           Skip to main content
         </a>
 
-        {/* Square */}
-        <Script
-          src={
-            isProduction
-              ? "https://web.squarecdn.com/v1/square.js"
-              : "https://web.squarecdn.com/v1/square.js"
-          }
-          strategy="afterInteractive"
-        />
-
-        {/* reCAPTCHA v3 */}
-        {SITE_KEY && (
-          <script
-            src={`https://www.google.com/recaptcha/api.js?render=${SITE_KEY}`}
-            async
-            defer
-          />
-        )}
-
         <Providers>
           <Header />
           <StickyCTA />
@@ -43,12 +23,6 @@ export default function RootLayout({ children }) {
           <SalesChatbot />
           <Footer />
         </Providers>
-
-        {/* Cookie consent */}
-        <Script
-          src="https://cdn.jsdelivr.net/npm/cookieconsent@3/build/cookieconsent.min.js"
-          strategy="afterInteractive"
-        />
       </body>
     </html>
   );

@@ -8,8 +8,11 @@ export const metadata = {
 
 export default async function SignInPage() {
   return (
-      <main id="main-content">
-        <SignInForm />
-      </main>
+      <>
+        <main id="main-content">
+          
+          <SignInForm />
+        </main>
+      </>
   );
 }

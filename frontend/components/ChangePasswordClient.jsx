@@ -161,6 +161,10 @@ export default function ChangePasswordClient() {
 
   return (
     <Protected otpRequired>
+       <Script
+        src={`https://www.google.com/recaptcha/api.js?render=${SITE_KEY}`}
+        strategy="afterInteractive"
+      />
       <main id="main-content" className={styles.changePasswordContainer}>
         <h2>Change Password</h2>
 

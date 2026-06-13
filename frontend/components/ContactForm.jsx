@@ -167,86 +167,92 @@ const ContactForm = () => {
    *   Render
    *  ───────────────────────────── */
   return (
-    <div className={styles.formContainer}>
-      <form
-        className={styles.contactForm}
-        onSubmit={handleSubmit}
-        noValidate
-        aria-busy={status.sending}
-      >
-        <div className={styles.formGroup}>
-          <label htmlFor="name">
-            Name <span aria-hidden="true">*</span>
-          </label>
-          <input
-            type="text"
-            id="name"
-            name="name"
-            value={formData.name}
-            onChange={handleChange}
-            required
-            disabled={status.sending}
-          />
-        </div>
+    <>
+      <Script
+          src={`https://www.google.com/recaptcha/api.js?render=${SITE_KEY}`}
+          strategy="afterInteractive"
+        />
+      <div className={styles.formContainer}>
+        <form
+          className={styles.contactForm}
+          onSubmit={handleSubmit}
+          noValidate
+          aria-busy={status.sending}
+        >
+          <div className={styles.formGroup}>
+            <label htmlFor="name">
+              Name <span aria-hidden="true">*</span>
+            </label>
+            <input
+              type="text"
+              id="name"
+              name="name"
+              value={formData.name}
+              onChange={handleChange}
+              required
+              disabled={status.sending}
+            />
+          </div>
 
-        <div className={styles.formGroup}>
-          <label htmlFor="email">
-            Email <span aria-hidden="true">*</span>
-          </label>
-          <input
-            type="email"
-            id="email"
-            name="email"
-            value={formData.email}
-            onChange={handleChange}
-            required
-            disabled={status.sending}
-          />
-        </div>
+          <div className={styles.formGroup}>
+            <label htmlFor="email">
+              Email <span aria-hidden="true">*</span>
+            </label>
+            <input
+              type="email"
+              id="email"
+              name="email"
+              value={formData.email}
+              onChange={handleChange}
+              required
+              disabled={status.sending}
+            />
+          </div>
 
-        <div className={styles.formGroup}>
-          <label htmlFor="phone">Phone (optional)</label>
-          <input
-            type="tel"
-            id="phone"
-            name="phone"
-            value={formData.phone}
-            onChange={handleChange}
-            disabled={status.sending}
-          />
-        </div>
+          <div className={styles.formGroup}>
+            <label htmlFor="phone">Phone (optional)</label>
+            <input
+              type="tel"
+              id="phone"
+              name="phone"
+              value={formData.phone}
+              onChange={handleChange}
+              disabled={status.sending}
+            />
+          </div>
 
-        <div className={styles.formGroup}>
-          <label htmlFor="message">
-            Your Message <span aria-hidden="true">*</span>
-          </label>
-          <textarea
-            id="message"
-            name="message"
-            rows={6}
-            value={formData.message}
-            onChange={handleChange}
-            required
-            disabled={status.sending}
-          />
-        </div>
+          <div className={styles.formGroup}>
+            <label htmlFor="message">
+              Your Message <span aria-hidden="true">*</span>
+            </label>
+            <textarea
+              id="message"
+              name="message"
+              rows={6}
+              value={formData.message}
+              onChange={handleChange}
+              required
+              disabled={status.sending}
+            />
+          </div>
 
-        <button className={styles.button} type="submit" disabled={status.sending}>
-          {status.sending ? "Sending..." : "Submit"}
-        </button>
-      </form>
+          <button className={styles.button} type="submit" disabled={status.sending}>
+            {status.sending ? "Sending..." : "Submit"}
+          </button>
+        </form>
 
-      {(status.msg || status.err) && (
-        <div className={styles.responseMessage} aria-live="polite">
-          {status.msg && <p className={styles.success}>{status.msg}</p>}
-          {status.err && (
-            <p className={styles.error} role="alert">
-              {status.err}
-            </p>
-          )}
-        </div>
-      )}
-    </div>
+        {(status.msg || status.err) && (
+          <div className={styles.responseMessage} aria-live="polite">
+            {status.msg && <p className={styles.success}>{status.msg}</p>}
+            {status.err && (
+              <p className={styles.error} role="alert">
+                {status.err}
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+    </>
   );
 };
 

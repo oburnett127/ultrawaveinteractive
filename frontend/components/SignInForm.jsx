@@ -84,46 +84,52 @@ export default function SignInForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="signin-form" noValidate>
-      <h1>Sign in</h1>
-
-      <label htmlFor="email">Email</label>
-      <input
-        id="email"
-        type="email"
-        disabled={loading}
-        value={email}
-        onChange={(e) => setEmail(e.target.value)}
-        className="signin-input"
-        autoComplete="email"
+    <>
+      <Script
+        src={`https://www.google.com/recaptcha/api.js?render=${SITE_KEY}`}
+        strategy="afterInteractive"
       />
+      <form onSubmit={handleSubmit} className="signin-form" noValidate>
+        <h1>Sign in</h1>
 
-      <label htmlFor="password">Password</label>
-      <div className="inputWrapper">
+        <label htmlFor="email">Email</label>
         <input
-          id="password"
-          type={showPassword ? "text" : "password"}
+          id="email"
+          type="email"
           disabled={loading}
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          className="passwordInput"
-          autoComplete="current-password"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          className="signin-input"
+          autoComplete="email"
         />
 
-        <button
-          type="button"
-          onClick={() => setShowPassword((prev) => !prev)}
-        >
-          {showPassword ? "Hide" : "Show"}
+        <label htmlFor="password">Password</label>
+        <div className="inputWrapper">
+          <input
+            id="password"
+            type={showPassword ? "text" : "password"}
+            disabled={loading}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className="passwordInput"
+            autoComplete="current-password"
+          />
+
+          <button
+            type="button"
+            onClick={() => setShowPassword((prev) => !prev)}
+          >
+            {showPassword ? "Hide" : "Show"}
+          </button>
+          
+        </div>
+
+        <button type="submit" disabled={loading}>
+          {loading ? "Signing in..." : "Sign in"}
         </button>
-        
-      </div>
 
-      <button type="submit" disabled={loading}>
-        {loading ? "Signing in..." : "Sign in"}
-      </button>
-
-      {err && <p className="signin-error">⚠️ {err}</p>}
-    </form>
+        {err && <p className="signin-error">⚠️ {err}</p>}
+      </form>
+    </>
   );
 }

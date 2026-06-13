@@ -179,6 +179,10 @@ export default function SquarePaymentForm() {
   // --------------------------------------
   return (
     <Protected>
+       <Script
+        src={`https://www.google.com/recaptcha/api.js?render=${SITE_KEY}`}
+        strategy="afterInteractive"
+      />
       <main id="main-content">
         <div className="displayFlex">
           <Image

@@ -1,5 +1,5 @@
 //new version
-import ChangePasswordClient from "./ChangePasswordClient";
+import ChangePasswordClient from "../../../components/ChangePasswordClient";
 import Protected from "@/components/Protected.jsx";
 
 export default async function ChangePasswordPage() {

@@ -175,70 +175,76 @@ export default function SalesChatbot() {
   };
 
   return (
-    <div className={styles.chatbotWrapper}>
-      {!isOpen && (
-        <button
-          className={styles.chatbotFab}
-          onClick={() => setIsOpen(true)}
-          aria-label="Open chat"
-        >
-          💬
-        </button>
-      )}
+    <>
+      <Script
+          src={`https://www.google.com/recaptcha/api.js?render=${SITE_KEY}`}
+          strategy="afterInteractive"
+        />
+      <div className={styles.chatbotWrapper}>
+        {!isOpen && (
+          <button
+            className={styles.chatbotFab}
+            onClick={() => setIsOpen(true)}
+            aria-label="Open chat"
+          >
+            💬
+          </button>
+        )}
 
-      {isOpen && (
-        <div className={styles.chatbotWindow}>
-          <div className={styles.chatbotHeader}>
-            <span>💡 Sales Assistant</span>
-            <button
-              className={styles.chatbotClose}
-              onClick={() => setIsOpen(false)}
-              aria-label="Close chat"
-            >
-              ✕
-            </button>
+        {isOpen && (
+          <div className={styles.chatbotWindow}>
+            <div className={styles.chatbotHeader}>
+              <span>💡 Sales Assistant</span>
+              <button
+                className={styles.chatbotClose}
+                onClick={() => setIsOpen(false)}
+                aria-label="Close chat"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="chatbotBody">
+              {messages.map((msg, idx) => (
+                <div key={idx} className={`chatbot-msg ${msg.role}`}>
+                  {msg.content}
+                </div>
+              ))}
+
+              {isLoading && (
+                <div className={[styles.chatbotMsg, styles.assistant, styles.typing]}>
+                  <span className="dot"></span>
+                  <span className="dot"></span>
+                  <span className="dot"></span>
+                </div>
+              )}
+
+              {errorMsg && <div className={styles.chatbotError}>{errorMsg}</div>}
+
+              <div ref={messagesEndRef} />
+            </div>
+
+            <div className={styles.chatbotFooter}>
+              <input
+                className={styles.chatbotInput}
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder={isLoading ? "Please wait..." : "Ask me anything..."}
+                onKeyDown={handleKeyPress}
+                disabled={isLoading}
+              />
+
+              <button
+                className={styles.chatbotSend}
+                onClick={sendMessage}
+                disabled={isLoading || !input.trim()}
+              >
+                {isLoading ? "..." : "Send"}
+              </button>
+            </div>
           </div>
-
-          <div className="chatbotBody">
-            {messages.map((msg, idx) => (
-              <div key={idx} className={`chatbot-msg ${msg.role}`}>
-                {msg.content}
-              </div>
-            ))}
-
-            {isLoading && (
-              <div className={[styles.chatbotMsg, styles.assistant, styles.typing]}>
-                <span className="dot"></span>
-                <span className="dot"></span>
-                <span className="dot"></span>
-              </div>
-            )}
-
-            {errorMsg && <div className={styles.chatbotError}>{errorMsg}</div>}
-
-            <div ref={messagesEndRef} />
-          </div>
-
-          <div className={styles.chatbotFooter}>
-            <input
-              className={styles.chatbotInput}
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder={isLoading ? "Please wait..." : "Ask me anything..."}
-              onKeyDown={handleKeyPress}
-              disabled={isLoading}
-            />
-
-            <button
-              className={styles.chatbotSend}
-              onClick={sendMessage}
-              disabled={isLoading || !input.trim()}
-            >
-              {isLoading ? "..." : "Send"}
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
+        )}
+      </div>
+    </>
   );
 }
