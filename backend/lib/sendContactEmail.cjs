@@ -1,26 +1,61 @@
-const nodemailer = require("nodemailer");
+const { Resend } = require("resend");
+const sanitizeHtml = require("sanitize-html");
 const logger = require("./logger.cjs");
 
-async function sendContactEmail({ fromEmail, name, phone, message }) {
-  // Configure your email transporter
-  const transporter = nodemailer.createTransport({
-    host: process.env.SMTP_HOST, // e.g. "mail.privateemail.com"
-    port: Number(process.env.EMAIL_PORT) || 465,
-    secure: true, // SSL
-    auth: {
-      user: process.env.SMTP_USER, // e.g. contact@yourdomain.com
-      pass: process.env.SMTP_PASS,
-    },
-  });
+const resend = new Resend(
+  process.env.RESEND_API_KEY
+);
 
-  // Construct email content
+function escapeHtml(value) {
+  return sanitizeHtml(String(value || ""), {
+    allowedTags: [],
+    allowedAttributes: {},
+  });
+}
+
+async function sendContactEmail({
+  fromEmail,
+  name,
+  phone,
+  message,
+}) {
+  const safeName = escapeHtml(
+    name || "Not provided"
+  );
+
+  const safeEmail = escapeHtml(fromEmail);
+
+  const safePhone = escapeHtml(
+    phone || "Not provided"
+  );
+
+  const safeSubjectName = escapeHtml(
+    name || "Website Visitor"
+  );
+
+  const safeMessage = escapeHtml(message);
+
   const html = `
     <h2>New Contact Request</h2>
-    <p><strong>Name:</strong> ${name || "Not provided"}</p>
-    <p><strong>Email:</strong> ${fromEmail}</p>
-    <p><strong>Phone:</strong> ${phone || "Not provided"}</p>
+
+    <p>
+      <strong>Name:</strong>
+      ${safeName}
+    </p>
+
+    <p>
+      <strong>Email:</strong>
+      ${safeEmail}
+    </p>
+
+    <p>
+      <strong>Phone:</strong>
+      ${safePhone}
+    </p>
+
     <h3>Message:</h3>
-    <p>${message}</p>
+
+    <p>${safeMessage}</p>
   `;
 
   const text = `
@@ -35,18 +70,35 @@ ${message}
   `;
 
   try {
-    const info = await transporter.sendMail({
-      from: `"Website Contact Form" <${process.env.EMAIL_USER}>`,
-      to: process.env.SALES_TEAM_EMAIL, // where you want to receive messages
-      replyTo: fromEmail,
-      subject: `New Contact Message from ${name || "Website Visitor"}`,
-      text,
-      html,
-    });
+    const { error } =
+      await resend.emails.send({
+        from: `Website Contact Form <${process.env.EMAIL_FROM}>`,
+        to: process.env.SALES_TEAM_EMAIL,
+        replyTo: fromEmail,
+        subject: `New Contact Message from ${safeSubjectName}`,
+        text,
+        html,
+      });
+
+    if (error) {
+      logger.error(
+        "Resend email error",
+        error
+      );
+
+      throw new Error(error.message);
+    }
 
     return true;
   } catch (err) {
-    logger.error("Error in sendContactEmail:", err.message, err.stack);
+    logger.error(
+      "Error in sendContactEmail",
+      {
+        message: err.message,
+        stack: err.stack,
+      }
+    );
+
     throw err;
   }
 }

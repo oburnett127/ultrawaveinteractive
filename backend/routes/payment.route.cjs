@@ -6,12 +6,12 @@ const prisma = require("../lib/prisma.cjs");
 const { requireAuth } = require('../guards/requireOtpVerified.cjs');
 const { randomUUID } = require("crypto");
 const verifyRecaptchaToken = require("../lib/verifyRecaptchaToken.cjs");
+const logger = require("../lib/logger.cjs");
 
-const { Client, Environment } = require("square");
+const { SquareClient } = require("square");
 
-const squareClient = new Client({
-  accessToken: process.env.SQUARE_ACCESS_TOKEN,
-  environment: Environment.Production, // change to Sandbox if testing
+const squareClient = new SquareClient({
+  token: process.env.SQUARE_ACCESS_TOKEN,
 });
 
 router.post("/", requireAuth, async (req, res) => {
@@ -40,7 +40,7 @@ router.post("/", requireAuth, async (req, res) => {
       return res.status(400).json({ ok: false, error: "Missing reCAPTCHA token." });
     }
 
-    const recaptcha = await verifyRecaptchaToken(safeRecaptchaToken, "register");
+    const recaptcha = await verifyRecaptchaToken(safeRecaptchaToken, "payment");
 
     if (!recaptcha.success) {
       return res.status(400).json({
@@ -76,12 +76,14 @@ router.post("/", requireAuth, async (req, res) => {
     }
 
     // 💳 Create payment in Square
-    const response = await squareClient.paymentsApi.createPayment({
-      sourceId,
-      idempotencyKey,
-      amountMoney: {
-        amount: amountCents,
-        currency: "USD",
+    const response = await squareClient.payments.create({
+      body: {
+        sourceId,
+        idempotencyKey,
+        amountMoney: {
+          amount: amountCents,
+          currency: "USD",
+        },
       },
     });
 

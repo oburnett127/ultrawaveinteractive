@@ -79,16 +79,8 @@ app.use(cors({
 
   allowedHeaders: [
     "Content-Type",
-    "Authorization",
-    "X-Requested-With",
     "X-Salesbot-Session",
     "X-Salesbot-Token",
-  ],
-
-  exposedHeaders: [
-    "X-RateLimit-Source",
-    "X-RateLimit-IP",
-    "X-RateLimit-Name",
   ],
 }));
 
@@ -105,7 +97,6 @@ app.use(express.json());
 // Early middleware (ENABLED)
 // --------------------------------------------------
 require("./lib/cloudflareNormalize.cjs")(app);
-require("./lib/cspNonce.cjs")(app);
 require("./lib/csp.cjs")(app);
 
 // --------------------------------------------------
@@ -266,7 +257,11 @@ app.get("/ready", async (req, res) => {
 // --------------------------------------------------
 // Square webhook
 // --------------------------------------------------
-// app.use("/api/square/webhook", bodyParser.raw({ type: "*/*" }), squareWebhookRoute);
+app.use(
+  "/api/square/webhook",
+  bodyParser.raw({ type: "*/*" }),
+  squareWebhookRoute
+);
 
 // --------------------------------------------------
 // Body parsing

@@ -2,10 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import Protected from "@/components/Protected.jsx";
+import Script from "next/script";
 import styles from "./changePassword.module.css";
 
 export default function ChangePasswordClient() {
-  const siteKey = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
+  const SITE_KEY = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -14,7 +15,6 @@ export default function ChangePasswordClient() {
   const [showPassword, setShowPassword] = useState(false);
 
   const abortControllerRef = useRef(null);
-  const recaptchaLoadedRef = useRef(false);
 
   // Abort request on unmount
   useEffect(() => {

@@ -1,12 +1,12 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import Script from "next/script";
 import styles from "./ContactForm.module.css";
-
 
 const ContactForm = () => {
 
-  const siteKey = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
+  const SITE_KEY = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
 
   const [formData, setFormData] = useState({
     name: "",

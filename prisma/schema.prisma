@@ -10,44 +10,51 @@ datasource db {
 }
 
 model User {
-  id                  Int   @id @default(autoincrement())
+  id                  Int      @id @default(autoincrement())
   name                String?
-  email               String    @unique
+  email               String   @unique
   passwordHash        String
-  failedLoginAttempts Int       @default(0)
+  failedLoginAttempts Int      @default(0)
   lockoutUntil        DateTime?
-  isAdmin             Boolean   @default(false)
-  isActive            Boolean   @default(true)
-  createdAt           DateTime  @default(now())
-  updatedAt           DateTime  @updatedAt
+  isAdmin             Boolean  @default(false)
+  isActive            Boolean  @default(true)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
   payments            Payment[]
 
   @@index([lockoutUntil])
+  @@index([createdAt])
 }
 
 model Payment {
   id               String   @id @default(cuid())
+
   userId           Int
   user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   amount           Int
   orderId          String?
   currency         String   @default("USD")
+
   squarePaymentId  String   @unique
   idempotencyKey   String   @unique
+
   status           String
+
   squareCustomerId String?
   cardBrand        String?
   cardLast4        String?
+
   receiptSent      Boolean  @default(false)
+
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
-  // Optimize listing payments + filtering
-  @@index([userId])
-  @@index([createdAt])
+  @@index([userId, createdAt])
   @@index([status])
   @@index([squareCustomerId])
+  @@index([createdAt])
 }
 
 model BlogPost {
@@ -59,7 +66,6 @@ model BlogPost {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  // Improve sorting & blog list performance
   @@index([createdAt])
 }
 
@@ -74,7 +80,6 @@ model Lead {
   timeline        String?
   createdAt       DateTime @default(now())
 
-  // Optimize lists + search + duplicate detection
   @@index([createdAt])
   @@index([email])
 }

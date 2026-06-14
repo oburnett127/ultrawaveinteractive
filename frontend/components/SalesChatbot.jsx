@@ -2,9 +2,12 @@
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { solvePuzzle } from "../lib/solvePuzzle.js";
+import Script from "next/script";
 import styles from './SalesChatbot.module.css';
 
 export default function SalesChatbot() {
+  const SITE_KEY = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
+
   const [isOpen, setIsOpen] = useState(false);
 
   const [messages, setMessages] = useState([

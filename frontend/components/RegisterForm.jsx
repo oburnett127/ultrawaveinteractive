@@ -2,9 +2,12 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Script from "next/script";
 import styles from "../app/register/register.module.css";
 
 export default function RegisterForm() {
+  const SITE_KEY = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
+
   const router = useRouter();
 
   const [emailText, setEmailText] = useState("");

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Protected from "./Protected.jsx";
 import Image from "next/image";
+import Script from "next/script";
 import styles from "./SquarePaymentForm.module.css";
 
 export default function SquarePaymentForm() {

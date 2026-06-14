@@ -6,7 +6,6 @@ const logger = require("../lib/logger.cjs");
 const { sanitizeEmail } = require("../lib/sanitizers.cjs");
 const prisma = require("../lib/prisma.cjs");
 const verifyRecaptchaToken = require("../lib/verifyRecaptchaToken.cjs");
-const { getTransporter } = require("../lib/mailerOtp.cjs");
 const { hashOtp } = require("../lib/otp.cjs");
 const OTP_SESSION_TTL_SECONDS = 10 * 60;
 const OTP_CODE_TTL_SECONDS = 5 * 60;
