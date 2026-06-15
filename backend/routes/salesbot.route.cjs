@@ -7,6 +7,7 @@ const { sendNewLeadEmail } = require("../lib/mailerlead.cjs");
 const { runSalesbotConversation } = require("../services/runSalesbotConversation.cjs");
 const crypto = require("crypto");
 const logger = require("../lib/logger.cjs");
+const asyncHandler = require("../lib/asyncHandler.cjs");
 
 const SESSION_TIMEOUT_MS = 10 * 60 * 1000
 const MAX_MESSAGES_BEFORE_SUMMARY = 10;
@@ -890,7 +891,7 @@ function applyStepFallback({ session, userMessage }) {
 // ======================================================
 // THE ACTUAL ROUTE *********************
 // ======================================================
-router.post("/", async (req, res) => {
+router.post("/", asyncHandler(async (req, res) => {
   const started = Date.now();
 
   try {
@@ -1301,6 +1302,6 @@ router.post("/", async (req, res) => {
     error: "Internal server error",
   });
 }
-})
+}));
 
 module.exports = router;

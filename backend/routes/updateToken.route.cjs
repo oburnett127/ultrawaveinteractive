@@ -1,10 +1,11 @@
 // backend/routes/updateToken.route.cjs
 const express = require("express");
 const prisma = require("../lib/prisma.cjs");
+const asyncHandler = require("../lib/asyncHandler.cjs");
 
 const router = express.Router();
 
-router.post("/", async (req, res) => {
+router.post("/", asyncHandler(async (req, res) => {
   const { userId } = req.body;
 
   if (!userId) {
@@ -21,6 +22,6 @@ router.post("/", async (req, res) => {
   } catch (err) {
     return res.status(500).json({ error: "Failed to update token" });
   }
-});
+}));
 
 module.exports = router;

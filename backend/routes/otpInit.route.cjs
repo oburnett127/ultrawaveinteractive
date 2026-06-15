@@ -3,10 +3,11 @@ const express = require("express");
 const router = express.Router();
 const { getRedis } = require("../lib/redis.cjs");
 const crypto = require("crypto");
+const asyncHandler = require("../lib/asyncHandler.cjs");
 
 const NONCE_TTL_SECONDS = 120;
 
-router.post("/", async (req, res) => {
+router.post("/", asyncHandler(async (req, res) => {
   try {
     const redis = await getRedis();
 
@@ -38,6 +39,6 @@ router.post("/", async (req, res) => {
     logger.error("[otp/init] error:", err.message, err.stack);
     res.status(500).json({ error: "Server error" });
   }
-});
+}));
 
 module.exports = router;

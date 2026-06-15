@@ -2,8 +2,9 @@ const express = require("express");
 const router = express.Router();
 
 const { getRedis } = require("../lib/redis.cjs");
+const asyncHandler = require("../lib/asyncHandler.cjs");
 
-router.get("/", async (req, res) => {
+router.get("/", asyncHandler(async (req, res) => {
   try {
     const redis = await getRedis();
     const sessionId = req.cookies.otp_session;
@@ -48,6 +49,6 @@ router.get("/", async (req, res) => {
       error: "Server error.",
     });
   }
-});
+}));
 
 module.exports = router;

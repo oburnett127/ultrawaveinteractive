@@ -3,13 +3,14 @@ const express = require("express");
 const prisma = require("../lib/prisma.cjs");
 const router = express.Router();
 const logger = require("../lib/logger.cjs");
+const asyncHandler = require("../lib/asyncHandler.cjs");
 
 /**
  * GET /api/blog/:slug
  * Safely fetch a single blog post by slug.
  * Sanitized + validated + production-safe.
  */
-router.get("/:slug", async (req, res) => {
+router.get("/:slug", asyncHandler(async (req, res) => {
   try {
     let slug = req.params?.slug || "";
 
@@ -70,6 +71,6 @@ router.get("/:slug", async (req, res) => {
       message: process.env.NODE_ENV === "development" ? err.message : undefined,
     });
   }
-});
+}));
 
 module.exports = router;

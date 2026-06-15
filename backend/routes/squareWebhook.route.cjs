@@ -6,6 +6,7 @@ const router = express.Router();
 
 const prisma = require("../lib/prisma.cjs");
 const logger = require("../lib/logger.cjs");
+const asyncHandler = require("../lib/asyncHandler.cjs");
 
 const { getRedis } = require("../lib/redis.cjs");
 const { sendReceiptEmail } = require("../lib/sendReceiptEmail.cjs");
@@ -27,7 +28,7 @@ const { sendReceiptEmail } = require("../lib/sendReceiptEmail.cjs");
 global.__ACTIVE_WEBHOOKS__ =
   global.__ACTIVE_WEBHOOKS__ || 0;
 
-router.post("/", async (req, res) => {
+router.post("/", asyncHandler(async (req, res) => {
   // --------------------------------------------------
   // 🛑 Graceful shutdown protection
   // --------------------------------------------------
@@ -281,8 +282,12 @@ router.post("/", async (req, res) => {
             amountCents: dbPayment.amount,
             paymentId: squarePaymentId,
             customerName: dbPayment.user.name,
-            cardLast4: dbPayment.cardLast4,
-            cardBrand: dbPayment.cardBrand
+            cardLast4:
+              payment?.card_details?.card?.last_4 ??
+              null,
+            cardBrand:
+              payment?.card_details?.card?.card_brand ??
+              null,
           });
 
           await prisma.payment.update({
@@ -367,6 +372,6 @@ router.post("/", async (req, res) => {
       global.__ACTIVE_WEBHOOKS__ - 1
     );
   }
-});
+}));
 
 module.exports = router;

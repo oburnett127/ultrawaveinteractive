@@ -5,6 +5,7 @@ const prisma = require("../lib/prisma.cjs");
 const verifyRecaptchaToken = require("../lib/verifyRecaptchaToken.cjs");
 const { requireAuth } = require("../guards/requireOtpVerified.cjs");
 const logger = require("../lib/logger.cjs");
+const asyncHandler = require("../lib/asyncHandler.cjs");
 
 // --- Sanitizers (only light sanitization allowed here) ---
 const {
@@ -29,10 +30,7 @@ const router = express.Router();
 // ---------------------------------------------
 // POST /api/auth/change-password
 // ---------------------------------------------
-router.post(
-  "/",
-  requireAuth,
-  async (req, res) => {
+router.post("/", requireAuth, asyncHandler(async (req, res) => {
     try {
       const userId = req.user?.id;
 
@@ -210,6 +208,6 @@ router.post(
       });
     }
   }
-);
+));
 
 module.exports = router;

@@ -2,6 +2,7 @@ const express = require("express");
 const prisma = require("../lib/prisma.cjs");
 const { getRedis } = require("../lib/redis.cjs"); // ✅ singleton import
 const logger = require("../lib/logger.cjs");
+const asyncHandler = require("../lib/asyncHandler.cjs");
 
 const router = express.Router();
 
@@ -27,7 +28,7 @@ async function withTimeout(promise, ms, label) {
 }
 
 // --- GET /api/health ---
-router.get("/health", async (req, res) => {
+router.get("/health", asyncHandler(async (req, res) => {
   const start = Date.now();
 
   let redisStatus = "unknown";
@@ -109,6 +110,6 @@ router.get("/health", async (req, res) => {
       timestamp: new Date().toISOString(),
     });
   }
-});
+}));
 
 module.exports = router;

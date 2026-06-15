@@ -10,6 +10,7 @@ const logger = require("../lib/logger.cjs");
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const { safeUser, clean } = require("../lib/safeLog.cjs");
+const asyncHandler = require("../lib/asyncHandler.cjs");
 
 const router = express.Router();
 
@@ -17,7 +18,7 @@ const OTP_SESSION_TTL_SECONDS = 10 * 60;
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCKOUT_MINUTES = 15;
 
-router.post("/", async (req, res) => {
+router.post("/", asyncHandler(async (req, res) => {
   try {
     const email = String(req.body.email || "")
       .trim()
@@ -196,6 +197,6 @@ router.post("/", async (req, res) => {
       message: "Unable to login right now.",
     });
   }
-});
+}));
 
 module.exports = router;

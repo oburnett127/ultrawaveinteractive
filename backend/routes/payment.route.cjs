@@ -7,6 +7,7 @@ const { requireAuth } = require('../guards/requireOtpVerified.cjs');
 const { randomUUID } = require("crypto");
 const verifyRecaptchaToken = require("../lib/verifyRecaptchaToken.cjs");
 const logger = require("../lib/logger.cjs");
+const asyncHandler = require("../lib/asyncHandler.cjs");
 
 const { SquareClient } = require("square");
 
@@ -14,7 +15,7 @@ const squareClient = new SquareClient({
   token: process.env.SQUARE_ACCESS_TOKEN,
 });
 
-router.post("/", requireAuth, async (req, res) => {
+router.post("/", requireAuth, asyncHandler(async (req, res) => {
   try {
     const { sourceId, amount } = req.body;
 
@@ -110,6 +111,6 @@ router.post("/", requireAuth, async (req, res) => {
       error: "Payment failed",
     });
   }
-});
+}));
 
 module.exports = router;

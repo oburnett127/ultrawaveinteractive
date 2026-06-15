@@ -9,6 +9,7 @@ const http = require("http");
 const app = require("./app.cjs");
 const { disconnectRedisClient } = require("./lib/redisClient.cjs");
 const logger = require("./lib/logger.cjs");
+const prisma = require("./lib/prisma.cjs");
 
 const PORT = Number(process.env.PORT) || 8080;
 
@@ -24,6 +25,15 @@ server.listen(PORT, () => {
   logger.info(`✅ Backend API server running on port ${PORT}`);
 });
 
+server.on("error", (err) => {
+  logger.error("Server startup error", {
+    error: err.message,
+    stack: err.stack
+  });
+
+  process.exit(1);
+});
+
 // --------------------------------------------------
 // Graceful shutdown
 // --------------------------------------------------
@@ -31,12 +41,16 @@ async function shutdown(signal) {
   if (shuttingDown) return;
   shuttingDown = true;
 
+  global.__SHUTTING_DOWN__ = true;
   logger.info(`🛑 ${signal} received. Draining connections...`);
 
   // Stop accepting new connections
   server.close(async (err) => {
     if (err) {
-      logger.error("❌ Error closing server", err.message, err.stack);
+      logger.error("❌ Error closing server", {
+        error: err.message,
+        stack: err.stack
+      });
       process.exit(1);
     }
 
@@ -47,16 +61,31 @@ async function shutdown(signal) {
       }
 
       try {
+        await prisma.$disconnect();
+      } catch (err) {
+        logger.error("[Prisma shutdown error]", {
+          error: err.message,
+          stack: err.stack
+        });
+      }
+
+      try {
         await disconnectRedisClient();
       } catch (err) {
-        logger.error("[Redis shutdown error]", err.message, err.stack);
+        logger.error("[Redis shutdown error]", {
+          error: err.message,
+          stack: err.stack
+        });
       }
-      
+    
       logger.info("✅ Shutdown complete");
       process.exit(0);
       
     } catch (err) {
-      logger.error("❌ Shutdown error", err.message, err.stack);
+      logger.error("❌ Shutdown error", {
+        error: err.message,
+        stack: err.stack
+      });
       process.exit(1);
     }
   });
@@ -74,15 +103,25 @@ async function shutdown(signal) {
 process.on("SIGTERM", shutdown);
 process.on("SIGINT", shutdown);
 
-// ❗ These should NOT call shutdown directly
-process.on("uncaughtException", (err) => {
-  logger.error("❌ Uncaught exception", err.message, err.stack);
-  shutdown("uncaughtException");
+// Unhandled Promise Rejections
+process.on("unhandledRejection", (reason) => {
+  logger.error("Unhandled Rejection", {
+    reason: reason?.message || reason,
+    stack: reason?.stack
+  });
+
+  shutdown("UNHANDLED_REJECTION");
 });
 
-process.on("unhandledRejection", (err) => {
-  logger.error("❌ Unhandled rejection", err.message, err.stack);
-  shutdown("unhandledRejection");
+// Uncaught Exceptions (crashes)
+process.on("uncaughtException", (err) => {
+  logger.error("Uncaught Exception", {
+    error: err.message,
+    stack: err.stack
+  });
+
+  // Optional but recommended in production:
+  process.exit(1);
 });
 
 // --------------------------------------------------
@@ -91,5 +130,7 @@ process.on("unhandledRejection", (err) => {
 module.exports = {
   server,
   incrementWebhook: () => activeWebhooks++,
-  decrementWebhook: () => activeWebhooks--,
+  decrementWebhook: () => {
+    activeWebhooks = Math.max(0, activeWebhooks - 1);
+  },
 };

@@ -8,6 +8,7 @@ const { sanitizeBlogTitle, sanitizeMarkdownContent } = require("../lib/sanitizer
 const logger = require("../lib/logger.cjs");
 const verifyRecaptchaToken = require("../lib/verifyRecaptchaToken.cjs");
 const { hash } = require('../lib/safeLog.cjs');
+const asyncHandler = require("../lib/asyncHandler.cjs");
 
 // Markdown → HTML converter
 let marked;
@@ -38,7 +39,7 @@ router.use(express.json({ limit: "2mb" }));
 // POST /api/blog/create
 // Admin-only
 // -----------------------------------------
-router.post("/", requireAuth, async (req, res) => {
+router.post("/", requireAuth, asyncHandler(async (req, res) => {
   try {
     // -------------------------------------
     // 1) Auth check
@@ -198,6 +199,6 @@ router.post("/", requireAuth, async (req, res) => {
       message: process.env.NODE_ENV === "development" ? error.message : undefined,
     });
   }
-});
+}));
 
 module.exports = router;

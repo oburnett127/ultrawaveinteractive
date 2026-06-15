@@ -2,6 +2,7 @@ const express = require("express");
 const prisma = require("../lib/prisma.cjs");
 const { getRedis } = require("../lib/redis.cjs"); // adjust path
 const logger = require("../lib/logger.cjs");
+const asyncHandler = require("../lib/asyncHandler.cjs");
 
 const router = express.Router();
 
@@ -15,7 +16,7 @@ const router = express.Router();
 // });
 
 // --- GET /api/blog/list ---
-router.get("/list", async (req, res) => {
+router.get("/list", asyncHandler(async (req, res) => {
   const start = Date.now();
 
   const limit = Math.min(parseInt(req.query.limit, 10) || 10, 50);
@@ -67,6 +68,6 @@ router.get("/list", async (req, res) => {
     logger.error("[BlogList] error:", err.message, err.stack);
     res.status(500).json({ error: "Failed to load blog posts." });
   }
-});
+}));
 
 module.exports = router;

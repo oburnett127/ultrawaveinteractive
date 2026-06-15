@@ -1,9 +1,10 @@
 const express = require("express");
 const getUserFromToken = require("../guards/requireOtpVerified.cjs");
+const asyncHandler = require("../lib/asyncHandler.cjs");
 
 const router = express.Router();
 
-router.get("/", async (req, res) => {
+router.get("/", asyncHandler(async (req, res) => {
   try {
     const decoded = getUserFromToken(req);
 
@@ -26,6 +27,6 @@ router.get("/", async (req, res) => {
       authenticated: false,
     });
   }
-});
+}));
 
 module.exports = router;

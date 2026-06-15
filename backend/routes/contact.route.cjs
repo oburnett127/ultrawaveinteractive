@@ -4,6 +4,7 @@ const sendContactEmail = require("../lib/sendContactEmail.cjs");
 const { sanitizeBasicText } = require("../lib/sanitizers.cjs");
 const { sanitizeContactMessage } = require("../lib/sanitizers.cjs");
 const logger = require("../lib/logger.cjs");
+const asyncHandler = require("../lib/asyncHandler.cjs");
 
 const router = express.Router();
 
@@ -22,7 +23,7 @@ const router = express.Router();
 router.use(express.json({ limit: "100kb" })); // 100KB is more than enough for contact forms
 
 // --- POST /api/contact ---
-router.post("/", async (req, res) => {
+router.post("/", asyncHandler(async (req, res) => {
   const startTime = Date.now();
   try {
     const { name, email, phone, message, recaptchaToken } = req.body || {};
@@ -105,6 +106,6 @@ router.post("/", async (req, res) => {
       message: process.env.NODE_ENV === "development" ? err.message : undefined,
     });
   }
-});
+}));
 
 module.exports = router;

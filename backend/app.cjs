@@ -31,6 +31,7 @@ const authLogoutRoute = require("./routes/authLogout.route.cjs");
 const authMeRoute = require("./routes/authMe.route.cjs");
 const otpResendRoute = require("./routes/resendOtp.route.cjs");
 const otpInitRoute = require("./routes/otpInit.route.cjs");
+const slowRequestLogger = require("./middleware/slowRequestLogger.cjs");
 
 const app = express();
 const isProd = process.env.NODE_ENV === "production";
@@ -258,7 +259,7 @@ app.get("/ready", async (req, res) => {
 // Square webhook
 // --------------------------------------------------
 app.use(
-  "/api/square/webhook",
+  "/api/webhooks/square",
   bodyParser.raw({ type: "*/*" }),
   squareWebhookRoute
 );
@@ -336,6 +337,8 @@ const metrics = {
 
 const aiCostLimiter = makeAiCostLimiter({ getRedis, isProd });
 
+app.use(slowRequestLogger);
+
 // --------------------------------------------------
 // 🚏 Routes (scoped + safe)
 // --------------------------------------------------
@@ -377,5 +380,20 @@ app.use("/api/auth/logout", rateLimit("logout"), authLogoutRoute);
 app.use("/api/auth/me", rateLimit("authMe"), authMeRoute);
 
 app.use("/api/otp/init", rateLimit("otpInit"), otpInitRoute);
+
+// LAST middleware
+app.use((err, req, res, next) => {
+  logger.error("Unhandled Express error", {
+    error: err.message,
+    stack: err.stack,
+    path: req.originalUrl,
+    method: req.method,
+    ip: req.ip
+  });
+
+  res.status(err.status || 500).json({
+    error: "Internal Server Error"
+  });
+});
 
 module.exports = app;

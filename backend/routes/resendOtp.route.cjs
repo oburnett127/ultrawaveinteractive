@@ -2,8 +2,9 @@ const express = require("express");
 const router = express.Router();
 const { getRedis } = require("../lib/redis.cjs");
 const { generateOtp, hashOtp } = require("../lib/otp.cjs");
+const asyncHandler = require("../lib/asyncHandler.cjs");
 
-router.post("/resend-otp", async (req, res) => {
+router.post("/resend-otp", asyncHandler(async (req, res) => {
   try {
     const preAuthSid = req.cookies.otp_session;
     if (!preAuthSid) {
@@ -36,6 +37,6 @@ router.post("/resend-otp", async (req, res) => {
     logger.error(err.message, err.stack);
     res.status(500).json({ error: "Server error." });
   }
-});
+}));
 
 module.exports = router;

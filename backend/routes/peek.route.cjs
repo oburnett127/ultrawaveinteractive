@@ -2,10 +2,11 @@ const express = require('express');
 const requireOtpVerified = require("../guards/requireOtpVerified.cjs");
 const { getRedis } = require("../lib/redis.cjs");
 const logger = require("../lib/logger.cjs");
+const asyncHandler = require("../lib/asyncHandler.cjs");
 
 const router = express.Router();
 
-router.get("/", requireOtpVerified, async (req, res) => {
+router.get("/", requireOtpVerified, asyncHandler(async (req, res) => {
   // Disable in production
   if (process.env.NODE_ENV === "production") {
     return res.status(404).json({ error: "Not found" });
@@ -40,6 +41,6 @@ router.get("/", requireOtpVerified, async (req, res) => {
     logger.error("[otp/peek] error:", e.message, e.stack);
     return res.status(500).json({ error: "peek failed" });
   }
-});
+}));
 
 module.exports = router;

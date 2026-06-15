@@ -7,12 +7,13 @@ const { hash, normalizeIp, getClientIp, getUserAgent } = require("../utils/secur
 const logger = require("../lib/logger.cjs");
 const jwt = require("jsonwebtoken");
 const verifyRecaptchaToken = require("../lib/verifyRecaptchaToken.cjs");
+const asyncHandler = require("../lib/asyncHandler.cjs");
 
 const OTP_SESSION_TTL_SECONDS = 10 * 60;
 const AUTH_SESSION_TTL_SECONDS = 7 * 24 * 60 * 60;
 const MAX_OTP_ATTEMPTS = 5;
 
-router.post("/", async (req, res) => {
+router.post("/", asyncHandler(async (req, res) => {
   try {
     const recaptchaToken = req.body.recaptchaToken;
 
@@ -138,6 +139,6 @@ router.post("/", async (req, res) => {
       error: "Failed to verify OTP.",
     });
   }
-});
+}));
 
 module.exports = router;

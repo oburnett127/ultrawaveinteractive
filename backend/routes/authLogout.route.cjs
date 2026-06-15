@@ -2,6 +2,7 @@
 
 const express = require("express");
 const { getRedis } = require("../lib/redis.cjs");
+const asyncHandler = require("../lib/asyncHandler.cjs");
 
 const router = express.Router();
 
@@ -16,7 +17,7 @@ function getAuthCookieOptions() {
   };
 }
 
-router.post("/", async (req, res) => {
+router.post("/", asyncHandler(async (req, res) => {
   const sessionId = req.cookies?.otp_session;
 
   try {
@@ -36,6 +37,6 @@ router.post("/", async (req, res) => {
     ok: true,
     message: "Logged out successfully.",
   });
-});
+}));
 
 module.exports = router;

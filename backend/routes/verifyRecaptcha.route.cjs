@@ -2,6 +2,7 @@
 // const { getRedis } = require("../lib/redis.cjs");
 // const router = express.Router();
 // const logger = require("../lib/logger.cjs");
+//const asyncHandler = require("../lib/asyncHandler.cjs");
 
 // // --- Utility: consistent JSON response ---
 // function respond(res, status, body) {
@@ -44,7 +45,7 @@
 // }
 
 // // --- Main Route ---
-// router.post("/verify-recaptcha", async (req, res) => {
+// router.post("/verify-recaptcha", asyncHandler(async (req, res) => {
   
 //   const start = Date.now();
 
@@ -97,6 +98,6 @@
 //         process.env.NODE_ENV === "development" ? err.message : undefined,
 //     });
 //   }
-// });
+// }));
 
 // module.exports = router;

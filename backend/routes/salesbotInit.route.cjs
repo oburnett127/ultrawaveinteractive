@@ -4,8 +4,9 @@ const crypto = require("crypto");
 const verifyPuzzle = require('../lib/verifyPuzzle.cjs');
 const { getRedis } = require("../lib/redis.cjs");
 const logger = require("../lib/logger.cjs");
+const asyncHandler = require("../lib/asyncHandler.cjs");
 
-router.post("/", async (req, res) => {
+router.post("/", asyncHandler(async (req, res) => {
   try {
     const sessionId = req.get("X-Salesbot-Session");
     const { nonce } = req.body;
@@ -30,6 +31,6 @@ router.post("/", async (req, res) => {
     logger.error("[Salesbot Init] error:", err.message, err.stack);
     res.status(500).json({ error: "Server error" });
   }
-});
+}));
 
 module.exports = router;

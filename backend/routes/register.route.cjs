@@ -5,6 +5,7 @@ const prisma = require("../lib/prisma.cjs");
 const verifyRecaptchaToken = require("../lib/verifyRecaptchaToken.cjs");
 const { sanitizeEmail, sanitizeBasicText } = require("../lib/sanitizers.cjs");
 const logger = require("../lib/logger.cjs");
+const asyncHandler = require("../lib/asyncHandler.cjs");
 
 const router = express.Router();
 
@@ -24,7 +25,7 @@ function validatePassword(password) {
 // ---------------------------------------------
 // POST /api/register
 // ---------------------------------------------
-router.post("/", async (req, res) => {
+router.post("/", asyncHandler(async (req, res) => {
   const start = Date.now();
 
   try {
@@ -124,6 +125,6 @@ router.post("/", async (req, res) => {
       timestamp: new Date().toISOString(),
     });
   }
-});
+}));
 
 module.exports = router;

@@ -3,12 +3,13 @@ const router = express.Router();
 const crypto = require("crypto");
 const { getRedis } = require("../lib/redis.cjs"); // adjust path
 const { hash, normalizeIp, getClientIp, getUserAgent } = require("../utils/security.cjs");
+const asyncHandler = require("../lib/asyncHandler.cjs");
 
 const OTP_TTL_SECONDS = 600;
 const NONCE_TTL_SECONDS = 120;
 const logger = require("../lib/logger.cjs");
 
-router.post("/", async (req, res) => {
+router.post("/", asyncHandler(async (req, res) => {
   try {
     const redis = await getRedis();
 
@@ -116,6 +117,6 @@ router.post("/", async (req, res) => {
       error: "Failed to start OTP session.",
     });
   }
-});
+}));
 
 module.exports = router;

@@ -8,6 +8,7 @@ const {
   sanitizeSalesbotMessage,
 } = require("../lib/sanitizers.cjs");
 const logger = require("../lib/logger.cjs");
+const asyncHandler = require("../lib/asyncHandler.cjs");
 
 const router = express.Router();
 
@@ -29,7 +30,7 @@ const SECRET_TOKEN = process.env.LEADS_API_TOKEN;
 router.use(express.json({ limit: "100kb" }));
 
 // --- POST /api/leads ---
-router.post("/", async (req, res) => {
+router.post("/", asyncHandler(async (req, res) => {
   const startTime = Date.now();
 
   try {
@@ -155,6 +156,6 @@ router.post("/", async (req, res) => {
       error: process.env.NODE_ENV === "development" ? err.message : undefined,
     });
   }
-});
+}));
 
 module.exports = router;

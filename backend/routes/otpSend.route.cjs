@@ -11,12 +11,13 @@ const OTP_SESSION_TTL_SECONDS = 10 * 60;
 const OTP_CODE_TTL_SECONDS = 5 * 60;
 const RESEND_COOLDOWN_SECONDS = 30;
 const { sendOtpEmail } = require("../lib/sendOtpEmail.cjs");
+const asyncHandler = require("../lib/asyncHandler.cjs");
 
 function generateOtp() {
   return Math.floor(100000 + Math.random() * 900000).toString();
 }
 
-router.post("/", async (req, res) => {
+router.post("/", asyncHandler(async (req, res) => {
   try {
     const redis = await getRedis();
 
@@ -127,6 +128,6 @@ router.post("/", async (req, res) => {
     logger.error("[otp/send] error:", err.message, err.stack);
     return res.status(500).json({ error: "Failed to send OTP." });
   }
-});
+}));
 
 module.exports = router;
