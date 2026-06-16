@@ -5,6 +5,7 @@ const { sanitizeBasicText } = require("../lib/sanitizers.cjs");
 const { sanitizeContactMessage } = require("../lib/sanitizers.cjs");
 const logger = require("../lib/logger.cjs");
 const asyncHandler = require("../lib/asyncHandler.cjs");
+const verifyRecaptchaToken = require("../lib/verifyRecaptchaToken.cjs");
 
 const router = express.Router();
 
@@ -59,12 +60,12 @@ router.post("/", asyncHandler(async (req, res) => {
       return res.status(400).json({ ok: false, error: "Missing reCAPTCHA token." });
     }
 
-    const recaptchaResult = await verifyRecaptchaToken(safeRecaptchaToken, "register");
+    const recaptchaResult = await verifyRecaptchaToken(safeRecaptchaToken, "contact_form");
 
     if (!recaptchaResult.success) {
       return res.status(400).json({
         ok: false,
-        error: `Failed reCAPTCHA verification: ${recaptcha.error || "unknown"}`,
+        error: `Failed reCAPTCHA verification: ${recaptchaResult.error || "unknown"}`,
       });
     }
 
@@ -100,7 +101,7 @@ router.post("/", asyncHandler(async (req, res) => {
     });
   } catch (err) {
     logger.error("[ContactRoute] ❌ Unexpected error:", err.message, err.stack);
-
+    console.log('ContactRoute Unexpected error:', err.message, err.stack);
     return res.status(500).json({
       error: "Internal server error.",
       message: process.env.NODE_ENV === "development" ? err.message : undefined,

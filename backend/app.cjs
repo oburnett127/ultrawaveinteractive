@@ -123,10 +123,12 @@ function createSlidingLimiter({ prefix, limit, windowSeconds, keyType, failClose
   return async function (req, res, next) {
     try {
       const redis = await withRedis(req);
-
+      console.log('line 1');
       const ip = getClientIp(req);
       const sessionId = req.cookies?.otp_session;
       const email = req.body?.email?.toLowerCase();
+
+      console.log('line 2');
 
       let key;
 
@@ -146,12 +148,17 @@ function createSlidingLimiter({ prefix, limit, windowSeconds, keyType, failClose
       const now = Date.now();
       const windowStart = now - windowSeconds * 1000;
 
-      const multi = redis.multi();
+      console.log('line 3');
 
-      multi.zremrangebyscore(key, 0, windowStart);
-      multi.zcard(key);
+      const multi = redis.multi();
+      multi.zRemRangeByScore(key, 0, windowStart);
+      multi.zCard(key);
 
       const [, count] = await multi.exec();
+
+      //console.log(result);
+
+      console.log('line 4');
 
       if (count >= limit) {
         return res.status(429).json({
@@ -160,14 +167,28 @@ function createSlidingLimiter({ prefix, limit, windowSeconds, keyType, failClose
         });
       }
 
+      console.log('line 5');
+
       const multi2 = redis.multi();
-      multi2.zadd(key, now, `${now}-${Math.random()}`);
+
+      multi2.zAdd(key, [
+        {
+          score: now,
+          value: `${now}-${Math.random()}`
+        }
+      ]);
+
       multi2.expire(key, jitterTTL(windowSeconds));
+
       await multi2.exec();
+
+      console.log('line 6');
 
       next();
     } catch (err) {
       logger.error("Limiter error", err.message, err.stack);
+      console.error("Limiter error:", err);
+
 
       if (failClosed) {
         return res.status(503).json({ error: "limiter_failure" });
@@ -337,7 +358,7 @@ const metrics = {
 
 const aiCostLimiter = makeAiCostLimiter({ getRedis, isProd });
 
-app.use(slowRequestLogger);
+//app.use(slowRequestLogger);
 
 // --------------------------------------------------
 // 🚏 Routes (scoped + safe)

@@ -10,7 +10,7 @@
   },
   "scripts": {
     "dev": "node server.cjs",
-    "start": "node backend/server.cjs",
+    "start": "node server.cjs",
     "lint": "eslint . --ext .js,.cjs",
     "prisma:generate": "prisma generate --schema=backend/prisma/schema.prisma",
     "prisma:migrate": "prisma migrate deploy --schema=backend/prisma/schema.prisma"
