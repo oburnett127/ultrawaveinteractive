@@ -6,7 +6,13 @@ let redisClient;
 let heartbeatInterval;
 
 async function createRedisClient() {
-  if (redisClient) return redisClient;
+  if (redisClient?.isReady) {
+    return redisClient;
+  }
+
+  if (redisClient && !redisClient.isOpen) {
+    redisClient = null;
+  }
 
   const url =
     process.env.REDIS_URL ||
@@ -16,46 +22,23 @@ async function createRedisClient() {
 
   const isTLS = url.startsWith("rediss://");
 
-  // logger.info(
-  //   `[Redis] Initializing → ${url} (TLS: ${isTLS ? "enabled" : "disabled"})`
-  // );
-
   redisClient = createClient({
     url,
     socket: {
-      tls: isTLS ? true : false,
+      tls: isTLS,
       rejectUnauthorized: false,
-      reconnectStrategy: (retries) => {
-        const delay = Math.min(retries * 200, 5000);
-        //logger.info(`[Redis 🔄] Reconnect attempt #${retries} in ${delay}ms`);
-        return delay;
-      },
+      reconnectStrategy: (retries) => Math.min(retries * 200, 5000),
     },
   });
 
-  redisClient.on("connect", () => logger.info("[Redis 🔌] Connecting..."));
-  redisClient.on("ready", () => logger.info("[Redis ✅] Ready"));
-  redisClient.on("end", () => logger.warn("[Redis ⛔] Connection closed"));
-  redisClient.on("reconnecting", () => logger.info("[Redis 🔄] Reconnecting..."));
-  redisClient.on("error", (err) => logger.error("[Redis ❌ Error]", err.message, err.stack));
+  redisClient.on("error", (err) => {
+    logger.error("[Redis error]", {
+      error: err.message,
+      stack: err.stack,
+    });
+  });
 
-  try {
-    await redisClient.connect();
-    logger.info("[Redis ✅] Connected successfully");
-  } catch (err) {
-    logger.error("[Redis ❌] Initial connection failed:", err.message, err.stack);
-  }
-
-  if (!heartbeatInterval) {
-    heartbeatInterval = setInterval(async () => {
-      if (!redisClient?.isOpen) return;
-      try {
-        await redisClient.ping();
-      } catch (err) {
-        //logger.warn("[Redis ⚠️] Heartbeat failed:", err.message);
-      }
-    }, 30_000);
-  }
+  await redisClient.connect();
 
   return redisClient;
 }

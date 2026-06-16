@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Script from "next/script";
-import styles from "../app/register/register.module.css";
+import styles from "@/components/RegisterForm.module.css";
 
 export default function RegisterForm() {
   const SITE_KEY = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
@@ -122,7 +122,7 @@ export default function RegisterForm() {
           src={`https://www.google.com/recaptcha/api.js?render=${SITE_KEY}`}
           strategy="afterInteractive"
         />
-      <div className={styles.register-styling}>
+      <div className={styles.registerStyling}>
 
         <h1>Create Account</h1>
 

@@ -1,7 +1,6 @@
 // app/blog/page.jsx
 import Link from "next/link";
 import "./blogList.css";
-import logger from"./lib/logger.cjs";
 
 // ---------------------------------------------
 // ISR: revalidate blog list every 60 seconds
@@ -30,9 +29,7 @@ export default async function BlogListPage() {
   let posts = [];
   let error = null;
 
-  if (!backendUrl) {
-    logger.warn("⚠️ Backend URL missing — rendering empty blog list");
-  } else {
+  if(backendUrl) {
     try {
       const res = await fetch('api/blog/list', {
         credentials: "include",
@@ -46,7 +43,6 @@ export default async function BlogListPage() {
         throw new Error(`HTTP ${res.status}`);
       }
     } catch (err) {
-      //logger.error("❌ Blog list fetch failed (build-safe):", err);
       // DO NOT throw — allow ISR to recover later
     }
   }

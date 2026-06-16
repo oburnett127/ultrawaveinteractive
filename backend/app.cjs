@@ -186,15 +186,19 @@ function createSlidingLimiter({ prefix, limit, windowSeconds, keyType, failClose
 
       next();
     } catch (err) {
-      logger.error("Limiter error", err.message, err.stack);
-      console.error("Limiter error:", err);
-
+      logger.error("Limiter error", {
+        error: err.message,
+        stack: err.stack,
+      });
 
       if (failClosed) {
-        return res.status(503).json({ error: "limiter_failure" });
+        return res.status(503).json({
+          error: "limiter_unavailable",
+          message: "Please try again in a moment.",
+        });
       }
 
-      next(); // fail open
+      return next();
     }
   };
 }

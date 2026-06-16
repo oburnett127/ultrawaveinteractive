@@ -20,4 +20,4 @@ const nextConfig = {
   },
 };
 
-module.exports = { nextConfig, withBundleAnalyzer }
+module.exports = withBundleAnalyzer(nextConfig);

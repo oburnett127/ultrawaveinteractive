@@ -30,6 +30,7 @@
   width: 100%; /* Full width */
   box-sizing: border-box;
   background-color: #ffffff; /* White background */
+  color: black;
   transition: border-color 0.3s ease, box-shadow 0.3s ease;
 }
 
@@ -120,7 +121,7 @@
   width: 100%;
   background: whtie;
   border: 2px solid #333;
-  color: #fff;
+  color: black;
   border-radius: 6px;
   padding: 12px;
   font-size: 1rem;

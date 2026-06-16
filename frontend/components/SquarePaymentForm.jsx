@@ -184,6 +184,10 @@ export default function SquarePaymentForm() {
         src={`https://www.google.com/recaptcha/api.js?render=${SITE_KEY}`}
         strategy="afterInteractive"
       />
+      <Script
+            src="https://web.squarecdn.com/v1/square.js"
+            strategy="afterInteractive"
+      />
       <main id="main-content">
         <div className="displayFlex">
           <Image

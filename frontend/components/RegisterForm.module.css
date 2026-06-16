@@ -1,10 +1,10 @@
-.register-styling {
+.registerStyling {
   max-width: 400px;
   margin: 0 auto;
   padding: 16px;       /* Or use rem: padding: 1rem; */
 }
 
-.register-styling input {
+.registerStyling input {
   width: 100%;
   padding: 0.5rem;
   margin-top: 4px;
@@ -13,7 +13,7 @@
   border-radius: 4px;
 }
 
-.register-styling button {
+.registerStyling button {
   width: 100%;
   padding: 0.6rem;
   background: #2b6cb0;
@@ -23,7 +23,7 @@
   cursor: pointer;
 }
 
-.register-styling button[disabled] {
+.registerStyling button[disabled] {
   opacity: 0.7;
   cursor: not-allowed;
 }
