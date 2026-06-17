@@ -123,12 +123,9 @@ function createSlidingLimiter({ prefix, limit, windowSeconds, keyType, failClose
   return async function (req, res, next) {
     try {
       const redis = await withRedis(req);
-      console.log('line 1');
       const ip = getClientIp(req);
       const sessionId = req.cookies?.otp_session;
       const email = req.body?.email?.toLowerCase();
-
-      console.log('line 2');
 
       let key;
 
@@ -148,8 +145,6 @@ function createSlidingLimiter({ prefix, limit, windowSeconds, keyType, failClose
       const now = Date.now();
       const windowStart = now - windowSeconds * 1000;
 
-      console.log('line 3');
-
       const multi = redis.multi();
       multi.zRemRangeByScore(key, 0, windowStart);
       multi.zCard(key);
@@ -158,16 +153,12 @@ function createSlidingLimiter({ prefix, limit, windowSeconds, keyType, failClose
 
       //console.log(result);
 
-      console.log('line 4');
-
       if (count >= limit) {
         return res.status(429).json({
           error: "rate_limit_exceeded",
           message: "Too many requests. Please try again later.",
         });
       }
-
-      console.log('line 5');
 
       const multi2 = redis.multi();
 
@@ -181,8 +172,6 @@ function createSlidingLimiter({ prefix, limit, windowSeconds, keyType, failClose
       multi2.expire(key, jitterTTL(windowSeconds));
 
       await multi2.exec();
-
-      console.log('line 6');
 
       next();
     } catch (err) {

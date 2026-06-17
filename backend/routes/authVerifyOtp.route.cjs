@@ -23,7 +23,7 @@ router.post("/", asyncHandler(async (req, res) => {
       return res.status(400).json({ ok: false, error: "Missing reCAPTCHA token." });
     }
 
-    const recaptcha = await verifyRecaptchaToken(safeRecaptchaToken, "register");
+    const recaptcha = await verifyRecaptchaToken(safeRecaptchaToken, "otp");
 
     if (!recaptcha.success) {
       return res.status(400).json({

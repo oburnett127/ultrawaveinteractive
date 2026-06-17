@@ -1,16 +1,19 @@
 const express = require("express");
 const prisma = require("../lib/prisma.cjs");
 const { comparePassword } = require("../lib/passwords.cjs");
-const { generateSid } = require("../lib/otp.cjs");
 const { getRedis } = require("../lib/redis.cjs");
 const { setPreAuthCookie } = require("../lib/authCookies.cjs");
-const { hash, getClientIp, normalizeIp, getUserAgent } = require("../utils/security.cjs");
+const {
+  hash,
+  getClientIp,
+  normalizeIp,
+  getUserAgent,
+} = require("../utils/security.cjs");
 const verifyRecaptchaToken = require("../lib/verifyRecaptchaToken.cjs");
 const logger = require("../lib/logger.cjs");
-const bcrypt = require("bcrypt");
-const jwt = require("jsonwebtoken");
-const { safeUser, clean } = require("../lib/safeLog.cjs");
+const { safeUser } = require("../lib/safeLog.cjs");
 const asyncHandler = require("../lib/asyncHandler.cjs");
+const { randomUUID } = require("crypto");
 
 const router = express.Router();
 
@@ -19,12 +22,10 @@ const MAX_FAILED_ATTEMPTS = 5;
 const LOCKOUT_MINUTES = 15;
 
 router.post("/", asyncHandler(async (req, res) => {
-  try {
-    const email = String(req.body.email || "")
-      .trim()
-      .toLowerCase();
-
+    const email = String(req.body.email || "").trim().toLowerCase();
     const password = String(req.body.password || "");
+
+  console.log('lemons');
 
     const genericError = {
       message: "Invalid email or password.",
@@ -34,12 +35,16 @@ router.post("/", asyncHandler(async (req, res) => {
       return res.status(400).json(genericError);
     }
 
+    if (email.length > 254 || password.length > 1000) {
+      return res.status(400).json(genericError);
+    }
+
+    console.log('plumbs');
+
     const recaptchaToken = req.body.recaptchaToken;
 
     const safeRecaptchaToken =
-      typeof recaptchaToken === "string"
-        ? recaptchaToken.trim()
-        : null;
+      typeof recaptchaToken === "string" ? recaptchaToken.trim() : null;
 
     if (!safeRecaptchaToken) {
       return res.status(400).json({
@@ -48,10 +53,7 @@ router.post("/", asyncHandler(async (req, res) => {
       });
     }
 
-    const recaptcha = await verifyRecaptchaToken(
-      safeRecaptchaToken,
-      "login"
-    );
+    const recaptcha = await verifyRecaptchaToken(safeRecaptchaToken, "login");
 
     if (!recaptcha.success) {
       return res.status(400).json({
@@ -60,46 +62,37 @@ router.post("/", asyncHandler(async (req, res) => {
       });
     }
 
+    console.log('mango');
+
     const user = await prisma.user.findUnique({
       where: { email },
     });
 
-    if (!user) {
+    if (!user || !user.isActive) {
       return res.status(401).json(genericError);
-    }
-
-    if (!user.isActive) {
-      return res.status(403).json({
-        message: "This account is not active.",
-      });
     }
 
     const now = new Date();
 
-    const lockoutIsActive =
-      user.lockoutUntil && user.lockoutUntil > now;
-
-    if (lockoutIsActive) {
-      return res.status(423).json({
-        message:
-          "Too many failed login attempts. Please try again later.",
-      });
+    if (user.lockoutUntil && user.lockoutUntil > now) {
+      return res.status(401).json(genericError);
     }
 
-    const lockoutExpired =
-      user.lockoutUntil && user.lockoutUntil <= now;
+
+console.log('apricots');
+
+    const lockoutExpired = user.lockoutUntil && user.lockoutUntil <= now;
 
     const currentFailedAttempts = lockoutExpired
       ? 0
       : user.failedLoginAttempts || 0;
 
-    const passwordMatches = await comparePassword(
-      password,
-      user.passwordHash
-    );
+    const passwordMatches = await comparePassword(password, user.passwordHash);
 
     if (!passwordMatches) {
       const failedAttempts = currentFailedAttempts + 1;
+
+console.log('avacado');
 
       if (failedAttempts >= MAX_FAILED_ATTEMPTS) {
         const lockoutUntil = new Date(
@@ -116,16 +109,15 @@ router.post("/", asyncHandler(async (req, res) => {
 
         logger.warn("Account locked after failed logins", {
           userId: user.id,
-          ...safeUser({
-            emailHash: user.email,
-          }),
+          ...safeUser({ emailHash: user.email }),
           failedAttempts,
           lockoutUntil,
         });
 
+        console.log('bananas');
+
         return res.status(423).json({
-          message:
-            "Too many failed login attempts. Please try again later.",
+          message: "Too many failed login attempts. Please try again later.",
         });
       }
 
@@ -137,8 +129,17 @@ router.post("/", asyncHandler(async (req, res) => {
         },
       });
 
+console.log('limes');
+
+      logger.warn("Failed login attempt", {
+        ...safeUser({ emailHash: email }),
+        ipHash: hash(normalizeIp(getClientIp(req))),
+      });
+
       return res.status(401).json(genericError);
     }
+
+console.log('pineapple');
 
     await prisma.user.update({
       where: { id: user.id },
@@ -148,9 +149,25 @@ router.post("/", asyncHandler(async (req, res) => {
       },
     });
 
+    logger.info("Password verified, OTP required", {
+      userId: user.id,
+    });
+
     const redis = await getRedis();
 
-    const preAuthSid = generateSid(24);
+console.log('cherries');
+
+    if (!redis?.isReady) {
+      logger.error("Redis unavailable during login");
+
+      return res.status(503).json({
+        message: "Authentication service temporarily unavailable.",
+      });
+    }
+
+console.log('carrots');
+
+    const preAuthSid = randomUUID();
 
     const payload = {
       userId: user.id,
@@ -172,31 +189,22 @@ router.post("/", asyncHandler(async (req, res) => {
       lastSentAt: 0,
     };
 
-    await redis.set(
-      `otpSession:${preAuthSid}`,
-      JSON.stringify(payload),
-      {
-        EX: OTP_SESSION_TTL_SECONDS,
-      }
-    );
+console.log('green beans');
+
+    await redis.set(`otpSession:${preAuthSid}`, JSON.stringify(payload), {
+      EX: OTP_SESSION_TTL_SECONDS,
+    });
 
     setPreAuthCookie(res, preAuthSid);
+
+console.log('peanuts');
 
     return res.json({
       ok: true,
       message: "Password accepted. OTP verification required.",
       requiresOtp: true,
     });
-  } catch (err) {
-    logger.error("Login error", {
-      message: err.message,
-      stack: err.stack,
-    });
-
-    return res.status(500).json({
-      message: "Unable to login right now.",
-    });
-  }
-}));
+  })
+);
 
 module.exports = router;

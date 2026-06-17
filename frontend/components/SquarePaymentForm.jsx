@@ -7,7 +7,12 @@ import Image from "next/image";
 import Script from "next/script";
 import styles from "./SquarePaymentForm.module.css";
 
+const SITE_KEY = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
+
 export default function SquarePaymentForm() {
+
+console.log('squarepaymentform rendered');
+
   const router = useRouter();
 
   const paymentsRef = useRef(null);
@@ -33,7 +38,10 @@ export default function SquarePaymentForm() {
           credentials: "include",
         });
 
+console.log('squarepaymentform after request');
+
         if (!res.ok) {
+          console.log('squarepaymentform !res.ok');
           router.replace("/signin");
           return;
         }
@@ -41,6 +49,7 @@ export default function SquarePaymentForm() {
         const data = await res.json();
         setUser(data.user);
       } catch (err) {
+        console.log('squarepaymentform catch clause');
         router.replace("/signin");
       }
     }

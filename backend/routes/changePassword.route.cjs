@@ -38,16 +38,6 @@ router.post("/", requireAuth, asyncHandler(async (req, res) => {
       const currentPassword = req.body?.currentPassword;
       const newPassword = req.body?.newPassword;
 
-      const origin = req.headers.origin;
-
-      if (
-        origin !== "https://ultrawaveinteractive.com"
-      ) {
-        return res
-          .status(403)
-          .json({ error: "Invalid origin" });
-      }
-
       // Recaptcha token must not be HTML sanitized — only trim whitespace
       const recaptchaToken =
         typeof req.body?.recaptchaToken === "string"

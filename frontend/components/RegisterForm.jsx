@@ -17,8 +17,6 @@ export default function RegisterForm() {
   const [submitting, setSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
-  const siteKey = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
-
   // ------------------------------------
   // reCAPTCHA v3 token
   // ------------------------------------
@@ -29,7 +27,7 @@ export default function RegisterForm() {
     }
 
     try {
-      return await window.grecaptcha.execute(siteKey, {
+      return await window.grecaptcha.execute(SITE_KEY, {
         action: "register",
       });
     } catch (e) {
@@ -64,7 +62,7 @@ export default function RegisterForm() {
       return;
     }
 
-    if (!siteKey) {
+    if (!SITE_KEY) {
       setErrorMsg("Site configuration missing. Please contact support.");
       return;
     }
@@ -126,7 +124,7 @@ export default function RegisterForm() {
 
         <h1>Create Account</h1>
 
-        {!siteKey && (
+        {!SITE_KEY && (
           <p className="red-text">
             Missing NEXT_PUBLIC_RECAPTCHA_SITE_KEY — reCAPTCHA will not load.
           </p>

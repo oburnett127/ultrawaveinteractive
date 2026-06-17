@@ -38,7 +38,7 @@ export default function ChangePasswordClient() {
   };
 
   const getRecaptchaToken = async () => {
-    if (!siteKey) {
+    if (!SITE_KEY) {
       setStatus({ error: "Missing reCAPTCHA site key.", success: "" });
       return null;
     }
@@ -46,7 +46,7 @@ export default function ChangePasswordClient() {
     try {
       await waitForRecaptcha();
 
-      return await window.grecaptcha.execute(siteKey, {
+      return await window.grecaptcha.execute(SITE_KEY, {
         action: "change_password",
       });
     } catch (err) {
