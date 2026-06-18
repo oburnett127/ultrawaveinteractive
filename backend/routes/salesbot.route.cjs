@@ -901,6 +901,7 @@ router.post("/", asyncHandler(async (req, res) => {
     const sessionHeader = req.get("X-Salesbot-Session");
 
     if (!token) {
+      console.log('missing X-Salesbot-Token');
       return res.status(403).json({ error: "missing token" });
     }
 
@@ -918,11 +919,13 @@ router.post("/", asyncHandler(async (req, res) => {
     const storedSession = await redis.get(`salesbotToken:${token}`);
 
     if (!storedSession) {
+      console.log('!storedSession');
       return res.status(403).json({ error: "invalid token" });
     }
 
     // prevent token reuse across sessions
     if (storedSession !== sessionHeader) {
+      console.log('storedSession !== sessionHeader');
       return res.status(403).json({ error: "session mismatch" });
     }
 
@@ -976,6 +979,7 @@ router.post("/", asyncHandler(async (req, res) => {
     // -----------------------------
     if (!session || typeof session !== "object") {
       session = {};
+      session.budgetTimelineNotSent = true;
     }
 
     if (!Array.isArray(session.messages)) {
@@ -998,6 +1002,10 @@ router.post("/", asyncHandler(async (req, res) => {
       session.startedAt = Date.now();
     }
 
+    if(!session.budgetTimelineNotSent) {
+      session.budgetTimelineNotSent = true;
+    }
+
     // -----------------------------
     // Conversation timeout
     // -----------------------------
@@ -1012,7 +1020,7 @@ router.post("/", asyncHandler(async (req, res) => {
         summary: "",
         introShown: false,
         updatedAt: now,
-        startedAt: now
+        startedAt: now,
       };
     }
 
@@ -1210,7 +1218,7 @@ router.post("/", asyncHandler(async (req, res) => {
     session.updatedAt = Date.now();
 
     // ✅ SAVE SESSION
-    await redis.set(sessionKey, JSON.stringify(session), "EX", 60 * 60 * 24);
+    await redis.setEx(sessionKey, 60 * 60 * 24, JSON.stringify(session));
 
     let reply = result.reply;
 
@@ -1260,6 +1268,56 @@ router.post("/", asyncHandler(async (req, res) => {
         }
       } catch (err) {
         logger.error("[Salesbot] Lead update error:", err.message, err.stack);
+      }
+    }
+
+    const leadReadyForEmail = session.lead.email && session.lead.name && session.lead.projectDetails;
+
+    if (session.leadId && leadReadyForEmail && !session.leadEmailSent) {
+      try {
+        await sendNewLeadEmail({
+          leadId: session.leadId,
+          email: session.lead.email,
+          name: session.lead.name,
+          phone: session.lead.phone,
+          company: session.lead.company,
+          projectDetails: session.lead.projectDetails,
+          estimatedBudget: session.lead.estimatedBudget,
+          timeline: session.lead.timeline,
+        });
+
+        session.leadEmailSent = true;
+      } catch (err) {
+        logger.error("[Salesbot] Lead email error", {
+          message: err.message,
+          stack: err.stack,
+        });
+      }
+    }
+
+    console.log('session.estimatedBudget=', session.lead.estimatedBudget);
+    console.log('session.timeline=', session.lead.timeline);
+    console.log('session.budgetTimelineNotSent=', session.lead.budgetTimelineNotSent);
+
+    if(session.lead.estimatedBudget && session.lead.timeline && session.budgetTimelineNotSent === true) {
+      try {
+        await sendNewLeadEmail({
+          leadId: session.leadId,
+          email: session.lead.email,
+          name: session.lead.name,
+          phone: session.lead.phone,
+          company: session.lead.company,
+          projectDetails: session.lead.projectDetails,
+          estimatedBudget: session.lead.estimatedBudget,
+          timeline: session.lead.timeline,
+        });
+
+        session.budgetTimelineNotSent = false;
+      } catch (err) {
+        logger.error("[Salesbot] Lead email error", {
+          message: err.message,
+          stack: err.stack,
+        });
       }
     }
 

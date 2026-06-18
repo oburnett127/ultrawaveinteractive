@@ -2,16 +2,16 @@
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { solvePuzzle } from "../lib/solvePuzzle.js";
-import Script from "next/script";
-import styles from './SalesChatbot.module.css';
+import styles from "./SalesChatbot.module.css";
 
 export default function SalesChatbot() {
-  const SITE_KEY = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
-
   const [isOpen, setIsOpen] = useState(false);
 
   const [messages, setMessages] = useState([
-    { role: "assistant", content: "Hi 👋 How can I help grow your business today?" },
+    {
+      role: "assistant",
+      content: "Hi 👋 How can I help grow your business today?",
+    },
   ]);
 
   const [input, setInput] = useState("");
@@ -35,70 +35,83 @@ export default function SalesChatbot() {
     setMessages((prev) => [...prev, { role, content }]);
   }, []);
 
-  /*
-  --------------------------------------------------
-  SESSION MANAGEMENT
-  --------------------------------------------------
-  */
-
   const getSessionId = () => {
     const key = "salesbotSessionId";
 
-    let sessionId = localStorage.getItem(key);
+    let sessionId = sessionStorage.getItem(key);
 
     if (!sessionId) {
       sessionId = crypto.randomUUID();
-      localStorage.setItem(key, sessionId);
+      sessionStorage.setItem(key, sessionId);
     }
 
     return sessionId;
   };
 
-  /*
-  --------------------------------------------------
-  PUZZLE INIT (RUNS ONLY ONCE)
-  --------------------------------------------------
-  */
+  const clearSalesbotToken = () => {
+    sessionStorage.removeItem("salesbotToken");
+    sessionStorage.removeItem("salesbotTokenCreatedAt");
+  };
 
   const getSalesbotToken = async (sessionId) => {
     const tokenKey = "salesbotToken";
+    const tokenCreatedAtKey = "salesbotTokenCreatedAt";
 
-    let token = localStorage.getItem(tokenKey);
+    const existingToken = sessionStorage.getItem(tokenKey);
+    const tokenCreatedAt = Number(sessionStorage.getItem(tokenCreatedAtKey));
 
-    if (token) return token;
+    const now = Date.now();
 
-    // solve puzzle only once
-    const seed = sessionId;
+    const tokenIsFresh =
+      existingToken &&
+      tokenCreatedAt &&
+      now - tokenCreatedAt < 9 * 60 * 1000;
 
-    const nonce = await solvePuzzle(seed);
+    if (tokenIsFresh) {
+      return existingToken;
+    }
 
-    const initRes = await fetch('/api/salesbot/init', {
+    clearSalesbotToken();
+
+    const nonce = await solvePuzzle(sessionId);
+
+    const initRes = await fetch("/api/salesbot/init", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         "X-Salesbot-Session": sessionId,
       },
       body: JSON.stringify({ nonce }),
+      credentials: "include",
     });
 
-    if (!initRes.ok) {
-      throw new Error("Puzzle verification failed");
+    const initData = await initRes.json().catch(() => null);
+
+    if (!initRes.ok || !initData?.token) {
+      throw new Error("Salesbot initialization failed");
     }
 
-    const data = await initRes.json();
+    sessionStorage.setItem(tokenKey, initData.token);
+    sessionStorage.setItem(tokenCreatedAtKey, String(Date.now()));
 
-    token = data.token;
-
-    localStorage.setItem(tokenKey, token);
-
-    return token;
+    return initData.token;
   };
 
-  /*
-  --------------------------------------------------
-  SEND MESSAGE
-  --------------------------------------------------
-  */
+  const sendSalesbotRequest = async ({ sessionId, token, userMessage, signal }) => {
+    return fetch("/api/salesbot", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Salesbot-Session": sessionId,
+        "X-Salesbot-Token": token,
+      },
+      body: JSON.stringify({
+        message: userMessage,
+      }),
+      credentials: "include",
+      signal,
+    });
+  };
 
   const sendMessage = useCallback(async () => {
     if (!input.trim() || isLoading) return;
@@ -119,21 +132,31 @@ export default function SalesChatbot() {
     try {
       const sessionId = getSessionId();
 
-      const token = await getSalesbotToken(sessionId);
+      let token = await getSalesbotToken(sessionId);
 
-      const res = await fetch('/api/salesbot', {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Salesbot-Session": sessionId,
-          "X-Salesbot-Token": token,
-        },
-        body: JSON.stringify({
-          message: userMessage,
-        }),
-        credentials: "include",
+      let res = await sendSalesbotRequest({
+        sessionId,
+        token,
+        userMessage,
         signal: controller.signal,
       });
+
+      /*
+        If Redis forgot the token, create a fresh token and retry once.
+        This fixes the common localStorage/sessionStorage stale-token problem.
+      */
+      if (res.status === 403) {
+        clearSalesbotToken();
+
+        token = await getSalesbotToken(sessionId);
+
+        res = await sendSalesbotRequest({
+          sessionId,
+          token,
+          userMessage,
+          signal: controller.signal,
+        });
+      }
 
       if (res.status === 429) {
         appendMessage(
@@ -143,15 +166,14 @@ export default function SalesChatbot() {
         return;
       }
 
-      if (!res.ok) {
-        const errorText = await res.text();
+      const data = await res.json().catch(() => null);
 
-        throw new Error(`Server responded with ${res.status}`);
+      if (!res.ok) {
+        throw new Error(data?.error || `Server responded with ${res.status}`);
       }
 
-      const data = await res.json();
-
-      const reply = data?.reply?.trim();
+      const reply =
+        typeof data?.reply === "string" ? data.reply.trim() : "";
 
       appendMessage(
         "assistant",
@@ -159,8 +181,6 @@ export default function SalesChatbot() {
       );
     } catch (error) {
       if (error.name === "AbortError") return;
-
-      //logger.error("Salesbot error:", error);
 
       setErrorMsg("Something went wrong. Please try again later.");
 
@@ -173,81 +193,87 @@ export default function SalesChatbot() {
     }
   }, [input, appendMessage, isLoading]);
 
-  const handleKeyPress = (e) => {
-    if (e.key === "Enter") sendMessage();
+  const handleKeyDown = (e) => {
+    if (e.key === "Enter") {
+      sendMessage();
+    }
   };
 
   return (
-    <>
-      <Script
-          src={`https://www.google.com/recaptcha/api.js?render=${SITE_KEY}`}
-          strategy="afterInteractive"
-        />
-      <div className={styles.chatbotWrapper}>
-        {!isOpen && (
-          <button
-            className={styles.chatbotFab}
-            onClick={() => setIsOpen(true)}
-            aria-label="Open chat"
-          >
-            💬
-          </button>
-        )}
+    <div className={styles.chatbotWrapper}>
+      {!isOpen && (
+        <button
+          className={styles.chatbotFab}
+          onClick={() => setIsOpen(true)}
+          aria-label="Open chat"
+        >
+          💬
+        </button>
+      )}
 
-        {isOpen && (
-          <div className={styles.chatbotWindow}>
-            <div className={styles.chatbotHeader}>
-              <span>💡 Sales Assistant</span>
-              <button
-                className={styles.chatbotClose}
-                onClick={() => setIsOpen(false)}
-                aria-label="Close chat"
-              >
-                ✕
-              </button>
-            </div>
+      {isOpen && (
+        <div className={styles.chatbotWindow}>
+          <div className={styles.chatbotHeader}>
+            <span>💡 Sales Assistant</span>
 
-            <div className="chatbotBody">
-              {messages.map((msg, idx) => (
-                <div key={idx} className={`chatbot-msg ${msg.role}`}>
-                  {msg.content}
-                </div>
-              ))}
-
-              {isLoading && (
-                <div className={[styles.chatbotMsg, styles.assistant, styles.typing]}>
-                  <span className="dot"></span>
-                  <span className="dot"></span>
-                  <span className="dot"></span>
-                </div>
-              )}
-
-              {errorMsg && <div className={styles.chatbotError}>{errorMsg}</div>}
-
-              <div ref={messagesEndRef} />
-            </div>
-
-            <div className={styles.chatbotFooter}>
-              <input
-                className={styles.chatbotInput}
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                placeholder={isLoading ? "Please wait..." : "Ask me anything..."}
-                onKeyDown={handleKeyPress}
-                disabled={isLoading}
-              />
-
-              <button
-                className={styles.chatbotSend}
-                onClick={sendMessage}
-                disabled={isLoading || !input.trim()}
-              >
-                {isLoading ? "..." : "Send"}
-              </button>
-            </div>
+            <button
+              className={styles.chatbotClose}
+              onClick={() => setIsOpen(false)}
+              aria-label="Close chat"
+            >
+              ✕
+            </button>
           </div>
-        )}
-      </div>
-    </>
+
+          <div className={styles.chatbotBody}>
+            {messages.map((msg, idx) => (
+              <div
+                key={idx}
+                className={`${styles.chatbotMsg} ${
+                  msg.role === "assistant" ? styles.assistant : styles.user
+                }`}
+              >
+                {msg.content}
+              </div>
+            ))}
+
+            {isLoading && (
+              <div
+                className={`${styles.chatbotMsg} ${styles.assistant} ${styles.typing}`}
+              >
+                <span className={styles.dot}></span>
+                <span className={styles.dot}></span>
+                <span className={styles.dot}></span>
+              </div>
+            )}
+
+            {errorMsg && (
+              <div className={styles.chatbotError}>{errorMsg}</div>
+            )}
+
+            <div ref={messagesEndRef} />
+          </div>
+
+          <div className={styles.chatbotFooter}>
+            <input
+              className={styles.chatbotInput}
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder={isLoading ? "Please wait..." : "Ask me anything..."}
+              onKeyDown={handleKeyDown}
+              disabled={isLoading}
+            />
+
+            <button
+              className={styles.chatbotSend}
+              onClick={sendMessage}
+              disabled={isLoading || !input.trim()}
+            >
+              {isLoading ? "..." : "Send"}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

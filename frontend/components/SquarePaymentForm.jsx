@@ -7,12 +7,7 @@ import Image from "next/image";
 import Script from "next/script";
 import styles from "./SquarePaymentForm.module.css";
 
-const SITE_KEY = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
-
 export default function SquarePaymentForm() {
-
-console.log('squarepaymentform rendered');
-
   const router = useRouter();
 
   const paymentsRef = useRef(null);
@@ -25,31 +20,27 @@ console.log('squarepaymentform rendered');
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
 
-  const backendUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
+  const siteKey = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
+  const squareAppId = process.env.NEXT_PUBLIC_SQUARE_APPLICATION_ID;
+  const squareLocationId = process.env.NEXT_PUBLIC_SQUARE_LOCATION_ID;
 
-  // --------------------------------------
-  // 🔐 LOAD USER (YOUR CUSTOM AUTH)
-  // --------------------------------------
   useEffect(() => {
     async function loadUser() {
       try {
         const res = await fetch("/api/auth/me", {
           method: "GET",
           credentials: "include",
+          cache: "no-store",
         });
 
-console.log('squarepaymentform after request');
-
         if (!res.ok) {
-          console.log('squarepaymentform !res.ok');
           router.replace("/signin");
           return;
         }
 
         const data = await res.json();
-        setUser(data.user);
+        setUser(data.user || null);
       } catch (err) {
-        console.log('squarepaymentform catch clause');
         router.replace("/signin");
       }
     }
@@ -57,9 +48,6 @@ console.log('squarepaymentform after request');
     loadUser();
   }, [router]);
 
-  // --------------------------------------
-  // 🟦 INIT SQUARE AFTER USER IS LOADED
-  // --------------------------------------
   useEffect(() => {
     if (!user) return;
 
@@ -73,19 +61,23 @@ console.log('squarepaymentform after request');
         return;
       }
 
-      const appId = process.env.NEXT_PUBLIC_SQUARE_APPLICATION_ID;
-      const locationId = process.env.NEXT_PUBLIC_SQUARE_LOCATION_ID;
-
-      if (!appId || !locationId) {
+      if (!squareAppId || !squareLocationId) {
         setMessage("⚠️ Payment configuration missing.");
         return;
       }
 
       try {
-        const payments = window.Square.payments(appId, locationId);
+        const payments = window.Square.payments(
+          squareAppId,
+          squareLocationId
+        );
+
         paymentsRef.current = payments;
 
         const card = await payments.card();
+
+        if (cancelled) return;
+
         const container = document.getElementById("card-container");
 
         if (container && container.children.length === 0) {
@@ -105,98 +97,127 @@ console.log('squarepaymentform after request');
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  }, [user, squareAppId, squareLocationId]);
 
-  // --------------------------------------
-  // 💳 HANDLE PAYMENT
-  // --------------------------------------
+  useEffect(() => {
+    return () => {
+      abortControllerRef.current?.abort();
+    };
+  }, []);
+
+  async function getRecaptchaToken() {
+    if (!siteKey) {
+      throw new Error("reCAPTCHA site key is missing.");
+    }
+
+    if (!window.grecaptcha) {
+      throw new Error("reCAPTCHA is not ready yet.");
+    }
+
+    await new Promise((resolve) => {
+      window.grecaptcha.ready(resolve);
+    });
+
+    return window.grecaptcha.execute(siteKey, {
+      action: "payment",
+    });
+  }
+
   async function handlePayment(e) {
     e.preventDefault();
+
+    if (loading) return;
+
     setLoading(true);
     setMessage("");
 
     try {
-      await grecaptcha.ready(async () => {
-        const recaptchaToken = await grecaptcha.execute(
-          process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY,
-          {
-            action: "payment",
-          }
-        );
+      const cleanedAmount = amount.trim();
 
-        const cleanedAmount = amount.trim();
+      if (!/^\d+(\.\d{1,2})?$/.test(cleanedAmount)) {
+        throw new Error("Please enter a valid amount.");
+      }
 
-        if (!/^\d+(\.\d{1,2})?$/.test(cleanedAmount)) {
-          throw new Error("Please enter a valid amount.");
-        }
+      const amountNumber = Number(cleanedAmount);
 
-        const card = cardRef.current;
-        if (!card) {
-          throw new Error("Payment form is not ready yet.");
-        }
+      if (!Number.isFinite(amountNumber) || amountNumber < 5) {
+        throw new Error("Minimum payment amount is $5.00.");
+      }
 
-        const result = await card.tokenize();
-        if (result.status !== "OK") {
-          throw new Error("Card could not be processed.");
-        }
+      const card = cardRef.current;
 
-        abortControllerRef.current?.abort();
-        const controller = new AbortController();
-        abortControllerRef.current = controller;
+      if (!card) {
+        throw new Error("Payment form is not ready yet.");
+      }
 
-        const timeout = setTimeout(() => controller.abort(), 10000);
+      const recaptchaToken = await getRecaptchaToken();
 
-        const res = await fetch(`${backendUrl}/payment`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "include",
-          body: JSON.stringify({
-            sourceId: result.token,
-            amount: cleanedAmount,
-            recaptchaToken: recaptchaToken,
-          }),
-          signal: controller.signal,
-        });
+      const result = await card.tokenize();
 
-        clearTimeout(timeout);
+      if (result.status !== "OK") {
+        throw new Error("Card could not be processed.");
+      }
 
-        const data = await res.json().catch(() => null);
-        if (!res.ok) {
-          throw new Error(data?.error || "Payment failed.");
-        }
+      abortControllerRef.current?.abort();
 
-        setMessage("✅ Payment successful!");
-        setAmount("");
-      })
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+
+      const timeout = setTimeout(() => {
+        controller.abort();
+      }, 10000);
+
+      const res = await fetch("/api/payment", {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          sourceId: result.token,
+          amount: cleanedAmount,
+          recaptchaToken,
+        }),
+        signal: controller.signal,
+      });
+
+      clearTimeout(timeout);
+
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        throw new Error(data.error || data.message || "Payment failed.");
+      }
+
+      setMessage("✅ Payment successful!");
+      setAmount("");
     } catch (err) {
       setMessage(
         err.name === "AbortError"
           ? "⚠️ Request timed out. Please try again."
-          : "❌ " + err.message
+          : `❌ ${err.message}`
       );
     } finally {
       setLoading(false);
     }
   }
 
-  // --------------------------------------
-  // ⏳ LOADING STATE
-  // --------------------------------------
-  if (!user) return <div>Loading...</div>;
+  if (!user) {
+    return <div>Loading...</div>;
+  }
 
-  // --------------------------------------
-  // ✅ UI
-  // --------------------------------------
   return (
     <Protected>
-       <Script
-        src={`https://www.google.com/recaptcha/api.js?render=${SITE_KEY}`}
+      <Script
+        src={`https://www.google.com/recaptcha/api.js?render=${siteKey}`}
         strategy="afterInteractive"
       />
+
       <Script
-            src="https://web.squarecdn.com/v1/square.js"
-            strategy="afterInteractive"
+        src="https://web.squarecdn.com/v1/square.js"
+        strategy="afterInteractive"
       />
+
       <main id="main-content">
         <div className="displayFlex">
           <Image
@@ -228,10 +249,7 @@ console.log('squarepaymentform after request');
 
             <div id="card-container" className="space-above"></div>
 
-            <button
-              type="submit"
-              disabled={loading || !cardRef.current}
-            >
+            <button type="submit" disabled={loading || !cardRef.current}>
               {loading
                 ? "Processing..."
                 : amount
@@ -239,9 +257,7 @@ console.log('squarepaymentform after request');
                 : "Pay"}
             </button>
 
-            {message && (
-              <p className="payment-message">{message}</p>
-            )}
+            {message && <p className="payment-message">{message}</p>}
           </form>
         </div>
       </main>

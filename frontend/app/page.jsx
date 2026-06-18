@@ -84,7 +84,7 @@ export default async function Home() {
 
       <main id="main-content">
         <section className={styles.heroSection}>
-          <h2>Web design/development and software/mobile app development for small and medium-size businesses all over the United States.</h2>
+          <h2>Web design/development and software/mobile app development for businesses all over the United States.</h2>
           <div className={styles.heroRow}>
 
             {/* LEFT COLUMN */}
@@ -97,6 +97,7 @@ export default async function Home() {
                   width={1000}
                   height={618}
                   className={styles.leftImage}
+                  sizes="(max-width: 768px) 90vw, 1000px"
                 />
               </div>
 
@@ -162,6 +163,7 @@ export default async function Home() {
                   width={1200}
                   height={600}
                   className={styles.hero}
+                  sizes="(max-width: 768px) 100vw, 1200px"
                 />
               </div>
 
@@ -277,7 +279,7 @@ export default async function Home() {
                 <li>Spam protection with reCAPTCHA</li>
               </ul>
             </div>
-              <div className={`${styles.moreInfoColumn} ${styles.spaceBelow} ${styles.addTopMargin}`}>
+            <div className={`${styles.moreInfoColumn} ${styles.spaceBelow} ${styles.addTopMargin}`}>
               <ul className={styles.unorderedList}>
                 <li className={styles.ulItem}><strong>Technologies Used:</strong></li>
                 <li className={styles.ulItem}>Next.js</li>
