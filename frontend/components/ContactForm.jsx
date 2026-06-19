@@ -147,9 +147,6 @@ const ContactForm = () => {
           (res.status >= 500
             ? "Server error — please try again later."
             : `Request failed (HTTP ${res.status}).`);
-
-        console.log(errText);
-
         setStatus({ sending: false, msg: "", err: errText });
         return;
       }

@@ -225,6 +225,7 @@ export default function SquarePaymentForm() {
             alt="SSL encryption badge"
             width={500}
             height={250}
+            sizes="(max-width: 768px) 90vw, 500px"
           />
 
           <form

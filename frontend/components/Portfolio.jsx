@@ -29,6 +29,7 @@ export default function Portfolio() {
               width={437}
               height={766}
               className={styles.leftImage}
+              sizes="(max-width: 768px) 90vw, 437px"
             />
           </div>
           <div className={styles.leftImageContainer}>
@@ -38,6 +39,7 @@ export default function Portfolio() {
               width={258}
               height={360}
               className={styles.leftImage}
+              sizes="(max-width: 768px) 90vw, 258px"
             />
           </div>
         </div>
@@ -70,6 +72,7 @@ export default function Portfolio() {
               width={1660}
               height={635}
               className={styles.leftImage}
+              sizes="(max-width: 768px) 90vw, 1660px"
             />
           </div>
           <div className={styles.rightImageContainer}>
@@ -79,6 +82,7 @@ export default function Portfolio() {
               width={1911}
               height={870}
               className={styles.leftImage}
+              sizes="(max-width: 768px) 90vw, 1911px"
             />
           </div>
           <div className={styles.rightImageContainer}>
@@ -88,6 +92,7 @@ export default function Portfolio() {
               width={1639}
               height={853}
               className={styles.leftImage}
+              sizes="(max-width: 768px) 90vw, 1639px"
             />
           </div>
           <div className={styles.rightImageContainer}>
@@ -97,6 +102,7 @@ export default function Portfolio() {
               width={1721}
               height={383}
               className={styles.leftImage}
+              sizes="(max-width: 768px) 90vw, 1721px"
             />
           </div>
         </div>

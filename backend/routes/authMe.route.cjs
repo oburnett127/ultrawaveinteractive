@@ -7,21 +7,13 @@ const router = express.Router();
 router.get(
   "/",
   asyncHandler(async (req, res) => {
-    console.log("va");
-
     const decoded = getUserFromToken(req);
 
-    console.log("vb");
-
     if (!decoded) {
-      console.log("chili peppers");
-
       return res.status(401).json({
         authenticated: false,
       });
     }
-
-    console.log("vc");
 
     return res.json({
       authenticated: true,

@@ -22,9 +22,7 @@ export default function SignOutConfirm() {
 
       router.push("/");
       router.refresh();
-    } catch (err) {
-      console.error("Sign out error:", err);
-    }
+    } catch (err) {}
   }
 
   return (

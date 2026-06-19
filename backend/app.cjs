@@ -151,8 +151,6 @@ function createSlidingLimiter({ prefix, limit, windowSeconds, keyType, failClose
 
       const [, count] = await multi.exec();
 
-      //console.log(result);
-
       if (count >= limit) {
         return res.status(429).json({
           error: "rate_limit_exceeded",

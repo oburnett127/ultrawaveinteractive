@@ -101,7 +101,6 @@ router.post("/", asyncHandler(async (req, res) => {
     });
   } catch (err) {
     logger.error("[ContactRoute] ❌ Unexpected error:", err.message, err.stack);
-    console.log('ContactRoute Unexpected error:', err.message, err.stack);
     return res.status(500).json({
       error: "Internal server error.",
       message: process.env.NODE_ENV === "development" ? err.message : undefined,

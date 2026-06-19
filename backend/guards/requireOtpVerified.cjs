@@ -4,19 +4,11 @@ const logger = require("../lib/logger.cjs");
 
 function getUserFromToken(req) {
   try {
-    console.log('a');
-
     const token = req.cookies?.token;
 
-    console.log('b');
-
     if (!token) {
-      console.log('c');
-
       return null;
     }
-
-    console.log('f');
 
     return jwt.verify(
       token,

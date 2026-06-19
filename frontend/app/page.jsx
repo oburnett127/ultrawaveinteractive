@@ -12,9 +12,9 @@ import "@/styles/globals.css";
    SEO (App Router way)
 ---------------------------------- */
 export const metadata = {
-  title: "Ultrawave Interactive Web Design | Home",
+  title: "Ultrawave Interactive | Custom Websites, Software & Mobile Apps",
   description:
-    "Ultrawave Interactive provides custom web design/development and technology solutions tailored to your unique business needs. Based in the USA, we offer affordable and quality services nationwide."
+    "Custom website design, web application development, mobile app development, payment integrations, accessibility, and SEO services for businesses in the United States.",
 };
 
 /* ----------------------------------
@@ -97,7 +97,7 @@ export default async function Home() {
                   width={1000}
                   height={618}
                   className={styles.leftImage}
-                  sizes="(max-width: 768px) 90vw, 1000px"
+                  sizes="(max-width: 768px) 100vw, 1000px"
                 />
               </div>
 
@@ -141,7 +141,7 @@ export default async function Home() {
             <div className={`${styles.heroColumn} ${styles.centerColumn}`}>
 
               <div className={`${styles.buttonContainer} ${styles.spaceBelow}`}>
-                  <Link href="/#contact" className="buttonLink">Request a free consultation</Link>
+                  <Link href="/#contact" className="buttonLink">Free consultation</Link>
                   <Link href="tel:+14055198318" className="buttonLink">Call Us</Link>
                   <Link href="/#pricing" className="buttonLink">See pricing</Link>
                   <Link href="/portfolio" className="buttonLink">View Portfolio</Link>
@@ -178,6 +178,7 @@ export default async function Home() {
                   width={500}
                   height={250}
                   className={styles.rightImage}
+                  sizes="(max-width: 768px) 100vw, 500px"
                 />
 
                 <p className={styles.revenueText}>
@@ -224,10 +225,13 @@ export default async function Home() {
         
         <hr />
 
+        <div className={`${styles.buttonContainer} ${styles.spaceBelow}`}>
+          <Link href="/#contact" className="buttonLink">Free consultation</Link>
+          <Link href="tel:+14055198318" className="buttonLink">Call Us</Link>
+        </div>
+
         <section className={`${styles.moreInfoSection} ${styles.sect} ${styles.addTopMargin}`}>
-
           <div className={`${styles.moreInfoRow} ${styles.addTopMargin}`}>
-
             {/* LEFT COLUMN */}
             <div className={`${styles.moreInfoColumn} ${styles.spaceBelow} ${styles.addTopMargin}`}>
               <ul className={styles.unorderedList}>
@@ -297,6 +301,11 @@ export default async function Home() {
           <h3 className="centered-text">Use this form to request a free consultation or to contact us.</h3>
           <ContactForm />
         </div>
+
+        <div className={`${styles.buttonContainer} ${styles.spaceBelow}`}>
+          <Link href="/#contact" className="buttonLink">Free consultation</Link>
+          <Link href="tel:+14055198318" className="buttonLink">Call Us</Link>
+        </div>
         
         <section className={`${styles.customDevelopmentSection} ${styles.sect}`}>
           <CustomDevelopmentTable />
@@ -348,6 +357,11 @@ export default async function Home() {
           <BusinessCard src="/images/electricalreadingdevice.webp"
             alt="Technician takes electrical reading using a device."
           />
+        </div>
+
+        <div className={`${styles.buttonContainer} ${styles.spaceBelow}`}>
+          <Link href="/#contact" className="buttonLink">Free consultation</Link>
+          <Link href="tel:+14055198318" className="buttonLink">Call Us</Link>
         </div>
       </main>
     </>

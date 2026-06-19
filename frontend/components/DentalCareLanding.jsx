@@ -20,6 +20,7 @@ export default function DentalCareLanding() {
               width={1000}
               height={654}
               className={styles.leftImage}
+              sizes="(max-width: 768px) 90vw, 1000px"
             />
           </div>
 

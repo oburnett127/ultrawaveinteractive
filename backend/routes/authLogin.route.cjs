@@ -3,12 +3,7 @@ const prisma = require("../lib/prisma.cjs");
 const { comparePassword } = require("../lib/passwords.cjs");
 const { getRedis } = require("../lib/redis.cjs");
 const { setPreAuthCookie } = require("../lib/authCookies.cjs");
-const {
-  hash,
-  getClientIp,
-  normalizeIp,
-  getUserAgent,
-} = require("../utils/security.cjs");
+const { hash, getClientIp, normalizeIp, getUserAgent } = require("../utils/security.cjs");
 const verifyRecaptchaToken = require("../lib/verifyRecaptchaToken.cjs");
 const logger = require("../lib/logger.cjs");
 const { safeUser } = require("../lib/safeLog.cjs");
@@ -25,8 +20,6 @@ router.post("/", asyncHandler(async (req, res) => {
     const email = String(req.body.email || "").trim().toLowerCase();
     const password = String(req.body.password || "");
 
-  console.log('lemons');
-
     const genericError = {
       message: "Invalid email or password.",
     };
@@ -38,8 +31,6 @@ router.post("/", asyncHandler(async (req, res) => {
     if (email.length > 254 || password.length > 1000) {
       return res.status(400).json(genericError);
     }
-
-    console.log('plumbs');
 
     const recaptchaToken = req.body.recaptchaToken;
 
@@ -62,8 +53,6 @@ router.post("/", asyncHandler(async (req, res) => {
       });
     }
 
-    console.log('mango');
-
     const user = await prisma.user.findUnique({
       where: { email },
     });
@@ -78,9 +67,6 @@ router.post("/", asyncHandler(async (req, res) => {
       return res.status(401).json(genericError);
     }
 
-
-console.log('apricots');
-
     const lockoutExpired = user.lockoutUntil && user.lockoutUntil <= now;
 
     const currentFailedAttempts = lockoutExpired
@@ -91,8 +77,6 @@ console.log('apricots');
 
     if (!passwordMatches) {
       const failedAttempts = currentFailedAttempts + 1;
-
-console.log('avacado');
 
       if (failedAttempts >= MAX_FAILED_ATTEMPTS) {
         const lockoutUntil = new Date(
@@ -114,8 +98,6 @@ console.log('avacado');
           lockoutUntil,
         });
 
-        console.log('bananas');
-
         return res.status(423).json({
           message: "Too many failed login attempts. Please try again later.",
         });
@@ -129,8 +111,6 @@ console.log('avacado');
         },
       });
 
-console.log('limes');
-
       logger.warn("Failed login attempt", {
         ...safeUser({ emailHash: email }),
         ipHash: hash(normalizeIp(getClientIp(req))),
@@ -138,8 +118,6 @@ console.log('limes');
 
       return res.status(401).json(genericError);
     }
-
-console.log('pineapple');
 
     await prisma.user.update({
       where: { id: user.id },
@@ -155,8 +133,6 @@ console.log('pineapple');
 
     const redis = await getRedis();
 
-console.log('cherries');
-
     if (!redis?.isReady) {
       logger.error("Redis unavailable during login");
 
@@ -164,8 +140,6 @@ console.log('cherries');
         message: "Authentication service temporarily unavailable.",
       });
     }
-
-console.log('carrots');
 
     const preAuthSid = randomUUID();
 
@@ -189,15 +163,11 @@ console.log('carrots');
       lastSentAt: 0,
     };
 
-console.log('green beans');
-
     await redis.set(`otpSession:${preAuthSid}`, JSON.stringify(payload), {
       EX: OTP_SESSION_TTL_SECONDS,
     });
 
     setPreAuthCookie(res, preAuthSid);
-
-console.log('peanuts');
 
     return res.json({
       ok: true,

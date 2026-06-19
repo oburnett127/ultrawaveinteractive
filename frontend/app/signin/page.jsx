@@ -7,9 +7,6 @@ export const metadata = {
 };
 
 export default async function SignInPage() {
-
-  console.log('sign in page rendered');
-
   return (
       <>
         <main id="main-content">

@@ -21,7 +21,6 @@ export default function Protected({ children }) {
         });
 
         if (res.status === 401) {
-          console.log('res.status === 401!');
           router.replace("/signin");
           return;
         }

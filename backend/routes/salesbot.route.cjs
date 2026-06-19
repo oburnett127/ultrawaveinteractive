@@ -901,7 +901,6 @@ router.post("/", asyncHandler(async (req, res) => {
     const sessionHeader = req.get("X-Salesbot-Session");
 
     if (!token) {
-      console.log('missing X-Salesbot-Token');
       return res.status(403).json({ error: "missing token" });
     }
 
@@ -919,13 +918,11 @@ router.post("/", asyncHandler(async (req, res) => {
     const storedSession = await redis.get(`salesbotToken:${token}`);
 
     if (!storedSession) {
-      console.log('!storedSession');
       return res.status(403).json({ error: "invalid token" });
     }
 
     // prevent token reuse across sessions
     if (storedSession !== sessionHeader) {
-      console.log('storedSession !== sessionHeader');
       return res.status(403).json({ error: "session mismatch" });
     }
 
@@ -1294,10 +1291,6 @@ router.post("/", asyncHandler(async (req, res) => {
         });
       }
     }
-
-    console.log('session.estimatedBudget=', session.lead.estimatedBudget);
-    console.log('session.timeline=', session.lead.timeline);
-    console.log('session.budgetTimelineNotSent=', session.lead.budgetTimelineNotSent);
 
     if(session.lead.estimatedBudget && session.lead.timeline && session.budgetTimelineNotSent === true) {
       try {

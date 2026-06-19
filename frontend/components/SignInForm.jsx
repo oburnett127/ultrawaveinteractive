@@ -8,9 +8,6 @@ import styles from './SignInForm.module.css';
 const SITE_KEY = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
 
 export default function SignInForm() {
-
-console.log('sign in form rendered');
-
   const SITE_KEY = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
 
   const router = useRouter();
@@ -24,34 +21,20 @@ console.log('sign in form rendered');
   //const backendUrl = "/api";
 
   async function handleSubmit(e) {
-
-console.log('1');
-
     e.preventDefault();
-
-console.log('2');
 
     if (loading) return;
 
-console.log('3');
-
     setErr("");
-
-console.log('4');
 
     if (!email.trim() || !password.trim()) {
       setErr("Email and password are required.");
       return;
     }
 
-console.log('5');
-
     setLoading(true);
 
     try {
-
-console.log('6');
-
       let recaptchaToken = null;
 
       if (window.grecaptcha && SITE_KEY) {
@@ -69,8 +52,6 @@ console.log('6');
         });
       }
 
-console.log('7');
-
       const res = await fetch('/api/auth/login', {
         method: "POST",
         credentials: "include",
@@ -84,25 +65,17 @@ console.log('7');
         }),
       });
 
-console.log('pigs');
-
       const data = await res.json().catch(() => ({}));
-
-console.log('spiders');
 
       if (!res.ok) {
         throw new Error(data.error || "Login failed");
       }
-
-console.log('rats');
 
       // ✅ OTP required → go to verify page
       if (data.requiresOtp) {
         router.push("/verifyotp");
         return;
       }
-
-console.log('baboons');
 
       // (Optional future case: direct login without OTP)
       router.push("/dashboard");
@@ -154,7 +127,7 @@ console.log('baboons');
           
         </div>
 
-        <button type="submit" disabled={loading} onClick={() => console.log("BUTTON CLICKED")}>
+        <button type="submit" disabled={loading}>
           {loading ? "Signing in..." : "Sign in"}
         </button>
 
