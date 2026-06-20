@@ -15,6 +15,23 @@ export const metadata = {
   title: "Ultrawave Interactive | Custom Websites, Software & Mobile Apps",
   description:
     "Custom website design, web application development, mobile app development, payment integrations, accessibility, and SEO services for businesses in the United States.",
+  alternates: {
+    canonical: "https://ultrawaveinteractive.com",
+  },
+  openGraph: {
+    title: "Ultrawave Interactive",
+    description: "Custom websites, software, and mobile apps.",
+    url: "https://ultrawaveinteractive.com",
+    siteName: "Ultrawave Interactive",
+    images: [
+      {
+        url: "/images/revchart.webp",
+        width: 500,
+        height: 250,
+      },
+    ],
+    type: "website",
+  },
 };
 
 /* ----------------------------------
@@ -131,7 +148,7 @@ export default async function Home() {
                     Catering
                   </Link>
                   <Link href="/services/hvacplumbingelectricalcleaning">
-                    HVAC/Electrical/Plumbing/Cleaning Services
+                    Service Businesses
                   </Link>
                 </div>
               </div>
@@ -187,7 +204,7 @@ export default async function Home() {
               </div>
 
               <section className={`${styles.blogSection} ${styles.sect}`}>
-                <h2>Blog</h2>
+                <h2>Recent Blog Entries</h2>
 
                 {posts.length === 0 ? (
                   <p>No posts found.</p>
@@ -211,6 +228,10 @@ export default async function Home() {
                   </ul>
                 )}
               </section>
+
+              <Link href="/blog">
+                Blog Page
+              </Link>
             </div>
           </div>
         </section>

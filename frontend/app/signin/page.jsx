@@ -2,8 +2,10 @@
 import SignInForm from "@/components/SignInForm.jsx";
 
 export const metadata = {
-  title: "Sign In | Ultrawave Interactive",
-  description: "Sign in to your Ultrawave Interactive account.",
+  robots: {
+    index: false,
+    follow: false,
+  },
 };
 
 export default async function SignInPage() {

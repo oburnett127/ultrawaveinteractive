@@ -15,6 +15,23 @@ export function generateMetadata() {
     title: "Blog — Ultrawave Interactive",
     description:
       "Articles on web design, SEO, performance optimization, and growing your online presence.",
+    alternates: {
+      canonical: "https://ultrawaveinteractive.com/blog",
+    },
+    openGraph: {
+      title: "Ultrawave Interactive",
+      description: "Custom websites, software, and mobile apps.",
+      url: "https://ultrawaveinteractive.com/blog",
+      siteName: "Ultrawave Interactive",
+      images: [
+        {
+          url: "/images/revchart.webp",
+          width: 500,
+          height: 250,
+        },
+      ],
+      type: "website",
+    },
   };
 }
 

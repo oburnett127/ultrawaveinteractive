@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Protected from "@/components/Protected.jsx";
-import "./createPost.css";
+import "./CreatePost.module.css";
 
 export default function CreatePostClient() {
   const router = useRouter();

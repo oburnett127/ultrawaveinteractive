@@ -2,8 +2,10 @@
 import RegisterForm from "@/components/RegisterForm";
 
 export const metadata = {
-  title: "Create Account | Ultrawave Interactive",
-  description: "Create a new Ultrawave Interactive account.",
+  robots: {
+    index: false,
+    follow: false,
+  },
 };
 
 export default function RegisterPage() {

@@ -3,7 +3,10 @@ import SignOutConfirm from "@/components/SignOutConfirm";
 import Protected from "@/components/Protected";
 
 export const metadata = {
-  title: "Sign Out | Ultrawave Interactive",
+  robots: {
+    index: false,
+    follow: false,
+  },
 };
 
 export default async function SignOutPage() {

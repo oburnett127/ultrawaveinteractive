@@ -60,11 +60,6 @@ const faqItems = [
       "Give me a call anytime. I will work to get your website running again quickly.",
   },
   {
-    question: "What happens if my website goes down?",
-    answer:
-      "Give me a call anytime. I will work to get your website running again quickly.",
-  },
-  {
     question: "Can you build booking and scheduling systems? Can you integrate payment systems? Can you build e-commerce websites, customer portals and dashboards?",
     answer:
       "Yes I can do all of those things. Just give me a call.",

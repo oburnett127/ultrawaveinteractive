@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import styles from "./Header.module.css";
@@ -11,6 +11,9 @@ export default function Header() {
   const [user, setUser] = useState(null);
   const [authChecked, setAuthChecked] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
+
+  const hamburgerRef = useRef(null);
+  const firstMenuItemRef = useRef(null);
 
   const checkAuth = useCallback(async () => {
     try {
@@ -27,14 +30,14 @@ export default function Header() {
       }
 
       if (!res.ok) {
-        throw new Error("Auth check failed.");
+        throw new Error("Auth check failed");
       }
 
       const data = await res.json();
 
       setUser(data.user || null);
       setAuthChecked(true);
-    } catch (err) {
+    } catch {
       setUser(null);
       setAuthChecked(true);
     }
@@ -50,9 +53,38 @@ export default function Header() {
     window.addEventListener("auth-changed", handleAuthChanged);
 
     return () => {
-      window.removeEventListener("auth-changed", handleAuthChanged);
+      window.removeEventListener(
+        "auth-changed",
+        handleAuthChanged
+      );
     };
   }, [checkAuth]);
+
+  useEffect(() => {
+    function handleKeyDown(e) {
+      if (e.key === "Escape" && isOpen) {
+        setIsOpen(false);
+        hamburgerRef.current?.focus();
+      }
+    }
+
+    document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.removeEventListener(
+        "keydown",
+        handleKeyDown
+      );
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (isOpen) {
+      setTimeout(() => {
+        firstMenuItemRef.current?.focus();
+      }, 0);
+    }
+  }, [isOpen]);
 
   async function handleLogout() {
     try {
@@ -60,8 +92,7 @@ export default function Header() {
         method: "POST",
         credentials: "include",
       });
-    } catch (err) {
-    }
+    } catch {}
 
     setUser(null);
 
@@ -70,7 +101,6 @@ export default function Header() {
     router.replace("/signin");
   }
 
-   // ✅ Toggle hamburger
   function toggleMenu() {
     setIsOpen((prev) => !prev);
   }
@@ -81,10 +111,16 @@ export default function Header() {
 
   return (
     <header className={styles.header}>
-      <nav className={styles.nav} aria-label="Main navigation">
-        {/* ✅ HAMBURGER */}
+      <nav
+        className={styles.nav}
+        aria-label="Main navigation"
+      >
         <button
-          className={`${styles.hamburger} ${isOpen ? styles.open : ""}`}
+          ref={hamburgerRef}
+          type="button"
+          className={`${styles.hamburger} ${
+            isOpen ? styles.open : ""
+          }`}
           aria-expanded={isOpen}
           aria-controls="main-menu"
           aria-label="Menu"
@@ -95,30 +131,36 @@ export default function Header() {
           <span className={styles.line}></span>
         </button>
 
-        {/* ✅ BRAND */}
-        <Link className={styles.brand} href="/">
+        <Link
+          className={styles.brand}
+          href="/"
+        >
           Ultrawave Interactive Web/Software/Mobile App Design
         </Link>
 
-        {/* ✅ USER EMAIL */}
         {authChecked && user?.email && (
           <span className={styles.userEmail}>
             {user.email}
           </span>
         )}
 
-        {/* ✅ MENU */}
         <ul
           id="main-menu"
-          className={`${styles.menu} ${isOpen ? styles.menuOpen : ""}`}
+          aria-hidden={!isOpen}
+          className={`${styles.menu} ${
+            isOpen ? styles.menuOpen : ""
+          }`}
         >
           <li>
-            <Link href="/" onClick={itemClickAction}>
+            <Link
+              ref={firstMenuItemRef}
+              href="/"
+              onClick={itemClickAction}
+            >
               Home
             </Link>
           </li>
 
-          {/* ✅ NOT LOGGED IN */}
           {authChecked && !user && (
             <>
               <li>
@@ -129,6 +171,7 @@ export default function Header() {
                   Sign In
                 </Link>
               </li>
+
               <li>
                 <Link
                   href="/register"
@@ -140,11 +183,11 @@ export default function Header() {
             </>
           )}
 
-          {/* ✅ LOGGED IN */}
           {authChecked && user && (
             <>
               <li>
                 <button
+                  type="button"
                   className={styles.btnNoPadding}
                   onClick={() => {
                     itemClickAction();

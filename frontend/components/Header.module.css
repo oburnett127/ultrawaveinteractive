@@ -171,3 +171,24 @@
     padding: 12px 16px;
   }
 }
+
+.menu li {
+  width: 100%;
+}
+
+.menu a,
+.menu button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 8px 0;
+}
+
+.menu a:focus-visible,
+.menu button:focus-visible,
+.hamburger:focus-visible,
+.brand:focus-visible {
+  outline: 3px solid #4B0082;
+  outline-offset: 3px;
+  border-radius: 4px;
+}

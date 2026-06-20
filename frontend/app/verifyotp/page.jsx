@@ -2,7 +2,10 @@
 import VerifyOTPForm from "@/components/VerifyOTPForm";
 
 export const metadata = {
-  title: "Verify OTP | Ultrawave Interactive",
+  robots: {
+    index: false,
+    follow: false,
+  },
 };
 
 export default function VerifyOTPPage() {

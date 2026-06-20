@@ -13,6 +13,9 @@ export function generateMetadata() {
     title: "Ultrawave Interactive Web Design | Cookie Policy",
     description:
       "Read the Cookie Policy for Ultrawave Interactive Web Design to learn about how we use cookies on our website.",
+    alternates: {
+      canonical: "https://ultrawaveinteractive.com/cookie-policy",
+    },
   };
 }
 

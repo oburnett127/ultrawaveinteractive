@@ -86,7 +86,7 @@ export async function generateMetadata({ params }) {
         "Read web design tips, performance insights, and digital strategy articles from Ultrawave Interactive.",
       url: `${SITE_URL}/blog/${params.slug}`,
       siteName: "Ultrawave Interactive",
-      images: [`${SITE_URL}/images/og-default.jpg`],
+      images: [`${SITE_URL}/images/revchart.webp`],
     },
   };
 
@@ -112,7 +112,7 @@ export async function generateMetadata({ params }) {
       description,
       url,
       siteName: "Ultrawave Interactive",
-      images: [`${SITE_URL}/images/og-default.jpg`],
+      images: [`${SITE_URL}/images/revchart.webp`],
       publishedTime: post.createdAt || undefined,
       modifiedTime: post.updatedAt || post.createdAt || undefined,
     },
@@ -126,12 +126,12 @@ export default async function BlogPostPage({ params }) {
   if (!BACKEND_API) {
     return (
       <main id="main-content">
-        <div className="blog-post-container">
+        <article className="blog-post-container">
           <h1 className="blog-title">Blog Unavailable</h1>
           <p className="blog-error">
             The blog service is temporarily unavailable.
           </p>
-        </div>
+        </article>
       </main>
     );
   }
@@ -167,10 +167,10 @@ export default async function BlogPostPage({ params }) {
       name: "Ultrawave Interactive",
       logo: {
         "@type": "ImageObject",
-        url: `${SITE_URL}/images/og-default.jpg`,
+        url: `${SITE_URL}/images/revchart.webp`,
       },
     },
-    image: [`${SITE_URL}/images/og-default.jpg`],
+    image: [`${SITE_URL}/images/rev-chart.webp`],
   };
 
   return (
@@ -181,13 +181,21 @@ export default async function BlogPostPage({ params }) {
       />
 
       <main id="main-content">
-        <div className="blog-post-container">
+        <article className="blog-post-container">
           <h1 className="blog-title">{post.title}</h1>
+
+          <p className="blog-date">
+            Published{" "}
+            <time dateTime={post.createdAt}>
+              {formattedDate}
+            </time>
+          </p>
+
           <div
             className="blog-content"
             dangerouslySetInnerHTML={{ __html: post.content }}
           />
-        </div>
+        </article>
       </main>
     </>
   );
