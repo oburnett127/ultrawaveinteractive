@@ -24,7 +24,7 @@ export default function MarketingLanding() {
             />
           </div>
 
-          <p className={`${styles.subheading} ${styles.textBelow}`}>Websites for Many Types of Marketing Businesses</p>
+          <h2>Websites for Many Types of Marketing Businesses</h2>
           <ul className={`${styles.unorderedList} ${styles.textBelow}`}>
             <li className={styles.ulItem}>Digital Marketing Agencies</li>
             <li className={styles.ulItem}>SEO Agencies</li>
@@ -50,48 +50,26 @@ export default function MarketingLanding() {
         </div>
         <div className={styles.container}>
           <div className={styles.textOnRight}>
-              <div className={styles.leftAlignedHeading}><strong>Marketing Pain Points:</strong></div>
+            <h2 className={styles.leftAlignedHeading}>Marketing Pain Points:</h2>
               <ul className={`${styles.unorderedList} ${styles.spaceOnLeft}`}>  
-                <div className={styles.spaceBelow}>
-                  <li>Website looks outdated and hurts credibility</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Difficulty converting visitors into leads</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Poor landing page performance for ad campaigns</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Slow website speed reducing conversion rates</li>              
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Hard to showcase case studies and results</li>              
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>No clear CTA structure for generating consultations</li>              
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Website not optimized for SEO or local search</li>              
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Difficult to update content or campaigns quickly</li>              
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Weak branding consistency across pages</li>              
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Losing leads because forms are confusing or broken</li>              
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Competitors appear more modern and trustworthy</li>              
-                </div>
+                <li className={styles.spaceBelow}>Website looks outdated and hurts credibility</li>
+                <li className={styles.spaceBelow}>Difficulty converting visitors into leads</li>
+                <li className={styles.spaceBelow}>Poor landing page performance for ad campaigns</li>
+                <li className={styles.spaceBelow}>Slow website speed reducing conversion rates</li>              
+                <li className={styles.spaceBelow}>Hard to showcase case studies and results</li>              
+                <li className={styles.spaceBelow}>No clear CTA structure for generating consultations</li>              
+                <li className={styles.spaceBelow}>Website not optimized for SEO or local search</li>              
+                <li className={styles.spaceBelow}>Difficult to update content or campaigns quickly</li>              
+                <li className={styles.spaceBelow}>Weak branding consistency across pages</li>              
+                <li className={styles.spaceBelow}>Losing leads because forms are confusing or broken</li>              
+                <li className={styles.spaceBelow}>Competitors appear more modern and trustworthy</li>              
               </ul>
             </div>
           </div>
           <div className={styles.buttonContainer}>
-              <Link href="/#contact" className="buttonLink">Request a free consultation</Link>
-              <Link href="/#pricing" className="buttonLink">See pricing</Link>
-              <Link href="/portfolio" className="buttonLink">View Portfolio</Link>
+            <Link href="/#contact" className="buttonLink">Request a free consultation</Link>
+            <Link href="/#pricing" className="buttonLink">See pricing</Link>
+            <Link href="/portfolio" className="buttonLink">View Portfolio</Link>
           </div>
       </section>
     </main>

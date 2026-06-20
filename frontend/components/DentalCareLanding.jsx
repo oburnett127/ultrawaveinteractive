@@ -24,7 +24,7 @@ export default function DentalCareLanding() {
             />
           </div>
 
-          <p className={`${styles.subheading} ${styles.textBelow}`}>Websites for Many Types of Dental Care Practices</p>
+          <h2>Websites for Many Types of Dental Care Practices</h2>
           <ul className={`${styles.unorderedList} ${styles.textBelow}`}>
             <li className={styles.ulItem}>General Dentists</li>
             <li className={styles.ulItem}>Costmetic Dentists</li>
@@ -47,41 +47,19 @@ export default function DentalCareLanding() {
         </div>
         <div className={styles.container}>
           <div className={styles.textOnRight}>
-              <div className={styles.leftAlignedHeading}><strong>Dental Care Pain Points:</strong></div>
+            <h2 className={styles.leftAlignedHeading}>Dental Care Pain Points:</h2>
               <ul className={`${styles.unorderedList} ${styles.spaceOnLeft}`}>  
-                <div className={styles.spaceBelow}>
-                  <li>Patients anxious about choosing a dentist</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Website does not build trust or professionalism</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Hard for patients to request appointments</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Poor local SEO rankings</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Website not mobile-friendly</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Difficult to explain procedures/services clearly</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>No online forms for new patients</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Weak branding and outdated design</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Competitors appear more modern</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Lack of testimonials or before/after visuals</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Slow-loading pages causing visitors to leave</li>
-                </div>
+                <li className={styles.spaceBelow}>Patients anxious about choosing a dentist</li>
+                <li className={styles.spaceBelow}>Website does not build trust or professionalism</li>
+                <li className={styles.spaceBelow}>Hard for patients to request appointments</li>
+                <li className={styles.spaceBelow}>Poor local SEO rankings</li>
+                <li className={styles.spaceBelow}>Website not mobile-friendly</li>
+                <li className={styles.spaceBelow}>Difficult to explain procedures/services clearly</li>
+                <li className={styles.spaceBelow}>No online forms for new patients</li>
+                <li className={styles.spaceBelow}>Weak branding and outdated design</li>
+                <li className={styles.spaceBelow}>Competitors appear more modern</li>
+                <li className={styles.spaceBelow}>Lack of testimonials or before/after visuals</li>
+                <li className={styles.spaceBelow}>Slow-loading pages causing visitors to leave</li>
               </ul>
             </div>
           </div>

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Protected from "@/components/Protected.jsx";
 import Script from "next/script";
-import styles from "./changePassword.module.css";
+import styles from "./ChangePassword.module.css";
 
 export default function ChangePasswordClient() {
   const SITE_KEY = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;

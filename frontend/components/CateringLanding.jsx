@@ -24,7 +24,7 @@ export default function CateringLanding() {
             />
           </div>
 
-          <p className={`${styles.subheading} ${styles.textBelow}`}>Websites for Many Types of Catering</p>
+          <h2>Websites for Many Types of Catering</h2>
           <ul className={`${styles.unorderedList} ${styles.textBelow}`}>
             <li className={styles.ulItem}>Wedding Caterers</li>
             <li className={styles.ulItem}>Corporate Catering Companies</li>
@@ -50,38 +50,18 @@ export default function CateringLanding() {
 
         <div className={styles.container}>
           <div className={styles.textOnRight}>
-              <div className={styles.leftAlignedHeading}><strong>Catering Pain Points:</strong></div>
+            <h2 className={styles.leftAlignedHeading}>Catering Pain Points:</h2>
               <ul className={`${styles.unorderedList} ${styles.spaceOnLeft}`}>  
-                <div className={styles.spaceBelow}>
-                  <li>Hard to display menus clearly</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Website does not reflect food quality or professionalism</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Difficulty managing inquiries for events</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>No online quote/request system</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Poor photo presentation</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Weak SEO for local catering searches</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Visitors leave without contacting the business</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Website not optimized for mobile users</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Hard to showcase testimonials and past events</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Branding feels inconsistent or outdated</li>
-                </div>
+                <li className={styles.spaceBelow}>Hard to display menus clearly</li>
+                <li className={styles.spaceBelow}>Website does not reflect food quality or professionalism</li>
+                <li className={styles.spaceBelow}>Difficulty managing inquiries for events</li>
+                <li className={styles.spaceBelow}>No online quote/request system</li>
+                <li className={styles.spaceBelow}>Poor photo presentation</li>
+                <li className={styles.spaceBelow}>Weak SEO for local catering searches</li>
+                <li className={styles.spaceBelow}>Visitors leave without contacting the business</li>
+                <li className={styles.spaceBelow}>Website not optimized for mobile users</li>
+                <li className={styles.spaceBelow}>Hard to showcase testimonials and past events</li>
+                <li className={styles.spaceBelow}>Branding feels inconsistent or outdated</li>
               </ul>
             </div>
           </div>

@@ -9,7 +9,7 @@ export default function OnlineCoachingLanding() {
   return (
     <main id="main-content">
       <h1>Fast, Professional Fitness Training and Gym Websites Built for Client Conversion</h1>
-      <p className={styles.subheading}>Mobile-friendly, professionally designed fitness training and gym websites focused on credibility, visibility, and helping potential clients contact your business.</p>
+      <h2>Mobile-friendly, professionally designed fitness training and gym websites focused on credibility, visibility, and helping potential clients contact your business.</h2>
       
       <section className={styles.contentSection}>
         <div className={styles.container}>
@@ -39,41 +39,19 @@ export default function OnlineCoachingLanding() {
         </div>
         <div className={styles.container}>
           <div className={styles.textOnRight}>
-              <div className={styles.leftAlignedHeading}><strong>Fitness Training and Gym Pain Points:</strong></div>
+            <h2 className={styles.leftAlignedHeading}>Fitness Training and Gym Pain Points:</h2>
               <ul className={`${styles.unorderedList} ${styles.spaceOnLeft}`}>  
-                <div className={styles.spaceBelow}>
-                  <li>Low membership signups from the website</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Website does not reflect gym atmosphere or energy</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Hard to display class schedules</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Poor mobile experience for users on phones</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>No online booking or membership signup</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Competitors rank higher on Google</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Difficulty showcasing transformations/testimonials</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Visitors cannot quickly find pricing information</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Social media traffic is not converting</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Website loads slowly because of large images/videos</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>No SEO targeting local fitness searches</li>
-                </div>
+                <li className={styles.spaceBelow}>Low membership signups from the website</li>
+                <li className={styles.spaceBelow}>Website does not reflect gym atmosphere or energy</li>
+                <li className={styles.spaceBelow}>Hard to display class schedules</li>
+                <li className={styles.spaceBelow}>Poor mobile experience for users on phones</li>
+                <li className={styles.spaceBelow}>No online booking or membership signup</li>
+                <li className={styles.spaceBelow}>Competitors rank higher on Google</li>
+                <li className={styles.spaceBelow}>Difficulty showcasing transformations/testimonials</li>
+                <li className={styles.spaceBelow}>Visitors cannot quickly find pricing information</li>
+                <li className={styles.spaceBelow}>Social media traffic is not converting</li>
+                <li className={styles.spaceBelow}>Website loads slowly because of large images/videos</li>
+                <li className={styles.spaceBelow}>No SEO targeting local fitness searches</li>
               </ul>
             </div>
           </div>

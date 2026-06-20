@@ -4,11 +4,11 @@ import Link from 'next/link';
 import Image from 'next/image';
 import styles from '@/components/ServicesLanding.module.css';
 
-export default function HVACPlumbingElectricalCleaningHomeServicesLanding() {
+export default function ServicesLanding() {
 
   return (
     <main id="main-content">
-      <h1>Fast, Professional HVAC/Plumbing/Electrical/Cleaning Websites Built for Client Conversion</h1>
+      <h1>Fast, Professional Service Business Websites Built for Client Conversion</h1>
       <p className={styles.subheading}>Mobile-friendly, professionally designed HVAC/plumbing/electrical/cleaning websites focused on credibility, visibility, and helping potential clients contact your business.</p>
       
       <section className={styles.contentSection}>
@@ -24,7 +24,7 @@ export default function HVACPlumbingElectricalCleaningHomeServicesLanding() {
             />
           </div>
 
-          <p className={`${styles.subheading} ${styles.textBelow}`}>Websites for Many Types of Service Companies</p>
+          <h2>Websites for Many Types of Service Businesses</h2>
           <ul className={`${styles.unorderedList} ${styles.textBelow}`}>
             <li className={styles.ulItem}>HVAC Companies</li>
             <li className={styles.ulItem}>Plumbing Companies</li>
@@ -54,52 +54,28 @@ export default function HVACPlumbingElectricalCleaningHomeServicesLanding() {
         </div>
         <div className={styles.container}>
           <div className={styles.textOnRight}>
-              <div className={styles.leftAlignedHeading}><strong>HVAC/Plumbing/Electrical/Cleaning Pain Points:</strong></div>
+            <h2 className={styles.leftAlignedHeading}><strong>Service Businesses Pain Points:</strong></h2>
               <ul className={`${styles.unorderedList} ${styles.spaceOnLeft}`}>  
-                <div className={styles.spaceBelow}>
-                  <li>Not appearing in local Google searches</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Losing leads to competitors with better websites</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Customers cannot quickly request service</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Poor mobile experience</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Slow-loading website</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>No emergency service call CTA</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Hard to showcase reviews and trustworthiness</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Website looks outdated</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>No clear service area information</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Weak SEO for local searches</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Difficult for customers to contact the business quickly</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Website not generating enough phone calls</li>
-                </div>
+                <li className={styles.spaceBelow}>Not appearing in local Google searches</li>
+                <li className={styles.spaceBelow}>Losing leads to competitors with better websites</li>
+                <li className={styles.spaceBelow}>Customers cannot quickly request service</li>
+                <li className={styles.spaceBelow}>Poor mobile experience</li>
+                <li className={styles.spaceBelow}>Slow-loading website</li>
+                <li className={styles.spaceBelow}>No emergency service call CTA</li>
+                <li className={styles.spaceBelow}>Hard to showcase reviews and trustworthiness</li>
+                <li className={styles.spaceBelow}>Website looks outdated</li>
+                <li className={styles.spaceBelow}>No clear service area information</li>
+                <li className={styles.spaceBelow}>Weak SEO for local searches</li>
+                <li className={styles.spaceBelow}>Difficult for customers to contact the business quickly</li>
+                <li className={styles.spaceBelow}>Website not generating enough phone calls</li>
               </ul>
             </div>
           </div>
 
           <div className={styles.buttonContainer}>
-              <Link href="/#contact" className="buttonLink">Request a free consultation</Link>
-              <Link href="/#pricing" className="buttonLink">See pricing</Link>
-              <Link href="/portfolio" className="buttonLink">View Portfolio</Link>
+            <Link href="/#contact" className="buttonLink">Request a free consultation</Link>
+            <Link href="/#pricing" className="buttonLink">See pricing</Link>
+            <Link href="/portfolio" className="buttonLink">View Portfolio</Link>
           </div>
       </section>
     </main>

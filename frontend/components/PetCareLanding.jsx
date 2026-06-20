@@ -24,7 +24,7 @@ export default function PetCareLanding() {
             />
           </div>
 
-          <p className={`${styles.subheading} ${styles.textBelow}`}>Websites for Many Types of Pet Care Businesses</p>
+          <h2>Websites for Many Types of Pet Care Businesses</h2>
           <ul className={`${styles.unorderedList} ${styles.textBelow}`}>
             <li className={styles.ulItem}>Pet Grooming Businesses</li>
             <li className={styles.ulItem}>Dog Boarding Facilities</li>
@@ -50,38 +50,18 @@ export default function PetCareLanding() {
         </div>
         <div className={styles.container}>
           <div className={styles.textOnRight}>
-              <div className={styles.leftAlignedHeading}><strong>Pet Care Pain Points:</strong></div>
+            <h2 className={styles.leftAlignedHeading}>Pet Care Pain Points:</h2>
               <ul className={`${styles.unorderedList} ${styles.spaceOnLeft}`}>  
-                <div className={styles.spaceBelow}>
-                  <li>Hard to build trust with pet owners</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Website looks outdated or unprofessional</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>No easy appointment scheduling</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Difficulty showing services clearly</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Missing customer reviews and testimonials</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Poor local SEO visibility</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Website does not work well on mobile</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Customers cannot quickly find pricing or hours</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Hard to showcase facility photos</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Losing bookings to competitors with better websites</li>
-                </div>
+                <li className={styles.spaceBelow}>Hard to build trust with pet owners</li>
+                <li className={styles.spaceBelow}>Website looks outdated or unprofessional</li>
+                <li className={styles.spaceBelow}>No easy appointment scheduling</li>
+                <li className={styles.spaceBelow}>Difficulty showing services clearly</li>
+                <li className={styles.spaceBelow}>Missing customer reviews and testimonials</li>
+                <li className={styles.spaceBelow}>Poor local SEO visibility</li>
+                <li className={styles.spaceBelow}>Website does not work well on mobile</li>
+                <li className={styles.spaceBelow}>Customers cannot quickly find pricing or hours</li>
+                <li className={styles.spaceBelow}>Hard to showcase facility photos</li>
+                <li className={styles.spaceBelow}>Losing bookings to competitors with better websites</li>
               </ul>
             </div>
           </div>

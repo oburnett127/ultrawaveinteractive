@@ -24,7 +24,7 @@ export default function OnlineCoachingLanding() {
             />
           </div>
 
-          <p className={`${styles.subheading} ${styles.textBelow}`}>Websites for Many Types of Online Coaching Businesses</p>
+          <h2>Websites for Many Types of Online Coaching Businesses</h2>
           <ul className={`${styles.unorderedList} ${styles.textBelow}`}>
             <li className={styles.ulItem}>Business Coaches</li>
             <li className={styles.ulItem}>Life Coaches</li>
@@ -50,41 +50,19 @@ export default function OnlineCoachingLanding() {
         </div>
         <div className={styles.container}>
           <div className={styles.textOnRight}>
-              <div className={styles.leftAlignedHeading}><strong>Online Coaching Pain Points:</strong></div>
+            <h2 className={styles.leftAlignedHeading}>Online Coaching Pain Points:</h2>
               <ul className={`${styles.unorderedList} ${styles.spaceOnLeft}`}>  
-                <div className={styles.spaceBelow}>
-                  <li>Hard to establish trust online</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Visitors leave without booking consultations</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Difficulty showcasing testimonials and success stories</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>No scheduling or booking system</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Website does not clearly explain coaching services</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Weak personal branding</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Mobile experience is poor</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>No lead capture funnel or email collection</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Hard to sell courses or coaching packages</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Social media traffic does not convert into clients</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Website feels generic instead of personal</li>
-                </div>
+                <li className={styles.spaceBelow}>Hard to establish trust online</li>
+                <li className={styles.spaceBelow}>Visitors leave without booking consultations</li>
+                <li className={styles.spaceBelow}>Difficulty showcasing testimonials and success stories</li>
+                <li className={styles.spaceBelow}>No scheduling or booking system</li>
+                <li className={styles.spaceBelow}>Website does not clearly explain coaching services</li>
+                <li className={styles.spaceBelow}>Weak personal branding</li>
+                <li className={styles.spaceBelow}>Mobile experience is poor</li>
+                <li className={styles.spaceBelow}>No lead capture funnel or email collection</li>
+                <li className={styles.spaceBelow}>Hard to sell courses or coaching packages</li>
+                <li className={styles.spaceBelow}>Social media traffic does not convert into clients</li>
+                <li className={styles.spaceBelow}>Website feels generic instead of personal</li>
               </ul>
             </div>
           </div>

@@ -24,7 +24,7 @@ export default function LandscapingLanding() {
             />
           </div>
 
-          <p className={`${styles.subheading} ${styles.textBelow}`}>Websites for Many Types of Landscaping Businesses</p>
+          <h2>Websites for Many Types of Landscaping Businesses</h2>
           <ul className={`${styles.unorderedList} ${styles.textBelow}`}>
             <li className={styles.ulItem}>Residential Lanscaping Companies</li>
             <li className={styles.ulItem}>Commercial Landscaping Services</li>
@@ -49,46 +49,26 @@ export default function LandscapingLanding() {
         </div>
         <div className={styles.container}>
           <div className={styles.textOnRight}>
-              <div className={styles.leftAlignedHeading}><strong>Landscaping Pain Points:</strong></div>
+            <h2 className={styles.leftAlignedHeading}>Landscaping Pain Points:</h2>
               <ul className={`${styles.unorderedList} ${styles.spaceOnLeft}`}>  
-                <div className={styles.spaceBelow}>
-                  <li>Difficult to showcase past projects visually</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Website does not generate enough leads</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Hard to stand out from competitors</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Poor local SEO visibility</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Customers cannot easily request estimates</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Weak mobile experience</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>No gallery or project showcase</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Seasonal promotions are hard to update</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Slow website performance</li>
-                </div>
-                <div className={styles.spaceBelow}>
-                  <li>Website does not communicate professionalism</li>
-                </div>
+                <li className={styles.spaceBelow}>Difficult to showcase past projects visually</li>
+                <li className={styles.spaceBelow}>Website does not generate enough leads</li>
+                <li className={styles.spaceBelow}>Hard to stand out from competitors</li>
+                <li className={styles.spaceBelow}>Poor local SEO visibility</li>
+                <li className={styles.spaceBelow}>Customers cannot easily request estimates</li>
+                <li className={styles.spaceBelow}>Weak mobile experience</li>
+                <li className={styles.spaceBelow}>No gallery or project showcase</li>
+                <li className={styles.spaceBelow}>Seasonal promotions are hard to update</li>
+                <li className={styles.spaceBelow}>Slow website performance</li>
+                <li className={styles.spaceBelow}>Website does not communicate professionalism</li>
               </ul>
             </div>
           </div>
 
           <div className={styles.buttonContainer}>
-              <Link href="/#contact" className="buttonLink">Request a free consultation</Link>
-              <Link href="/#pricing" className="buttonLink">See pricing</Link>
-              <Link href="/portfolio" className="buttonLink">View Portfolio</Link>
+            <Link href="/#contact" className="buttonLink">Request a free consultation</Link>
+            <Link href="/#pricing" className="buttonLink">See pricing</Link>
+            <Link href="/portfolio" className="buttonLink">View Portfolio</Link>
           </div>
       </section>
     </main>
