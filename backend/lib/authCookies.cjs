@@ -5,7 +5,7 @@ function getCookieOptions(maxAgeMs) {
   return {
     httpOnly: true,
     secure: isProd,
-    sameSite: "lax",
+    sameSite: "none",
     path: "/",
     maxAge: maxAgeMs,
   };

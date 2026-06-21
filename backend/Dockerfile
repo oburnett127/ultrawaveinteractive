@@ -16,7 +16,6 @@ RUN npm ci --prefer-offline --no-audit --no-fund
 # -----------------------------------------------------
 # 2️⃣ Prisma client generation
 # -----------------------------------------------------
-COPY backend/prisma ./prisma
 RUN npx prisma generate --schema=prisma/schema.prisma
 
 # -----------------------------------------------------

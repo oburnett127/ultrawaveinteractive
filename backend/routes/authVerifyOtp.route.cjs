@@ -148,7 +148,7 @@ router.post("/", asyncHandler(async (req, res) => {
   res.cookie("token", authToken, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
+    sameSite: "none",
     maxAge: AUTH_SESSION_TTL_SECONDS * 1000,
     path: "/",
   });
@@ -162,7 +162,7 @@ router.post("/", asyncHandler(async (req, res) => {
   res.clearCookie("otp_session", {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
+    sameSite: "none",
   });
 
   return res.json({
