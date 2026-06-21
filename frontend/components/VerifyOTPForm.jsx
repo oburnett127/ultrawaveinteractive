@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-
 
 export default function VerifyOTPForm() {
   const router = useRouter();
@@ -15,31 +14,55 @@ export default function VerifyOTPForm() {
   const [cooldown, setCooldown] = useState(0);
   const [nonce, setNonce] = useState(null);
 
-  //const backendUrl = "/api";
-
   const hasRun = useRef(false);
 
-  // helper to avoid stale state issue
+  const siteKey = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
+
+  async function getRecaptchaToken() {
+    if (!siteKey) {
+      throw new Error("reCAPTCHA site key is missing.");
+    }
+
+    if (!window.grecaptcha) {
+      throw new Error("reCAPTCHA is not ready yet.");
+    }
+
+    await new Promise((resolve) => {
+      window.grecaptcha.ready(resolve);
+    });
+
+    return window.grecaptcha.execute(siteKey, {
+      action: "otp",
+    });
+  }
+
+  async function initOtp() {
+    const res = await fetch("/api/otp/init", {
+      method: "POST",
+      credentials: "include",
+    });
+
+    const data = await res.json().catch(() => ({}));
+
+    if (!res.ok || !data?.nonce) {
+      throw new Error(data.error || "Failed to initialize OTP.");
+    }
+
+    setNonce(data.nonce);
+    return data.nonce;
+  }
+
   async function sendOtpWithNonce(nonceValue) {
+    if (sending || cooldown > 0) return;
+
     try {
       setSending(true);
       setInfo("Sending code...");
       setError("");
 
-      let recaptchaToken = null;
+      const recaptchaToken = await getRecaptchaToken();
 
-      if (window.grecaptcha && process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY) {
-        recaptchaToken = await new Promise((resolve, reject) => {
-          window.grecaptcha.ready(() => {
-            window.grecaptcha
-              .execute(process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY, { action: "otp" })
-              .then(resolve)
-              .catch(reject);
-          });
-        });
-      }
-
-      const res = await fetch('api/otp/send', {
+      const res = await fetch("/api/otp/send", {
         method: "POST",
         credentials: "include",
         headers: {
@@ -47,20 +70,21 @@ export default function VerifyOTPForm() {
         },
         body: JSON.stringify({
           recaptchaToken,
-          nonce: nonceValue, // ✅ use fresh nonce
+          nonce: nonceValue,
         }),
       });
 
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        throw new Error(data.error || "Failed to send OTP");
+        throw new Error(data.error || "Failed to send OTP.");
       }
 
       setInfo("We sent a 6-digit code to your email.");
       setCooldown(30);
     } catch (err) {
       setError(err.message || "Failed to send OTP.");
+      setInfo("");
     } finally {
       setSending(false);
     }
@@ -68,26 +92,12 @@ export default function VerifyOTPForm() {
 
   useEffect(() => {
     async function initAndSend() {
+      if (hasRun.current) return;
+      hasRun.current = true;
+
       try {
-        if (hasRun.current) return;
-        
-        hasRun.current = true;
-
-        const res = await fetch('api/otp/init', {
-          method: "POST",
-          credentials: "include",
-        });
-
-        const data = await res.json();
-
-        if (!res.ok || !data?.nonce) {
-          throw new Error(data.error || "Failed to initialize OTP");
-        }
-
-        setNonce(data.nonce);
-
-        // ✅ immediately send OTP AFTER nonce is ready
-        await sendOtpWithNonce(data.nonce);
+        const freshNonce = await initOtp();
+        await sendOtpWithNonce(freshNonce);
       } catch (err) {
         setError(err.message || "Failed to initialize OTP.");
       }
@@ -96,65 +106,54 @@ export default function VerifyOTPForm() {
     initAndSend();
   }, []);
 
-  // -----------------------------------------------------
-  // Cooldown timer
-  // -----------------------------------------------------
   useEffect(() => {
-    if (!cooldown) return;
+    if (cooldown <= 0) return;
 
-    const timer = setInterval(() => {
-      setCooldown((n) => (n > 0 ? n - 1 : 0));
+    const timer = setTimeout(() => {
+      setCooldown((n) => Math.max(n - 1, 0));
     }, 1000);
 
-    return () => clearInterval(timer);
+    return () => clearTimeout(timer);
   }, [cooldown]);
 
-  // -----------------------------------------------------
-  // Verify OTP
-  // -----------------------------------------------------
   async function handleVerify(e) {
     e.preventDefault();
 
-    setBusy(true);
-    setError("");
-    setInfo("");
+    if (busy) return;
+
+    const cleanedOtp = otp.trim();
+
+    if (!/^\d{6}$/.test(cleanedOtp)) {
+      setError("Enter the 6-digit code.");
+      return;
+    }
 
     try {
-      let recaptchaToken = null;
+      setBusy(true);
+      setError("");
+      setInfo("");
 
-      if (window.grecaptcha && process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY) {
-        recaptchaToken = await new Promise((resolve, reject) => {
-          window.grecaptcha.ready(() => {
-            window.grecaptcha
-              .execute(process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY, { action: "otp" })
-              .then(resolve)
-              .catch(reject);
-          });
-        });
-      }
+      const recaptchaToken = await getRecaptchaToken();
 
-      const res = await fetch('api/auth/verify-otp', {
+      const res = await fetch("/api/auth/verify-otp", {
         method: "POST",
         credentials: "include",
         headers: {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          code: otp,
-          recaptchaToken: recaptchaToken,
+          code: cleanedOtp,
+          recaptchaToken,
         }),
       });
 
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        throw new Error(data.error || "OTP verification failed");
+        throw new Error(data.error || "OTP verification failed.");
       }
 
-      // Tell Header to re-check /api/auth/me
       window.dispatchEvent(new Event("auth-changed"));
-
-      // ✅ User is now fully authenticated
       router.push("/dashboard");
     } catch (err) {
       setError(err.message || "OTP verification failed.");
@@ -163,79 +162,17 @@ export default function VerifyOTPForm() {
     }
   }
 
-  // -----------------------------------------------------
-  // Resend OTP
-  // -----------------------------------------------------
   async function handleResend() {
+    if (sending || cooldown > 0) return;
+
     try {
-      const res = await fetch('api/otp/init', {
-        method: "POST",
-        credentials: "include",
-      });
+      setError("");
+      setInfo("");
 
-      const data = await res.json();
-
-      if (!res.ok || !data?.nonce) {
-        throw new Error("Failed to refresh nonce");
-      }
-
-      setNonce(data.nonce);
-
-      await sendOtpWithNonce(data.nonce);
+      const freshNonce = await initOtp();
+      await sendOtpWithNonce(freshNonce);
     } catch (err) {
       setError(err.message || "Failed to resend OTP.");
-    }
-  }
-
-  async function sendOtp() {
-    if (!nonce) {
-      setError("Security token not ready. Please try again.");
-      return;
-    }
-
-    try {
-      setSending(true);
-      setInfo("Sending code...");
-      setError("");
-
-      // ✅ get reCAPTCHA token
-      let recaptchaToken = null;
-
-      if (window.grecaptcha && process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY) {
-        recaptchaToken = await new Promise((resolve, reject) => {
-          window.grecaptcha.ready(() => {
-            window.grecaptcha
-              .execute(process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY, { action: "otp" })
-              .then(resolve)
-              .catch(reject);
-          });
-        });
-      }
-
-      const res = await fetch('api/otp/send', {
-        method: "POST",
-        credentials: "include",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          recaptchaToken,
-          nonce, // ✅ CRITICAL
-        }),
-      });
-
-      const data = await res.json().catch(() => ({}));
-
-      if (!res.ok) {
-        throw new Error(data.error || "Failed to send OTP");
-      }
-
-      setInfo("We sent a 6-digit code to your email.");
-      setCooldown(30);
-    } catch (err) {
-      setError(err.message || "Failed to send OTP.");
-    } finally {
-      setSending(false);
     }
   }
 
@@ -243,26 +180,41 @@ export default function VerifyOTPForm() {
     <div className="verify-form">
       <h1>Verify OTP</h1>
 
-      {info && <div className="info-box">{info}</div>}
-      {error && <div className="error-box">{error}</div>}
+      {info && (
+        <div className="info-box" role="status" aria-live="polite">
+          {info}
+        </div>
+      )}
 
-      <form onSubmit={handleVerify} className="verify-form-inner">
-        <label>
-          6-digit code
-          <input
-            type="text"
-            inputMode="numeric"
-            pattern="[0-9]{6}"
-            maxLength={6}
-            required
-            value={otp}
-            onChange={(e) => setOtp(e.target.value)}
-            className="verify-input"
-            placeholder="123456"
-          />
-        </label>
+      {error && (
+        <div className="error-box" role="alert">
+          {error}
+        </div>
+      )}
 
-        <button type="submit" disabled={busy}>
+      <form onSubmit={handleVerify} className="verify-form-inner" noValidate>
+        <label htmlFor="otp">6-digit code</label>
+
+        <input
+          id="otp"
+          name="otp"
+          type="text"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          pattern="[0-9]{6}"
+          maxLength={6}
+          required
+          value={otp}
+          onChange={(e) => {
+            const digitsOnly = e.target.value.replace(/\D/g, "").slice(0, 6);
+            setOtp(digitsOnly);
+          }}
+          className="verify-input"
+          placeholder="123456"
+          disabled={busy}
+        />
+
+        <button type="submit" disabled={busy || sending}>
           {busy ? "Verifying..." : "Verify"}
         </button>
       </form>
@@ -270,7 +222,7 @@ export default function VerifyOTPForm() {
       <button
         type="button"
         onClick={handleResend}
-        disabled={sending || cooldown > 0}
+        disabled={sending || busy || cooldown > 0}
       >
         {sending
           ? "Sending..."

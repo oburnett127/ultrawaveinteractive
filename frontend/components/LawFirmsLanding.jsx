@@ -13,6 +13,9 @@ export default function LawFirmsLanding() {
       
       <section className={styles.contentSection}>
         <div className={styles.container}>
+          <h2 className={styles.leftAlignedHeading}>
+            Law Firm Website/Software/App Services
+          </h2>
           <div className={styles.leftImageContainer}>
             <Image
               src="/images/lawyersmeeting.webp"

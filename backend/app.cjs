@@ -20,7 +20,6 @@ const blogCreateRoute = require("./routes/blogCreate.route.cjs");
 const listRoute = require("./routes/list.route.cjs");
 const blogRoute = require("./routes/blog.route.cjs");
 const changePasswordRoute = require("./routes/changePassword.route.cjs");
-const updateTokenRoute = require("./routes/updateToken.route.cjs");
 const authStatusRoute = require("./routes/authStatus.route.cjs");
 const otpSendRoute = require("./routes/otpSend.route.cjs");
 const otpStartRoute = require("./routes/otpStart.route.cjs");
@@ -216,7 +215,6 @@ const LIMIT_CONFIG = {
 
   register: { prefix: "rl:register", limit: 5, window: 3600 },
   changePassword: { prefix: "rl:changePassword", limit: 5, window: 600 },
-  updateToken: { prefix: "rl:updateToken", limit: 10, window: 600 },
   authStatus: { prefix: "rl:authStatus", limit: 60, window: 60 },
 };
 
@@ -366,8 +364,6 @@ app.use("/api/leads", rateLimit("leads"), leadsRoute);
 app.use("/api/blog/create", rateLimit("blogCreate"), blogCreateRoute);
 
 app.use("/api/change-password", rateLimit("changePassword"), changePasswordRoute);
-
-app.use("/api/update-token", rateLimit("updateToken"), updateTokenRoute);
 
 app.use("/api/contact", rateLimit("contact"), contactRoute);
 

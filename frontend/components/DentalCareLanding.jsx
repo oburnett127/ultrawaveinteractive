@@ -13,6 +13,9 @@ export default function DentalCareLanding() {
       
       <section className={styles.contentSection}>
         <div className={styles.container}>
+          <h2 className={styles.leftAlignedHeading}>
+            Dental Care Website/Software/App Services
+          </h2>
           <div className={styles.leftImageContainer}>
             <Image
               src="/images/dentalhygienist.webp"
@@ -23,7 +26,6 @@ export default function DentalCareLanding() {
               sizes="(max-width: 768px) 90vw, 1000px"
             />
           </div>
-
           <h2>Websites for Many Types of Dental Care Practices</h2>
           <ul className={`${styles.unorderedList} ${styles.textBelow}`}>
             <li className={styles.ulItem}>General Dentists</li>

@@ -19,6 +19,7 @@ export default function SquarePaymentForm() {
   const [amount, setAmount] = useState("");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
+  const [cardReady, setCardReady] = useState(false);
 
   const siteKey = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
   const squareAppId = process.env.NEXT_PUBLIC_SQUARE_APPLICATION_ID;
@@ -83,6 +84,10 @@ export default function SquarePaymentForm() {
         if (container && container.children.length === 0) {
           await card.attach("#card-container");
         }
+
+        cardRef.current = card;
+        initializedRef.current = true;
+        setCardReady(true);
 
         cardRef.current = card;
         initializedRef.current = true;
@@ -203,15 +208,21 @@ export default function SquarePaymentForm() {
   }
 
   if (!user) {
-    return <div>Loading...</div>;
+    return (
+      <main id="main-content">
+        <p role="status" aria-live="polite">Loading payment form...</p>
+      </main>
+    );
   }
 
   return (
     <Protected>
-      <Script
-        src={`https://www.google.com/recaptcha/api.js?render=${siteKey}`}
-        strategy="afterInteractive"
-      />
+      {siteKey && (
+        <Script
+          src={`https://www.google.com/recaptcha/api.js?render=${siteKey}`}
+          strategy="afterInteractive"
+        />
+      )}
 
       <Script
         src="https://web.squarecdn.com/v1/square.js"
@@ -233,7 +244,7 @@ export default function SquarePaymentForm() {
             className={styles.squarePaymentForm}
             noValidate
           >
-            <h2>Make a Secure Payment</h2>
+            <h1>Make a Secure Payment</h1>
 
             <label htmlFor="amount">Amount (USD):</label>
             <input
@@ -248,9 +259,15 @@ export default function SquarePaymentForm() {
               required
             />
 
-            <div id="card-container" className="space-above"></div>
+            <label id="card-label">Card information</label>
 
-            <button type="submit" disabled={loading || !cardRef.current}>
+            <div
+              id="card-container"
+              className="space-above"
+              aria-labelledby="card-label"
+            ></div>
+
+            <button type="submit" disabled={loading || !cardReady}>
               {loading
                 ? "Processing..."
                 : amount
@@ -258,7 +275,11 @@ export default function SquarePaymentForm() {
                 : "Pay"}
             </button>
 
-            {message && <p className="payment-message">{message}</p>}
+            {message && (
+              <p className="payment-message" role="status" aria-live="polite">
+                {message}
+              </p>
+            )}
           </form>
         </div>
       </main>
