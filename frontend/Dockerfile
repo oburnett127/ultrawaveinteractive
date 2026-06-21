@@ -1,7 +1,7 @@
 # =========================
 # 🧱 Builder
 # =========================
-FROM node:20.11.1 AS builder
+FROM node:20.20.2 AS builder
 
 # 👇 DECLARE BUILD ARGS
 ARG NEXT_PUBLIC_API_BASE_URL
@@ -35,7 +35,7 @@ RUN npm run build
 # =========================
 # 🚀 Runtime
 # =========================
-FROM node:20.11.1-slim AS runner
+FROM node:20.20.2-slim AS runner
 
 WORKDIR /app
 
@@ -44,9 +44,9 @@ ENV PORT=3000
 
 RUN groupadd -r app && useradd -r -g app app
 
-# Copy app + deps
-COPY --from=builder /app/frontend ./frontend
-COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/frontend/.next/standalone ./
+COPY --from=builder /app/frontend/.next/static ./frontend/.next/static
+COPY --from=builder /app/frontend/public ./frontend/public
 
 RUN chown -R app:app /app
 
@@ -57,5 +57,5 @@ USER app
 WORKDIR /app/frontend
 
 # ✅ NO npx
-CMD ["node", "../node_modules/next/dist/bin/next", "start", "-p", "3000"]
+CMD ["node", "frontend/server.js"]
 

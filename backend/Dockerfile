@@ -1,7 +1,7 @@
 # =====================================================
 # 🧱 STAGE 1 — Builder
 # =====================================================
-FROM node:20.11.1 AS builder
+FROM node:20.20.2 AS builder
 
 WORKDIR /app/backend
 
@@ -33,7 +33,7 @@ RUN npm prune --omit=dev
 # =====================================================
 # 🚀 STAGE 2 — Runtime (NON-ROOT, MINIMAL)
 # =====================================================
-FROM node:20.11.1-slim AS runner
+FROM node:20.20.2-slim AS runner
 
 # -----------------------------------------------------
 # 🔐 OS packages (root ONLY during build)
@@ -67,7 +67,6 @@ EXPOSE 8080
 # Copy runtime artifacts
 # -----------------------------------------------------
 COPY --from=builder --chown=app:app /app/backend ./backend
-COPY --chown=app:app backend/server.cjs ./server.cjs
 
 # -----------------------------------------------------
 # 🔒 Drop privileges permanently

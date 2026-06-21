@@ -10,6 +10,8 @@ const nextConfig = {
     unoptimized: true,
   },
 
+  output: "standalone",
+
   async rewrites() {
     return [
       {
