@@ -5,6 +5,7 @@ import BusinessCard from "@/components/BusinessCard.jsx";
 import Image from "next/image";
 import CustomDevelopmentTable from "@/components/CustomDevelopmentTable.jsx";
 import PricingComparisonTable from "@/components/PricingComparisonTable.jsx";
+import RecentBlogPosts from "@/components/RecentBlogPosts";
 import styles from '@/styles/home.module.css';
 import "@/styles/globals.css";
 
@@ -34,27 +35,7 @@ export const metadata = {
   },
 };
 
-/* ----------------------------------
-   Server-side data fetch
----------------------------------- */
-async function getPosts() {
-  try {
-    const res = await fetch(`${process.env.NEXT_PUBLIC_SITE_URL}/api/list`, {
-      cache: "force-cache"
-    });
-    
-    if (!res.ok) return [];
-    const data = await res.json();
-    return Array.isArray(data.posts) ? data.posts : [];
-  } catch (err) {
-    //logger.error("❌ Failed to load posts:", err);
-    return [];
-  }
-}
-
 export default async function Home() {
-  const posts = await getPosts();
-
   const items = [
     "Law Firms",
     "Marketing",
@@ -202,36 +183,13 @@ export default async function Home() {
                   Increased Revenue
                 </p>
               </div>
+              <RecentBlogPosts />
 
-              <section className={`${styles.blogSection} ${styles.sect}`}>
-                <h2>Recent Blog Entries</h2>
-
-                {posts.length === 0 ? (
-                  <p>No posts found.</p>
-                ) : (
-                  <ul className={styles.blogList}>
-                    {posts.map((post) => (
-                      <li className={styles.ulItem} key={post.id}>
-                        <Link className={styles.anchor} href={`/blog/${post.slug}`}>
-                          {post.title || "Untitled Post"}
-                        </Link>
-
-                        <span className={styles.whiteText}>
-                          (
-                          {new Date(
-                            post.createdAt
-                          ).toLocaleDateString()}
-                          )
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
-
-              <Link href="/blog">
-                Blog Page
-              </Link>
+              <div className={styles.businessLinks}>
+                <Link href="/blog">
+                  Blog Page
+                </Link>
+              </div>
             </div>
           </div>
         </section>

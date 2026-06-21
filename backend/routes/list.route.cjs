@@ -10,7 +10,7 @@ const router = express.Router();
 router.get("/list", asyncHandler(async (req, res) => {
   const start = Date.now();
 
-  const limit = Math.min(parseInt(req.query.limit, 10) || 10, 50);
+  const limit = Math.min(parseInt(req.query.limit, 10));
   const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
 
   try {
@@ -36,6 +36,12 @@ router.get("/list", asyncHandler(async (req, res) => {
 
     // --- 2️⃣ DB query ---
     const posts = await prisma.blogPost.findMany({
+      select: {
+        id: true,
+        title: true,
+        slug: true,
+        createdAt: true,
+      },
       orderBy: { createdAt: "desc" },
       take: limit,
       skip: offset,
