@@ -3,12 +3,15 @@
 # =====================================================
 FROM node:20.20.2 AS builder
 
-WORKDIR /app/backend
+WORKDIR /app
 
 # -----------------------------------------------------
 # 1️⃣ Install dependencies (including dev deps)
 # -----------------------------------------------------
-COPY backend/package*.json ./
+COPY package.json ./
+COPY package-lock.json ./
+COPY backend/package.json ./backend/package.json
+COPY prisma ./prisma
 RUN npm config set registry https://registry.npmjs.org/
 RUN npm ci --prefer-offline --no-audit --no-fund
 
@@ -21,7 +24,7 @@ RUN npx prisma generate --schema=prisma/schema.prisma
 # -----------------------------------------------------
 # 3️⃣ Copy backend source
 # -----------------------------------------------------
-COPY backend ./
+COPY backend ./backend
 
 # -----------------------------------------------------
 # 4️⃣ Remove dev dependencies
@@ -66,6 +69,8 @@ EXPOSE 8080
 # Copy runtime artifacts
 # -----------------------------------------------------
 COPY --from=builder --chown=app:app /app/backend ./backend
+COPY --from=builder --chown=app:app /app/node_modules ./node_modules
+COPY --from=builder --chown=app:app /app/prisma ./prisma
 
 # -----------------------------------------------------
 # 🔒 Drop privileges permanently

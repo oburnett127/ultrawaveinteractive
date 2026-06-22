@@ -57,5 +57,5 @@ USER app
 WORKDIR /app/frontend
 
 # ✅ NO npx
-CMD ["node", "frontend/server.js"]
+CMD ["node", "server.js"]
 
