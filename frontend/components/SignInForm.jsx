@@ -92,7 +92,8 @@ export default function SignInForm() {
         src={`https://www.google.com/recaptcha/api.js?render=${SITE_KEY}`}
         strategy="afterInteractive"
       />
-      <form onSubmit={handleSubmit} className="signin-form" noValidate>
+      
+      <form onSubmit={handleSubmit} className="signinForm" noValidate>
         <h1>Sign in</h1>
 
         <label htmlFor="email">Email</label>
@@ -102,30 +103,33 @@ export default function SignInForm() {
           disabled={loading}
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          className="signin-input"
+          className="signinInput"
           autoComplete="email"
         />
 
-        <label htmlFor="password">Password</label>
-        <div className="inputWrapper">
-          <input
-            id="password"
-            type={showPassword ? "text" : "password"}
-            disabled={loading}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="passwordInput"
-            autoComplete="current-password"
-          />
+        <div className={styles.passwordContainer}>
+            <label className={styles.passwordLabel}>
+              Password
+              <input
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                type={showPassword ? "text" : "password"}
+                disabled={submitting}
+                minLength={8}
+                autoComplete="currentPassword"
+                className={styles.passwordInput}
+              />
+            </label>
 
-          <button
-            type="button"
-            onClick={() => setShowPassword((prev) => !prev)}
-          >
-            {showPassword ? "Hide" : "Show"}
-          </button>
-          
-        </div>
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              className={styles.showPasswordButton}
+            >
+              {showPassword ? "Hide" : "Show"}
+            </button>
+          </div>
 
         <button type="submit" disabled={loading}>
           {loading ? "Signing in..." : "Sign in"}

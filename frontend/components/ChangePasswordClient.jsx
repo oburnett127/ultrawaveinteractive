@@ -179,7 +179,7 @@ export default function ChangePasswordClient() {
               required
               disabled={isLoading}
               className="passwordInput"
-              autoComplete="current-password"
+              autoComplete="currentPassword"
             />
             <button
               type="button"

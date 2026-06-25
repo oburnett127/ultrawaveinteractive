@@ -13,7 +13,7 @@
   border-radius: 4px;
 }
 
-.registerStyling button {
+.registerStyling button[type="submit"] {
   width: 100%;
   padding: 0.6rem;
   background: #2b6cb0;
@@ -26,4 +26,25 @@
 .registerStyling button[disabled] {
   opacity: 0.7;
   cursor: not-allowed;
+}
+
+.passwordContainer {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.passwordInput {
+  flex: 1;
+}
+
+.showPasswordButton {
+  white-space: nowrap;
+  padding: 0.5rem 0.75rem;
+  cursor: pointer;
+}
+
+.passwordLabel {
+  flex: 1;
 }

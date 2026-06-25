@@ -223,10 +223,16 @@
 
 .leftImage,
 .rightImage,
+.centeredImage,
+.developerImage,
 .hero {
   width: 100%;
   height: auto;
   display: block;
+}
+
+.developerImage {
+  padding: 0rem 1.2rem;
 }
 
 .featureItem {

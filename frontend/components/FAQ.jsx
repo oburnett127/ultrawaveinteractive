@@ -22,7 +22,7 @@ const faqItems = [
   {
     question: "Do you redesign existing websites?",
     answer:
-      "Yes. Existing websites can be redesigned to improve speed, appearance, mobile responsiveness, and overall user experience. We might have to change your hosting provider and foundational parts of your website. If you have a Wordpress website hosted on a website-builder platform we will have to redesign a custom-coded solution hosted on a reliable custom-coded hosting provider.",
+      "Yes. Existing websites must be redesigned completely to improve speed, appearance, mobile responsiveness, and overall user experience. We will have to change your hosting provider and redesign your website. If you have a Wordpress website hosted on a website-builder platform we will have to redesign a custom-coded solution hosted on a reliable custom-coded hosting provider.",
   },
   {
     question: "Why don't you make Wordpress or Wix websites?",
@@ -78,6 +78,11 @@ const faqItems = [
     question: "What types of clients do you work with?",
     answer:
       "I work with many types of clients and many types of businesses in the United States only.",
+  },
+  {
+    question: "What payment methods do I accept?",
+    answer:
+      "I accept credit and debit card payments using Square. I also accept checks. Pay to the order of: Ultrawave Interactive LLC.",
   },
 ];
 

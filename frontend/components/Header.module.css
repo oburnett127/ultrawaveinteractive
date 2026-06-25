@@ -1,6 +1,6 @@
 /* ----- HEADER WRAPPER ----- */
 .header {
-  position: relative;
+  position: sticky;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -12,6 +12,7 @@
   z-index: 5000;
   min-height: 80px;
   padding: 16px 24px;
+  top: 0;
 }
 
 .line {

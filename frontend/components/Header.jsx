@@ -135,7 +135,7 @@ export default function Header() {
           className={styles.brand}
           href="/"
         >
-          Ultrawave Interactive Web/Software/Mobile App Design
+          Ultrawave Interactive LLC: Web/Software/Mobile App Design
         </Link>
 
         {authChecked && user?.email && (

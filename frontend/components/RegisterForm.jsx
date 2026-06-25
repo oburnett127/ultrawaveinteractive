@@ -120,6 +120,7 @@ export default function RegisterForm() {
           src={`https://www.google.com/recaptcha/api.js?render=${SITE_KEY}`}
           strategy="afterInteractive"
         />
+        
       <div className={styles.registerStyling}>
 
         <h1>Create Account</h1>
@@ -155,24 +156,29 @@ export default function RegisterForm() {
             />
           </label>
 
-          <label>
-            Password
-            <input
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              type={showPassword ? "text" : "password"}
-              disabled={submitting}
-              minLength={8}
-              autoComplete="new-password"
-            />
-          </label>
-          <button
-                type="button"
-                onClick={() => setShowPassword((prev) => !prev)}
-              >
-                {showPassword ? "Hide" : "Show"}
-          </button>
+          <div className={styles.passwordContainer}>
+            <label className={styles.passwordLabel}>
+              Password
+              <input
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                type={showPassword ? "text" : "password"}
+                disabled={submitting}
+                minLength={8}
+                autoComplete="new-password"
+                className={styles.passwordInput}
+              />
+            </label>
+
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              className={styles.showPasswordButton}
+            >
+              {showPassword ? "Hide" : "Show"}
+            </button>
+          </div>
 
           {errorMsg && <p className="red-text">⚠️ {errorMsg}</p>}
 
