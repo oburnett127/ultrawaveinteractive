@@ -10,6 +10,7 @@ export default function ChangePasswordClient() {
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  const [confirmNewPassword, setConfirmNewPassword] = useState("");
   const [status, setStatus] = useState({ error: "", success: "" });
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -71,6 +72,9 @@ export default function ChangePasswordClient() {
     }
     if (newPassword === currentPassword) {
       return "New password cannot be the same as your current password.";
+    }
+    if(newPassword !== confirmNewPassword) {
+      return "New password and confirm new password must match exactly."
     }
     if (
       !/[A-Z]/.test(newPassword) ||
@@ -168,19 +172,27 @@ export default function ChangePasswordClient() {
       <main id="main-content" className={styles.changePasswordContainer}>
         <h2>Change Password</h2>
 
+        {!SITE_KEY && (
+          <p className="red-text">
+            Missing NEXT_PUBLIC_RECAPTCHA_SITE_KEY — reCAPTCHA will not load.
+          </p>
+        )}
+
         <form onSubmit={handleSubmit} noValidate>
           <div className={styles.formGroup}>
-            <label htmlFor="currentPassword">Current Password</label>
-            <input
-              id="currentPassword"
-              type={showPassword ? "text" : "password"}
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              required
-              disabled={isLoading}
-              className="passwordInput"
-              autoComplete="currentPassword"
-            />
+            <label htmlFor="currentPassword">
+              Current Password
+              <input
+                id="currentPassword"
+                type={showPassword ? "text" : "password"}
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                required
+                disabled={isLoading}
+                className="passwordInput"
+                autoComplete="currentPassword"
+              />
+            </label>
             <button
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
@@ -189,20 +201,46 @@ export default function ChangePasswordClient() {
             </button>
           </div>
 
-          <div className={styles.formGroup}>
-            <label htmlFor="newPassword">New Password</label>
-            <input
-              id="newPassword"
-              type={showPassword ? "text" : "password"}
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              required
-              disabled={isLoading}
-              className="passwordInput"
-              autoComplete="new-password"
-            />
+          <div className={styles.passwordContainer}>
+            <label htmlFor="newPassword">
+              New Password
+              <input
+                id="newPassword"
+                type={showPassword ? "text" : "password"}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                required
+                disabled={isLoading}
+                className="passwordInput"
+                autoComplete="new-password"
+              />
+            </label>
             <button
               type="button"
+              className={styles.showPasswordButton}
+              onClick={() => setShowPassword((prev) => !prev)}
+            >
+              {showPassword ? "Hide" : "Show"}
+            </button>
+          </div>
+
+          <div className={styles.passwordContainer}>
+            <label htmlFor="confirmNewPassword">
+              Confirm New Password
+              <input
+                id="confirmNewPassword"
+                type={showPassword ? "text" : "password"}
+                value={confirmNewPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                required
+                disabled={isLoading}
+                className="passwordInput"
+                autoComplete="new-password"
+              />
+            </label>
+            <button
+              type="button"
+              className={styles.showPasswordButton}
               onClick={() => setShowPassword((prev) => !prev)}
             >
               {showPassword ? "Hide" : "Show"}

@@ -5,8 +5,6 @@ import { useRouter } from "next/navigation";
 import Script from "next/script";
 import styles from './SignInForm.module.css';
 
-const SITE_KEY = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
-
 export default function SignInForm() {
   const SITE_KEY = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
 
@@ -93,21 +91,32 @@ export default function SignInForm() {
         strategy="afterInteractive"
       />
       
-      <form onSubmit={handleSubmit} className="signinForm" noValidate>
+      <div className={styles.signinStyling}>
+
         <h1>Sign in</h1>
 
-        <label htmlFor="email">Email</label>
-        <input
-          id="email"
-          type="email"
-          disabled={loading}
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          className="signinInput"
-          autoComplete="email"
-        />
+        {!SITE_KEY && (
+          <p className="red-text">
+            Missing NEXT_PUBLIC_RECAPTCHA_SITE_KEY — reCAPTCHA will not load.
+          </p>
+        )}
 
-        <div className={styles.passwordContainer}>
+        <form onSubmit={handleSubmit} className="signinForm" noValidate>
+          <label htmlFor="email">
+            Email
+            <input
+              id="email"
+              type="email"
+              disabled={loading}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="signinInput"
+              autoComplete="email"
+              required
+            />
+          </label>
+
+          <div className={styles.passwordContainer}>
             <label className={styles.passwordLabel}>
               Password
               <input
@@ -115,7 +124,7 @@ export default function SignInForm() {
                 onChange={(e) => setPassword(e.target.value)}
                 required
                 type={showPassword ? "text" : "password"}
-                disabled={submitting}
+                disabled={loading}
                 minLength={8}
                 autoComplete="currentPassword"
                 className={styles.passwordInput}
@@ -131,12 +140,13 @@ export default function SignInForm() {
             </button>
           </div>
 
-        <button type="submit" disabled={loading}>
-          {loading ? "Signing in..." : "Sign in"}
-        </button>
+          <button type="submit" disabled={loading}>
+            {loading ? "Signing in..." : "Sign in"}
+          </button>
 
-        {err && <p className="signin-error">⚠️ {err}</p>}
-      </form>
+          {err && <p className="signin-error">⚠️ {err}</p>}
+        </form>
+      </div>
     </>
   );
 }

@@ -166,7 +166,7 @@ export default function RegisterForm() {
                 type={showPassword ? "text" : "password"}
                 disabled={submitting}
                 minLength={8}
-                autoComplete="new-password"
+                autoComplete="newPassword"
                 className={styles.passwordInput}
               />
             </label>
