@@ -30,6 +30,8 @@ COPY frontend ./frontend
 
 WORKDIR /app/frontend
 
+RUN echo "NEXT_PUBLIC_BACKEND_URL=$NEXT_PUBLIC_BACKEND_URL"
+
 RUN npm run build
 
 # =========================
