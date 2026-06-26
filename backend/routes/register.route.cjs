@@ -96,8 +96,8 @@ router.post("/", asyncHandler(async (req, res) => {
         email: safeEmail,
         name: safeName,
         passwordHash: hashedPassword,
-        otpVerified: false,
         isAdmin: false,
+        isActive: true,
       },
       select: {
         id: true,
