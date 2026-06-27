@@ -1,57 +1,31 @@
-// /lib/logger.cjs
-
 const winston = require("winston");
-const DailyRotateFile = require("winston-daily-rotate-file");
-const path = require("path");
-const fs = require("fs");
 
-const isProduction = process.env.NODE_ENV === "production";
+const logLevel = process.env.LOG_LEVEL || "info";
 
-const transports = [
-  new winston.transports.Console({
-    format: winston.format.combine(
-      winston.format.colorize(),
-      winston.format.simple()
-    ),
+const logFormat = winston.format.combine(
+  winston.format.timestamp({
+    format: "YYYY-MM-DD HH:mm:ss",
   }),
-];
-
-// Local development only
-if (!isProduction) {
-  const logDir = path.join(process.cwd(), "logs");
-
-  if (!fs.existsSync(logDir)) {
-    fs.mkdirSync(logDir, { recursive: true });
-  }
-
-  transports.push(
-    new DailyRotateFile({
-      filename: path.join(logDir, "error-%DATE%.log"),
-      datePattern: "YYYY-MM-DD",
-      level: "error",
-      maxSize: "5m",
-      maxFiles: "7d",
-    }),
-
-    new DailyRotateFile({
-      filename: path.join(logDir, "app-%DATE%.log"),
-      datePattern: "YYYY-MM-DD",
-      maxSize: "5m",
-      maxFiles: "7d",
-    })
-  );
-}
+  winston.format.errors({ stack: true }),
+  winston.format.printf(({ timestamp, level, message, stack }) => {
+    return `[${timestamp}] ${level.toUpperCase()}: ${stack || message}`;
+  })
+);
 
 const logger = winston.createLogger({
-  level: isProduction ? "info" : "debug",
-
-  format: winston.format.combine(
-    winston.format.timestamp(),
-    winston.format.errors({ stack: true }),
-    winston.format.json()
-  ),
-
-  transports,
+  level: logLevel,
+  format: logFormat,
+  transports: [
+    new winston.transports.Console({
+      format: logFormat,
+    }),
+  ],
+  exitOnError: false,
 });
+
+// Morgan compatibility
+logger.stream = {
+  write: (message) => logger.info(message.trim()),
+};
 
 module.exports = logger;
