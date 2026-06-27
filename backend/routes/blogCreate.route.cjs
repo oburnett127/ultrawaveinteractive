@@ -44,7 +44,7 @@ router.post("/", requireAuth, asyncHandler(async (req, res) => {
     // -------------------------------------
     // 1) Auth check
     // -------------------------------------
-    const user = req.user;
+    const user = req.auth;
     if (!user) {
       return res.status(401).json({ error: "Unauthorized." });
     }
