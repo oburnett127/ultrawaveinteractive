@@ -179,78 +179,94 @@ export default function ChangePasswordClient() {
         )}
 
         <form onSubmit={handleSubmit} noValidate>
-          <div className={styles.formGroup}>
-            <label htmlFor="currentPassword">
-              Current Password
-              <input
-                id="currentPassword"
-                type={showPassword ? "text" : "password"}
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                required
-                disabled={isLoading}
-                className="passwordInput"
-                autoComplete="currentPassword"
-              />
-            </label>
-            <button
-              type="button"
-              onClick={() => setShowPassword((prev) => !prev)}
-            >
-              {showPassword ? "Hide" : "Show"}
-            </button>
-          </div>
+  <div className={styles.formGroup}>
+    <label htmlFor="currentPassword" className={styles.formLabel}>
+      Current Password
+    </label>
 
-          <div className={styles.passwordContainer}>
-            <label htmlFor="newPassword">
-              New Password
-              <input
-                id="newPassword"
-                type={showPassword ? "text" : "password"}
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                required
-                disabled={isLoading}
-                className="passwordInput"
-                autoComplete="new-password"
-              />
-            </label>
-            <button
-              type="button"
-              className={styles.showPasswordButton}
-              onClick={() => setShowPassword((prev) => !prev)}
-            >
-              {showPassword ? "Hide" : "Show"}
-            </button>
-          </div>
+    <div className={styles.passwordRow}>
+      <input
+        id="currentPassword"
+        type={showPassword ? "text" : "password"}
+        value={currentPassword}
+        onChange={(e) => setCurrentPassword(e.target.value)}
+        required
+        disabled={isLoading}
+        className={styles.passwordInput}
+        autoComplete="current-password"
+      />
 
-          <div className={styles.passwordContainer}>
-            <label htmlFor="confirmNewPassword">
-              Confirm New Password
-              <input
-                id="confirmNewPassword"
-                type={showPassword ? "text" : "password"}
-                value={confirmNewPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                required
-                disabled={isLoading}
-                className="passwordInput"
-                autoComplete="new-password"
-              />
-            </label>
-            <button
-              type="button"
-              className={styles.showPasswordButton}
-              onClick={() => setShowPassword((prev) => !prev)}
-            >
-              {showPassword ? "Hide" : "Show"}
-            </button>
-          </div>
+      <button
+        type="button"
+        className={styles.showPasswordButton}
+        onClick={() => setShowPassword((prev) => !prev)}
+        aria-label={showPassword ? "Hide current password" : "Show current password"}
+      >
+        {showPassword ? "Hide" : "Show"}
+      </button>
+    </div>
+  </div>
 
-          <button type="submit" disabled={isLoading} className={styles.submitButton}>
-            {isLoading ? "Updating..." : "Update Password"}
-          </button>
-        </form>
+  <div className={styles.formGroup}>
+    <label htmlFor="newPassword" className={styles.formLabel}>
+      New Password
+    </label>
+
+    <div className={styles.passwordRow}>
+      <input
+        id="newPassword"
+        type={showPassword ? "text" : "password"}
+        value={newPassword}
+        onChange={(e) => setNewPassword(e.target.value)}
+        required
+        disabled={isLoading}
+        className={styles.passwordInput}
+        autoComplete="new-password"
+      />
+
+      <button
+        type="button"
+        className={styles.showPasswordButton}
+        onClick={() => setShowPassword((prev) => !prev)}
+        aria-label={showPassword ? "Hide new password" : "Show new password"}
+      >
+        {showPassword ? "Hide" : "Show"}
+      </button>
+    </div>
+  </div>
+
+  <div className={styles.formGroup}>
+    <label htmlFor="confirmNewPassword" className={styles.formLabel}>
+      Confirm New Password
+    </label>
+
+    <div className={styles.passwordRow}>
+      <input
+        id="confirmNewPassword"
+        type={showPassword ? "text" : "password"}
+        value={confirmNewPassword}
+        onChange={(e) => setConfirmNewPassword(e.target.value)}
+        required
+        disabled={isLoading}
+        className={styles.passwordInput}
+        autoComplete="new-password"
+      />
+
+      <button
+        type="button"
+        className={styles.showPasswordButton}
+        onClick={() => setShowPassword((prev) => !prev)}
+        aria-label={showPassword ? "Hide confirmed new password" : "Show confirmed new password"}
+      >
+        {showPassword ? "Hide" : "Show"}
+      </button>
+    </div>
+  </div>
+
+  <button type="submit" disabled={isLoading} className={styles.submitButton}>
+    {isLoading ? "Updating..." : "Update Password"}
+  </button>
+</form>
 
         {status.error && <p className="error-msg">⚠️ {status.error}</p>}
         {status.success && <p className="success-msg">✅ {status.success}</p>}
