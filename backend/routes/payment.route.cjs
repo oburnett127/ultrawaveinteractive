@@ -23,176 +23,68 @@ router.post(
   asyncHandler(async (req, res) => {
     const { sourceId, amount, recaptchaToken } = req.body;
 
-    // --------------------------------------------------
-    // Authentication sanity check
-    // --------------------------------------------------
-
-    if (!req.auth?.userId) {
+    if (!req.auth?.id) {
       return res.status(401).json({
         error: "Unauthorized",
       });
     }
 
-    // --------------------------------------------------
-    // Required fields
-    // --------------------------------------------------
-
-    if (
-      typeof sourceId !== "string" ||
-      typeof amount !== "string" ||
-      typeof recaptchaToken !== "string"
-    ) {
+    if (!sourceId) {
       return res.status(400).json({
-        error: "Invalid request",
+        error: "Missing payment source.",
       });
     }
 
-    // --------------------------------------------------
-    // Origin validation
-    // --------------------------------------------------
+    const amountInCents = Number(amount);
 
-    const origin = req.headers.origin;
-
-    if (
-      origin &&
-      origin !== "https://ultrawaveinteractive.com"
-    ) {
-      return res.status(403).json({
-        error: "Invalid origin",
+    if (!Number.isInteger(amountInCents) || amountInCents < 100) {
+      return res.status(400).json({
+        error: "Invalid payment amount.",
       });
     }
 
-    // --------------------------------------------------
-    // reCAPTCHA
-    // --------------------------------------------------
-
-    const recaptcha = await verifyRecaptchaToken(
-      recaptchaToken.trim(),
+    const recaptchaResult = await verifyRecaptchaToken(
+      recaptchaToken,
       "payment"
     );
 
-    if (!recaptcha.success) {
-      logger.warn("Payment reCAPTCHA failure", {
-        userId: req.auth.userId,
-      });
-
-      return res.status(400).json({
-        error: "Failed reCAPTCHA verification",
+    if (!recaptchaResult.success) {
+      return res.status(403).json({
+        error: "reCAPTCHA verification failed.",
       });
     }
-
-    // --------------------------------------------------
-    // Amount validation
-    // --------------------------------------------------
-
-    const cleanedAmount = amount.trim();
-
-    if (!/^\d+(\.\d{1,2})?$/.test(cleanedAmount)) {
-      return res.status(400).json({
-        error: "Invalid amount format",
-      });
-    }
-
-    const amountNumber = Number(cleanedAmount);
-
-    if (!Number.isFinite(amountNumber)) {
-      return res.status(400).json({
-        error: "Invalid amount",
-      });
-    }
-
-    const amountCents = Math.round(amountNumber * 100);
-
-    // $5 minimum
-    if (amountCents < 500) {
-      return res.status(400).json({
-        error: "Minimum payment amount is $5.00",
-      });
-    }
-
-    // $10,000 maximum
-    if (amountCents > 1500000) {
-      return res.status(400).json({
-        error: "Maximum payment exceeded",
-      });
-    }
-
-    // --------------------------------------------------
-    // Duplicate payment protection
-    // --------------------------------------------------
-
-    const recentPayment = await prisma.payment.findFirst({
-      where: {
-        userId: req.auth.userId,
-        createdAt: {
-          gte: new Date(Date.now() - 30 * 1000),
-        },
-      },
-    });
-
-    if (recentPayment) {
-      return res.status(429).json({
-        error: "Please wait before making another payment.",
-      });
-    }
-
-    // --------------------------------------------------
-    // Idempotency
-    // --------------------------------------------------
 
     const idempotencyKey = randomUUID();
 
-    // --------------------------------------------------
-    // Square Payment
-    // --------------------------------------------------
+    const squarePayment = await squareClient.payments.create({
+      sourceId,
+      idempotencyKey,
+      amountMoney: {
+        amount: BigInt(amountInCents),
+        currency: "USD",
+      },
+      autocomplete: true,
+    });
 
-    const response =
-      await squareClient.payments.create({
-        body: {
-          sourceId,
-          idempotencyKey,
-          amountMoney: {
-            amount: amountCents,
-            currency: "USD",
-          },
-        },
-      });
-
-    const payment = response?.result?.payment;
-
-    if (!payment?.id) {
-      logger.error("Square returned no payment id", {
-        userId: req.auth.userId,
-      });
-
-      return res.status(500).json({
-        error: "Payment processor error",
-      });
-    }
-
-    // --------------------------------------------------
-    // Save payment
-    // --------------------------------------------------
+    const payment = squarePayment.payment;
 
     await prisma.payment.create({
       data: {
-        userId: req.auth.userId,
-        amount: amountCents,
+        userId: req.auth.id,
+        amount: amountInCents,
         currency: "USD",
         squarePaymentId: payment.id,
         idempotencyKey,
         status: payment.status,
+        cardBrand: payment.cardDetails?.card?.cardBrand || null,
+        cardLast4: payment.cardDetails?.card?.last4 || null,
       },
     });
 
-    logger.info("Payment successful", {
-      userId: req.auth.userId,
-      paymentId: payment.id,
-      amountCents,
-    });
-
     return res.json({
-      success: true,
+      ok: true,
+      paymentId: payment.id,
+      status: payment.status,
     });
   })
 );
