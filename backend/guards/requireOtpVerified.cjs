@@ -49,7 +49,12 @@ async function requireAuth(req, res, next) {
       });
     }
 
-    req.auth = user;
+    req.auth = {
+      userId: user.id,
+      email: user.email,
+      isAdmin: user.isAdmin,
+      isActive: user.isActive,
+    };
 
     return next();
   } catch (err) {
