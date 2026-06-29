@@ -10,49 +10,34 @@ export default function MarketingLanding() {
     <main id="main-content">
       <h1>Fast, Professional Marketing Websites Built for Client Conversion</h1>
       <p className={styles.subheading}>Mobile-friendly, professionally designed marketing websites focused on credibility, visibility, and helping potential clients contact your business.</p>
-      
       <section className={styles.contentSection}>
         <div className={styles.container}>
-          <h2 className={styles.leftAlignedHeading}>
-            Marketing Website/Software/App Services
-          </h2>
-          <div className={styles.leftImageContainer}>
+            <div className={styles.leftImageContainer}>
             <Image
               src="/images/meeting.webp"
               alt="People in a meeting smiling."
               width={1000}
               height={654}
               className={styles.leftImage}
-              sizes="(max-width: 768px) 90vw, 1000px"
+              sizes="(max-width: 768px) 100vw, 1000px"
+              loading="eager"
+              priority
             />
           </div>
 
-          <h2>Websites for Many Types of Marketing Businesses</h2>
-          <ul className={`${styles.unorderedList} ${styles.textBelow}`}>
-            <li className={styles.ulItem}>Digital Marketing Agencies</li>
-            <li className={styles.ulItem}>SEO Agencies</li>
-            <li className={styles.ulItem}>Social Media Marketing Comapnies</li>
-            <li className={styles.ulItem}>PPC Advertising Agencies</li>
-            <li className={styles.ulItem}>Branding Agencies</li>
-            <li className={styles.ulItem}>Content Marketing Firms</li>
-            <li className={styles.ulItem}>Email Marketing Agencies</li>
-            <li className={styles.ulItem}>Influencer Marketing Comapnies</li>
-            <li className={styles.ulItem}>Video Marketing Agencies</li>
-            <li className={styles.ulItem}>Web Design Agencies</li>
-            <li className={styles.ulItem}>Creative Agencies</li>
-            <li className={styles.ulItem}>Public Relations Firms</li>
-            <li className={styles.ulItem}>Marketing Consultants</li>
-            <li className={styles.ulItem}>Lead Generation Agencies</li>
-            <li className={styles.ulItem}>Conversation Rate Optimization Agencies</li>
-            <li className={styles.ulItem}>Local Marketing Companies</li>
-            <li className={styles.ulItem}>B2B Marketing Firms</li>
-            <li className={styles.ulItem}>Real Estate Marketing Agencies</li>
-            <li className={styles.ulItem}>Healthcare Marketing Agencies</li>
-            <li className={styles.ulItem}>Law Firm Marketing Agencies</li>
-          </ul>       
-        </div>
-        <div className={styles.container}>
-          <div className={styles.textOnRight}>
+          <div className={styles.buttonContainer}>
+            <Link href="/#contact" className="buttonLink">
+              Request a free consultation
+            </Link>
+            <Link href="/#pricing" className="buttonLink">
+              See pricing
+            </Link>
+            <Link href="/portfolio" className="buttonLink">
+              View Portfolio
+            </Link>
+          </div>
+
+          <div className={styles.textBelow}>
             <h2 className={styles.leftAlignedHeading}>Marketing Pain Points:</h2>
               <ul className={`${styles.unorderedList} ${styles.spaceOnLeft}`}>  
                 <li className={styles.spaceBelow}>Website looks outdated and hurts credibility</li>
@@ -67,13 +52,34 @@ export default function MarketingLanding() {
                 <li className={styles.spaceBelow}>Losing leads because forms are confusing or broken</li>              
                 <li className={styles.spaceBelow}>Competitors appear more modern and trustworthy</li>              
               </ul>
-            </div>
           </div>
-          <div className={styles.buttonContainer}>
-            <Link href="/#contact" className="buttonLink">Request a free consultation</Link>
-            <Link href="/#pricing" className="buttonLink">See pricing</Link>
-            <Link href="/portfolio" className="buttonLink">View Portfolio</Link>
+
+          <div className={styles.textBelow}>
+            <h2>Websites for Many Types of Marketing Businesses</h2>
+            <ul className={`${styles.unorderedList} ${styles.textBelow}`}>
+              <li className={styles.ulItem}>Digital Marketing Agencies</li>
+              <li className={styles.ulItem}>SEO Agencies</li>
+              <li className={styles.ulItem}>Social Media Marketing Comapnies</li>
+              <li className={styles.ulItem}>PPC Advertising Agencies</li>
+              <li className={styles.ulItem}>Branding Agencies</li>
+              <li className={styles.ulItem}>Content Marketing Firms</li>
+              <li className={styles.ulItem}>Email Marketing Agencies</li>
+              <li className={styles.ulItem}>Influencer Marketing Comapnies</li>
+              <li className={styles.ulItem}>Video Marketing Agencies</li>
+              <li className={styles.ulItem}>Web Design Agencies</li>
+              <li className={styles.ulItem}>Creative Agencies</li>
+              <li className={styles.ulItem}>Public Relations Firms</li>
+              <li className={styles.ulItem}>Marketing Consultants</li>
+              <li className={styles.ulItem}>Lead Generation Agencies</li>
+              <li className={styles.ulItem}>Conversation Rate Optimization Agencies</li>
+              <li className={styles.ulItem}>Local Marketing Companies</li>
+              <li className={styles.ulItem}>B2B Marketing Firms</li>
+              <li className={styles.ulItem}>Real Estate Marketing Agencies</li>
+              <li className={styles.ulItem}>Healthcare Marketing Agencies</li>
+              <li className={styles.ulItem}>Law Firm Marketing Agencies</li>
+            </ul>
           </div>
+        </div>
       </section>
     </main>
   );

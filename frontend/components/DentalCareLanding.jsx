@@ -9,46 +9,36 @@ export default function DentalCareLanding() {
   return (
     <main id="main-content">
       <h1>Fast, Professional Dental Care Websites Built for Client Conversion</h1>
-      <p className={styles.subheading}>Mobile-friendly, professionally designed dental care websites focused on credibility, visibility, and helping potential clients contact your business.</p>
+      <p className={`${styles.subheading} ${styles.textCentered}`} >Mobile-friendly, professionally designed dental care websites focused on credibility, visibility, and helping potential clients contact your business.</p>
       
       <section className={styles.contentSection}>
         <div className={styles.container}>
-          <h2 className={styles.leftAlignedHeading}>
-            Dental Care Website/Software/App Services
-          </h2>
-          <div className={styles.leftImageContainer}>
+            <div className={styles.leftImageContainer}>
             <Image
               src="/images/dentalhygienist.webp"
               alt="Dental hygienist cleaning a man's teeth."
               width={1000}
               height={654}
               className={styles.leftImage}
-              sizes="(max-width: 768px) 90vw, 1000px"
+              sizes="(max-width: 768px) 100vw, 1000px"
+              loading="eager"
+              priority
             />
           </div>
-          <h2>Websites for Many Types of Dental Care Practices</h2>
-          <ul className={`${styles.unorderedList} ${styles.textBelow}`}>
-            <li className={styles.ulItem}>General Dentists</li>
-            <li className={styles.ulItem}>Costmetic Dentists</li>
-            <li className={styles.ulItem}>Family Dental Clinics</li>
-            <li className={styles.ulItem}>Pediatric Dentists</li>
-            <li className={styles.ulItem}>Orthodontists</li>
-            <li className={styles.ulItem}>Emergency Dental Clinics</li>
-            <li className={styles.ulItem}>Dental Implant Specialists</li>
-            <li className={styles.ulItem}>Oral Surgeons</li>
-            <li className={styles.ulItem}>Periodontists</li>
-            <li className={styles.ulItem}>Endodontists</li>
-            <li className={styles.ulItem}>Prosthodontists</li>
-            <li className={styles.ulItem}>TeethWhitening Clinics</li>
-            <li className={styles.ulItem}>Dental Hygienists</li>
-            <li className={styles.ulItem}>Holistic Dental Practices</li>
-            <li className={styles.ulItem}>Mobile Dental Clinics</li>
-            <li className={styles.ulItem}>Senior Dental Care Providers</li>
-            <li className={styles.ulItem}>TMJ Specialists</li>
-          </ul>       
-        </div>
-        <div className={styles.container}>
-          <div className={styles.textOnRight}>
+
+          <div className={styles.buttonContainer}>
+            <Link href="/#contact" className="buttonLink">
+              Request a free consultation
+            </Link>
+            <Link href="/#pricing" className="buttonLink">
+              See pricing
+            </Link>
+            <Link href="/portfolio" className="buttonLink">
+              View Portfolio
+            </Link>
+          </div>
+
+          <div className={styles.textBelow}>
             <h2 className={styles.leftAlignedHeading}>Dental Care Pain Points:</h2>
               <ul className={`${styles.unorderedList} ${styles.spaceOnLeft}`}>  
                 <li className={styles.spaceBelow}>Patients anxious about choosing a dentist</li>
@@ -63,14 +53,31 @@ export default function DentalCareLanding() {
                 <li className={styles.spaceBelow}>Lack of testimonials or before/after visuals</li>
                 <li className={styles.spaceBelow}>Slow-loading pages causing visitors to leave</li>
               </ul>
-            </div>
           </div>
 
-          <div className={styles.buttonContainer}>
-              <Link href="/#contact" className="buttonLink">Request a free consultation</Link>
-              <Link href="/#pricing" className="buttonLink">See pricing</Link>
-              <Link href="/portfolio" className="buttonLink">View Portfolio</Link>
+          <div className={styles.textBelow}>
+            <h2>Websites for Many Types of Dental Care Practices</h2>
+            <ul className={`${styles.unorderedList} ${styles.spaceOnLeft}`}>
+              <li className={styles.ulItem}>General Dentists</li>
+              <li className={styles.ulItem}>Costmetic Dentists</li>
+              <li className={styles.ulItem}>Family Dental Clinics</li>
+              <li className={styles.ulItem}>Pediatric Dentists</li>
+              <li className={styles.ulItem}>Orthodontists</li>
+              <li className={styles.ulItem}>Emergency Dental Clinics</li>
+              <li className={styles.ulItem}>Dental Implant Specialists</li>
+              <li className={styles.ulItem}>Oral Surgeons</li>
+              <li className={styles.ulItem}>Periodontists</li>
+              <li className={styles.ulItem}>Endodontists</li>
+              <li className={styles.ulItem}>Prosthodontists</li>
+              <li className={styles.ulItem}>TeethWhitening Clinics</li>
+              <li className={styles.ulItem}>Dental Hygienists</li>
+              <li className={styles.ulItem}>Holistic Dental Practices</li>
+              <li className={styles.ulItem}>Mobile Dental Clinics</li>
+              <li className={styles.ulItem}>Senior Dental Care Providers</li>
+              <li className={styles.ulItem}>TMJ Specialists</li>
+            </ul>  
           </div>
+        </div>
       </section>
     </main>
   );
