@@ -56,7 +56,7 @@ export default function MarketingLanding() {
 
           <div className={styles.textBelow}>
             <h2>Websites for Many Types of Marketing Businesses</h2>
-            <ul className={`${styles.unorderedList} ${styles.textBelow}`}>
+            <ul className={`${styles.unorderedList} ${styles.spaceOnLeft} ${styles.spaceBelow}`}>
               <li className={styles.ulItem}>Digital Marketing Agencies</li>
               <li className={styles.ulItem}>SEO Agencies</li>
               <li className={styles.ulItem}>Social Media Marketing Comapnies</li>

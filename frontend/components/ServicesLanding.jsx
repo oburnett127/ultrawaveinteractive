@@ -9,7 +9,7 @@ export default function ServicesLanding() {
   return (
     <main id="main-content">
       <h1>Fast, Professional Service Business Websites Built for Client Conversion</h1>
-      <p className={styles.subheading}>Mobile-friendly, professionally designed HVAC/plumbing/electrical/cleaning websites focused on credibility, visibility, and helping potential clients contact your business.</p>
+      <p className={`${styles.subheading} ${styles.textCentered}`}>Mobile-friendly, professionally designed service business websites focused on credibility, visibility, and helping potential clients contact your business.</p>
       <section className={styles.contentSection}>
         <div className={styles.container}>
             <div className={styles.leftImageContainer}>
@@ -57,7 +57,7 @@ export default function ServicesLanding() {
 
           <div className={styles.textBelow}>
             <h2>Websites for Many Types of Service Businesses</h2>
-            <ul className={`${styles.unorderedList} ${styles.textBelow}`}>
+            <ul className={`${styles.unorderedList} ${styles.spaceOnLeft} ${styles.spaceBelow}`}>
               <li className={styles.ulItem}>HVAC Companies</li>
               <li className={styles.ulItem}>Plumbing Companies</li>
               <li className={styles.ulItem}>Electrical Contractors</li>

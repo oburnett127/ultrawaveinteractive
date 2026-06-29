@@ -57,7 +57,7 @@ export default function DentalCareLanding() {
 
           <div className={styles.textBelow}>
             <h2>Websites for Many Types of Dental Care Practices</h2>
-            <ul className={`${styles.unorderedList} ${styles.spaceOnLeft}`}>
+            <ul className={`${styles.unorderedList} ${styles.spaceOnLeft} ${styles.spaceBelow}`}>
               <li className={styles.ulItem}>General Dentists</li>
               <li className={styles.ulItem}>Costmetic Dentists</li>
               <li className={styles.ulItem}>Family Dental Clinics</li>

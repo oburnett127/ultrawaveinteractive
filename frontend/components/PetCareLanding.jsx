@@ -55,7 +55,7 @@ export default function PetCareLanding() {
 
           <div className={styles.textBelow}>
             <h2>Websites for Many Types of Pet Care Businesses</h2>
-            <ul className={`${styles.unorderedList} ${styles.textBelow}`}>
+            <ul className={`${styles.unorderedList} ${styles.spaceOnLeft} ${styles.spaceBelow}`}>
               <li className={styles.ulItem}>Pet Grooming Businesses</li>
               <li className={styles.ulItem}>Dog Boarding Facilities</li>
               <li className={styles.ulItem}>Pet Sitting Services</li>

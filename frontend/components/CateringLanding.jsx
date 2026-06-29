@@ -56,7 +56,7 @@ export default function CateringLanding() {
 
           <div className={styles.textBelow}>
             <h2>Websites for Many Types of Catering</h2>
-            <ul className={`${styles.unorderedList} ${styles.spaceOnLeft}`}>
+            <ul className={`${styles.unorderedList} ${styles.spaceOnLeft} ${styles.spaceBelow}`}>
               <li className={styles.ulItem}>Wedding Caterers</li>
               <li className={styles.ulItem}>Corporate Catering Companies</li>
               <li className={styles.ulItem}>Private Event Caterers</li>

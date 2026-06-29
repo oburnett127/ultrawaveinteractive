@@ -67,7 +67,7 @@ export default function LawFirmsLanding() {
 
           <div className={styles.textBelow}>
             <h2 className={styles.leftAlignedHeading}>Websites for Many Types of Law Firms</h2>
-            <ul className={`${styles.unorderedList} ${styles.spaceOnLeft}`}>
+            <ul className={`${styles.unorderedList} ${styles.spaceOnLeft} ${styles.spaceBelow}`}>
               <li className={styles.ulItem}>Personal Injury</li>
               <li className={styles.ulItem}>Family Law</li>
               <li className={styles.ulItem}>Criminal Defense</li>

@@ -38,7 +38,7 @@ export default function LandscapingLanding() {
 
             <div className={styles.textBelow}>
               <h2 className={styles.leftAlignedHeading}>Landscaping Pain Points:</h2>
-              <ul className={`${styles.unorderedList} ${styles.spaceOnLeft}`}>  
+              <ul className={`${styles.unorderedList} ${styles.spaceOnLeft} ${styles.spaceBelow}`}>  
                 <li className={styles.spaceBelow}>Difficult to showcase past projects visually</li>
                 <li className={styles.spaceBelow}>Website does not generate enough leads</li>
                 <li className={styles.spaceBelow}>Hard to stand out from competitors</li>
@@ -54,7 +54,7 @@ export default function LandscapingLanding() {
 
           <div className={styles.textBelow}>
             <h2>Websites for Many Types of Landscaping Businesses</h2>
-            <ul className={`${styles.unorderedList} ${styles.textBelow}`}>
+            <ul className={`${styles.unorderedList} ${styles.spaceOnLeft} ${styles.spaceBelow}`}>
               <li className={styles.ulItem}>Residential Lanscaping Companies</li>
               <li className={styles.ulItem}>Commercial Landscaping Services</li>
               <li className={styles.ulItem}>Lawn Care Businesses</li>

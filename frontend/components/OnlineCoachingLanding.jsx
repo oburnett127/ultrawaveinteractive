@@ -55,7 +55,7 @@ export default function OnlineCoachingLanding() {
 
           <div className={styles.textBelow}>
             <h2>Websites for Many Types of Online Coaching Businesses</h2>
-            <ul className={`${styles.unorderedList} ${styles.textBelow}`}>
+            <ul className={`${styles.unorderedList} ${styles.spaceOnLeft} ${styles.spaceBelow}`}>
               <li className={styles.ulItem}>Business Coaches</li>
               <li className={styles.ulItem}>Life Coaches</li>
               <li className={styles.ulItem}>Fitness Coaches</li>
