@@ -30,6 +30,7 @@ const authLogoutRoute = require("./routes/authLogout.route.cjs");
 const authMeRoute = require("./routes/authMe.route.cjs");
 const otpResendRoute = require("./routes/resendOtp.route.cjs");
 const otpInitRoute = require("./routes/otpInit.route.cjs");
+const forgotPasswordRoutes = require("./routes/forgotPassword.route.cjs");
 const slowRequestLogger = require("./middleware/slowRequestLogger.cjs");
 
 const app = express();
@@ -216,6 +217,27 @@ const LIMIT_CONFIG = {
   register: { prefix: "rl:register", limit: 5, window: 3600 },
   changePassword: { prefix: "rl:changePassword", limit: 5, window: 600 },
   authStatus: { prefix: "rl:authStatus", limit: 60, window: 60 },
+
+  forgotPassword: {
+    prefix: "rl:forgotPassword",
+    limit: 5,
+    window: 3600,
+    keyType: "email",
+  },
+
+  forgotPasswordIp: {
+    prefix: "rl:forgotPasswordIp",
+    limit: 20,
+    window: 3600,
+    keyType: "ip",
+  },
+
+  resetPassword: {
+    prefix: "rl:resetPassword",
+    limit: 5,
+    window: 3600,
+    keyType: "ip",
+  },
 };
 
 let limitersPromise = null;
@@ -388,6 +410,8 @@ app.use("/api/auth/logout", rateLimit("logout"), authLogoutRoute);
 app.use("/api/auth/me", rateLimit("authMe"), authMeRoute);
 
 app.use("/api/otp/init", rateLimit("otpInit"), otpInitRoute);
+
+app.use("/api/auth", forgotPasswordRoutes);
 
 // LAST middleware
 app.use((err, req, res, next) => {

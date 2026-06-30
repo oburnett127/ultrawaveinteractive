@@ -140,6 +140,8 @@ export default function SignInForm() {
             </button>
           </div>
 
+          <a href="/forgot-password">Forgot password?</a>
+
           <button type="submit" disabled={loading}>
             {loading ? "Signing in..." : "Sign in"}
           </button>
