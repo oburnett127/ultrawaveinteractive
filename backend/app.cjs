@@ -30,7 +30,8 @@ const authLogoutRoute = require("./routes/authLogout.route.cjs");
 const authMeRoute = require("./routes/authMe.route.cjs");
 const otpResendRoute = require("./routes/resendOtp.route.cjs");
 const otpInitRoute = require("./routes/otpInit.route.cjs");
-const forgotPasswordRoutes = require("./routes/forgotPassword.route.cjs");
+const forgotPasswordRoute = require("./routes/forgotPassword.route.cjs");
+const resetPasswordRoute = require("./routes/resetPassword.route.cjs");
 const slowRequestLogger = require("./middleware/slowRequestLogger.cjs");
 
 const app = express();
@@ -227,7 +228,7 @@ const LIMIT_CONFIG = {
 
   forgotPasswordIp: {
     prefix: "rl:forgotPasswordIp",
-    limit: 20,
+    limit: 10,
     window: 3600,
     keyType: "ip",
   },
@@ -409,10 +410,9 @@ app.use("/api/auth/me", rateLimit("authMe"), authMeRoute);
 
 app.use("/api/otp/init", rateLimit("otpInit"), otpInitRoute);
 
-app.use("/api/auth/forgot-password", limiters.forgotPasswordIp);
-app.use("/api/auth/forgot-password", limiters.forgotPasswordEmail);
-app.use("/api/auth/reset-password", limiters.resetPasswordIp);
-app.use("/api/auth", forgotPasswordRoutes);
+app.use("/api/auth/forgot-password", rateLimit("forgotPasswordIp"), rateLimit("forgotPasswordEmail"), forgotPasswordRoute);
+
+app.post("/api/auth/reset-password", rateLimit("resetPasswordIp"), resetPasswordRoute);
 
 app.use(slowRequestLogger);
 
