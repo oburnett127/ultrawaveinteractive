@@ -1,4 +1,4 @@
-//new version
+const logger = require("./logger.cjs");
 const { createClient } = require("redis");
 
 let client;

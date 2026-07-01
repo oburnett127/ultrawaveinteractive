@@ -410,9 +410,9 @@ app.use("/api/auth/me", rateLimit("authMe"), authMeRoute);
 
 app.use("/api/otp/init", rateLimit("otpInit"), otpInitRoute);
 
-app.use("/api/auth/forgot-password", rateLimit("forgotPasswordIp"), rateLimit("forgotPasswordEmail"), forgotPasswordRoute);
+app.use("/api/auth", rateLimit("forgotPasswordIp"), rateLimit("forgotPasswordEmail"), forgotPasswordRoute);
 
-app.post("/api/auth/reset-password", rateLimit("resetPasswordIp"), resetPasswordRoute);
+app.post("/api/auth", rateLimit("resetPasswordIp"), resetPasswordRoute);
 
 app.use(slowRequestLogger);
 

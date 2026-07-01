@@ -21,9 +21,14 @@ router.post(
   "/",
   requireAuth,
   asyncHandler(async (req, res) => {
+    logger.info(
+      "Payment request from user %d",
+      req.auth.id
+    );
+
     const { sourceId, amount, recaptchaToken } = req.body;
 
-    if (!req.auth?.id) {
+    if (!req.auth?.userId) {
       return res.status(401).json({
         error: "Unauthorized",
       });
@@ -35,9 +40,17 @@ router.post(
       });
     }
 
-    const amountInCents = Number(amount);
+    const amountNumber = Number(amount);
 
-    if (!Number.isInteger(amountInCents) || amountInCents < 100) {
+    if (!Number.isFinite(amountNumber)) {
+      return res.status(400).json({
+        error: "Invalid payment amount.",
+      });
+    }
+
+    const amountInCents = Math.round(amountNumber * 100);
+
+    if (amountInCents < 500) {
       return res.status(400).json({
         error: "Invalid payment amount.",
       });
@@ -70,7 +83,7 @@ router.post(
 
     await prisma.payment.create({
       data: {
-        userId: req.auth.id,
+        userId: req.auth.userId,
         amount: amountInCents,
         currency: "USD",
         squarePaymentId: payment.id,

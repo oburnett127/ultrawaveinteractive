@@ -3,7 +3,7 @@ const crypto = require("crypto");
 const bcrypt = require("bcrypt");
 const prisma = require("../lib/prisma.cjs");
 const logger = require("../lib/logger.cjs");
-const { getRedisClient } = require("../lib/redis.cjs");
+const { getRedis } = require("../lib/redis.cjs");
 const { Resend } = require("resend");
 
 const router = express.Router();
@@ -94,6 +94,8 @@ async function verifyRecaptcha(token, expectedAction) {
 }
 
 router.post("/forgot-password", async (req, res) => {
+  console.log("Forgot password route hit");
+
   const safeResponse = {
     ok: true,
     message:
@@ -137,7 +139,7 @@ router.post("/forgot-password", async (req, res) => {
     const tokenHash = hashToken(rawToken);
     const requestId = crypto.randomUUID();
 
-    const redis = getRedisClient();
+    const redis = await getRedis();
 
     const resetKey = `passwordReset:${tokenHash}`;
     const userLatestKey = `passwordResetLatest:${user.id}`;
