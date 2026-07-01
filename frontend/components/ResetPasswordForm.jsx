@@ -1,18 +1,15 @@
 "use client";
 
-import { useSearchParams, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import Script from "next/script";
-import styles from "@/components/ResetPassword.module.css";
+import styles from "./ResetPassword.module.css";
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL;
 const SITE_KEY = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
 
-export default function ResetPasswordForm() {
-  const searchParams = useSearchParams();
+export default function ResetPasswordForm({ token }) {
   const router = useRouter();
-
-  const token = searchParams.get("token") || "";
 
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -35,24 +32,32 @@ export default function ResetPasswordForm() {
     });
   }
 
+  function validatePassword() {
+    if (!token) {
+      return "Missing password reset token.";
+    }
+
+    if (newPassword.length < 12) {
+      return "Password must be at least 12 characters long.";
+    }
+
+    if (newPassword !== confirmPassword) {
+      return "Passwords do not match.";
+    }
+
+    return "";
+  }
+
   async function handleSubmit(event) {
     event.preventDefault();
 
     setStatusMessage("");
     setErrorMessage("");
 
-    if (!token) {
-      setErrorMessage("Missing password reset token.");
-      return;
-    }
+    const validationError = validatePassword();
 
-    if (newPassword.length < 12) {
-      setErrorMessage("Password must be at least 12 characters long.");
-      return;
-    }
-
-    if (newPassword !== confirmPassword) {
-      setErrorMessage("Passwords do not match.");
+    if (validationError) {
+      setErrorMessage(validationError);
       return;
     }
 
@@ -115,32 +120,30 @@ export default function ResetPasswordForm() {
         <form onSubmit={handleSubmit} className={styles.form} noValidate>
           <div className={styles.formGroup}>
             <label htmlFor="newPassword">New password</label>
-            <div className={styles.passwordRow}>
-              <input
-                id="newPassword"
-                name="newPassword"
-                type={showPasswords ? "text" : "password"}
-                autoComplete="new-password"
-                value={newPassword}
-                onChange={(event) => setNewPassword(event.target.value)}
-                required
-              />
-            </div>
+
+            <input
+              id="newPassword"
+              name="newPassword"
+              type={showPasswords ? "text" : "password"}
+              autoComplete="new-password"
+              value={newPassword}
+              onChange={(event) => setNewPassword(event.target.value)}
+              required
+            />
           </div>
 
           <div className={styles.formGroup}>
             <label htmlFor="confirmPassword">Confirm new password</label>
-            <div className={styles.passwordRow}>
-              <input
-                id="confirmPassword"
-                name="confirmPassword"
-                type={showPasswords ? "text" : "password"}
-                autoComplete="new-password"
-                value={confirmPassword}
-                onChange={(event) => setConfirmPassword(event.target.value)}
-                required
-              />
-            </div>
+
+            <input
+              id="confirmPassword"
+              name="confirmPassword"
+              type={showPasswords ? "text" : "password"}
+              autoComplete="new-password"
+              value={confirmPassword}
+              onChange={(event) => setConfirmPassword(event.target.value)}
+              required
+            />
           </div>
 
           <button

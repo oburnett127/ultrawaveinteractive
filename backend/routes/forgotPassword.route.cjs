@@ -1,11 +1,9 @@
-// backend/routes/auth/forgotPassword.route.cjs
-
 const express = require("express");
 const crypto = require("crypto");
 const bcrypt = require("bcrypt");
-const prisma = require("@/lib/prisma.cjs");
-const logger = require("@/lib/logger.cjs");
-const { getRedisClient } = require("@/lib/redis.cjs");
+const prisma = require("../lib/prisma.cjs");
+const logger = require("../lib/logger.cjs");
+const { getRedisClient } = require("../lib/redis.cjs");
 const { Resend } = require("resend");
 
 const router = express.Router();
@@ -15,12 +13,12 @@ const resend = new Resend(process.env.RESEND_API_KEY);
 const FRONTEND_URL =
   process.env.FRONTEND_URL || "https://ultrawaveinteractive.com";
 
+const RESEND_FROM_EMAIL =
+  process.env.RESEND_FROM_EMAIL ||
+  "Ultrawave Interactive <no-reply@auth.ultrawaveinteractive.com>";
+
 const RESET_TOKEN_TTL_SECONDS = 30 * 60;
 const BCRYPT_SALT_ROUNDS = 12;
-
-function hashResetToken(token) {
-  return crypto.createHash("sha256").update(token).digest("hex");
-}
 
 function normalizeEmail(email) {
   return String(email || "").trim().toLowerCase();
@@ -30,60 +28,81 @@ function isValidEmail(email) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
 
+function hashToken(token) {
+  return crypto.createHash("sha256").update(token).digest("hex");
+}
+
+function createResetToken() {
+  return crypto.randomBytes(32).toString("hex");
+}
+
 async function verifyRecaptcha(token, expectedAction) {
-  if (!process.env.RECAPTCHA_SECRET_KEY) {
-    logger.warn("Missing RECAPTCHA_SECRET_KEY.");
-    return false;
-  }
+  try {
+    if (!process.env.RECAPTCHA_SECRET_KEY || !token) {
+      return false;
+    }
 
-  if (!token) {
-    return false;
-  }
+    const params = new URLSearchParams();
+    params.append("secret", process.env.RECAPTCHA_SECRET_KEY);
+    params.append("response", token);
 
-  const params = new URLSearchParams();
-  params.append("secret", process.env.RECAPTCHA_SECRET_KEY);
-  params.append("response", token);
+    const response = await fetch(
+      "https://www.google.com/recaptcha/api/siteverify",
+      {
+        method: "POST",
+        body: params,
+      }
+    );
 
-  const response = await fetch("https://www.google.com/recaptcha/api/siteverify", {
-    method: "POST",
-    body: params,
-  });
+    const data = await response.json();
 
-  const data = await response.json();
+    if (!data.success) {
+      logger.warn("reCAPTCHA verification failed.", {
+        expectedAction,
+        errors: data["error-codes"],
+      });
 
-  if (!data.success) {
-    return false;
-  }
+      return false;
+    }
 
-  if (data.action && data.action !== expectedAction) {
-    logger.warn("reCAPTCHA action mismatch.", {
-      expectedAction,
-      actualAction: data.action,
+    if (data.action && data.action !== expectedAction) {
+      logger.warn("reCAPTCHA action mismatch.", {
+        expectedAction,
+        actualAction: data.action,
+      });
+
+      return false;
+    }
+
+    if (typeof data.score === "number" && data.score < 0.5) {
+      logger.warn("Low reCAPTCHA score.", {
+        expectedAction,
+        score: data.score,
+      });
+
+      return false;
+    }
+
+    return true;
+  } catch (err) {
+    logger.error("reCAPTCHA verification error.", {
+      message: err.message,
     });
+
     return false;
   }
-
-  if (typeof data.score === "number" && data.score < 0.5) {
-    logger.warn("Low reCAPTCHA score.", {
-      score: data.score,
-      action: data.action,
-    });
-    return false;
-  }
-
-  return true;
 }
 
 router.post("/forgot-password", async (req, res) => {
+  const safeResponse = {
+    ok: true,
+    message:
+      "If an account with that email exists, password reset instructions have been sent.",
+  };
+
   try {
     const email = normalizeEmail(req.body?.email);
     const recaptchaToken = req.body?.recaptchaToken;
-
-    const safeResponse = {
-      ok: true,
-      message:
-        "If an account with that email exists, password reset instructions have been sent.",
-    };
 
     if (!isValidEmail(email)) {
       return res.status(200).json(safeResponse);
@@ -114,12 +133,19 @@ router.post("/forgot-password", async (req, res) => {
       return res.status(200).json(safeResponse);
     }
 
-    const rawToken = crypto.randomBytes(32).toString("hex");
-    const tokenHash = hashResetToken(rawToken);
+    const rawToken = createResetToken();
+    const tokenHash = hashToken(rawToken);
 
     const redis = getRedisClient();
 
     const resetKey = `passwordReset:${tokenHash}`;
+    const userResetKey = `passwordResetUser:${user.id}`;
+
+    const existingTokenHash = await redis.get(userResetKey);
+
+    if (existingTokenHash) {
+      await redis.del(`passwordReset:${existingTokenHash}`);
+    }
 
     await redis.set(
       resetKey,
@@ -133,12 +159,14 @@ router.post("/forgot-password", async (req, res) => {
       }
     );
 
-    const resetUrl = `${FRONTEND_URL}/reset-password?token=${rawToken}`;
+    await redis.set(userResetKey, tokenHash, {
+      EX: RESET_TOKEN_TTL_SECONDS,
+    });
+
+    const resetUrl = `${FRONTEND_URL}/reset-password/${rawToken}`;
 
     await resend.emails.send({
-      from:
-        process.env.RESEND_FROM_EMAIL ||
-        "Ultrawave Interactive <no-reply@auth.ultrawaveinteractive.com>",
+      from: RESEND_FROM_EMAIL,
       to: user.email,
       subject: "Reset your Ultrawave Interactive password",
       html: `
@@ -157,9 +185,14 @@ router.post("/forgot-password", async (req, res) => {
       text: `Reset your password using this link: ${resetUrl}\n\nThis link expires in 30 minutes.\n\nIf you did not request this, you can ignore this email.`,
     });
 
+    logger.info("Password reset email sent.", {
+      userId: user.id,
+      email: user.email,
+    });
+
     return res.status(200).json(safeResponse);
   } catch (err) {
-    logger.error("Forgot password error.", {
+    logger.error("Forgot password route error.", {
       message: err.message,
       stack: err.stack,
     });
@@ -203,10 +236,11 @@ router.post("/reset-password", async (req, res) => {
       });
     }
 
-    const tokenHash = hashResetToken(token);
-    const resetKey = `passwordReset:${tokenHash}`;
+    const tokenHash = hashToken(token);
 
     const redis = getRedisClient();
+
+    const resetKey = `passwordReset:${tokenHash}`;
     const resetDataRaw = await redis.get(resetKey);
 
     if (!resetDataRaw) {
@@ -232,6 +266,7 @@ router.post("/reset-password", async (req, res) => {
     });
 
     await redis.del(resetKey);
+    await redis.del(`passwordResetUser:${resetData.userId}`);
 
     logger.info("Password reset completed.", {
       userId: resetData.userId,
@@ -243,7 +278,7 @@ router.post("/reset-password", async (req, res) => {
       message: "Your password has been reset. You can now sign in.",
     });
   } catch (err) {
-    logger.error("Reset password error.", {
+    logger.error("Reset password route error.", {
       message: err.message,
       stack: err.stack,
     });

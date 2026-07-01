@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Script from "next/script";
-import styles from "@/components/ForgotPassword.module.css";
+import styles from "./ForgotPassword.module.css";
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL;
 const SITE_KEY = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
@@ -52,7 +52,9 @@ export default function ForgotPasswordForm() {
       const data = await response.json();
 
       if (!response.ok || !data.ok) {
-        throw new Error(data.error || "Unable to submit password reset request.");
+        throw new Error(
+          data.error || "Unable to submit password reset request."
+        );
       }
 
       setStatusMessage(data.message);
@@ -77,13 +79,14 @@ export default function ForgotPasswordForm() {
         <h1>Forgot Password</h1>
 
         <p className={styles.instructions}>
-          Enter your email address and we will send password reset instructions
-          if an account exists.
+          Enter your email address. If an account exists, password reset
+          instructions will be sent.
         </p>
 
         <form onSubmit={handleSubmit} className={styles.form} noValidate>
           <div className={styles.formGroup}>
             <label htmlFor="email">Email address</label>
+
             <input
               id="email"
               name="email"

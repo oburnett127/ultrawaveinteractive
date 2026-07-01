@@ -1,6 +1,4 @@
-// frontend/app/forgot-password/page.jsx
-
-import ForgotPasswordForm from "@/components/ForgotPasswordForm";
+import ForgotPasswordForm from "@/components/ForgotPasswordForm.jsx";
 
 export const metadata = {
   title: "Forgot Password | Ultrawave Interactive",

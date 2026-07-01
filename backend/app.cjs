@@ -218,8 +218,8 @@ const LIMIT_CONFIG = {
   changePassword: { prefix: "rl:changePassword", limit: 5, window: 600 },
   authStatus: { prefix: "rl:authStatus", limit: 60, window: 60 },
 
-  forgotPassword: {
-    prefix: "rl:forgotPassword",
+  forgotPasswordEmail: {
+    prefix: "rl:forgotPasswordEmail",
     limit: 5,
     window: 3600,
     keyType: "email",
@@ -232,9 +232,9 @@ const LIMIT_CONFIG = {
     keyType: "ip",
   },
 
-  resetPassword: {
-    prefix: "rl:resetPassword",
-    limit: 5,
+  resetPasswordIp: {
+    prefix: "rl:resetPasswordIp",
+    limit: 10,
     window: 3600,
     keyType: "ip",
   },
@@ -369,8 +369,6 @@ const metrics = {
 
 const aiCostLimiter = makeAiCostLimiter({ getRedis, isProd });
 
-//app.use(slowRequestLogger);
-
 // --------------------------------------------------
 // 🚏 Routes (scoped + safe)
 // --------------------------------------------------
@@ -411,7 +409,12 @@ app.use("/api/auth/me", rateLimit("authMe"), authMeRoute);
 
 app.use("/api/otp/init", rateLimit("otpInit"), otpInitRoute);
 
+app.use("/api/auth/forgot-password", limiters.forgotPasswordIp);
+app.use("/api/auth/forgot-password", limiters.forgotPasswordEmail);
+app.use("/api/auth/reset-password", limiters.resetPasswordIp);
 app.use("/api/auth", forgotPasswordRoutes);
+
+app.use(slowRequestLogger);
 
 // LAST middleware
 app.use((err, req, res, next) => {
