@@ -66,7 +66,11 @@ export default function ResetPasswordForm({ token }) {
     try {
       const recaptchaToken = await getRecaptchaToken();
 
-      const response = await fetch(`${BACKEND_URL}/auth/reset-password`, {
+      const url = `${BACKEND_URL}/api/auth/forgot-password`;
+
+      //console.log("Fetching:", url);
+
+      const response = await fetch(url, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
