@@ -1,6 +1,6 @@
 // /routes/squareWebhook.route.cjs
 
-const crypto = require("crypto");
+const { WebhooksHelper } = require("square");
 const express = require("express");
 const router = express.Router();
 
@@ -89,20 +89,15 @@ router.post("/", asyncHandler(async (req, res) => {
     // 🔐 Verify signature
     // --------------------------------------------------
     try {
-      const computedSignature = crypto
-        .createHmac("sha256", signatureKey)
-        .update(rawBody)
-        .digest("base64");
+      const isValid = await WebhooksHelper.verifySignature({
+        requestBody: rawBody.toString("utf8"),
+        signatureHeader,
+        signatureKey,
+        notificationUrl:
+          "https://ultrawaveinteractive.com/api/webhooks/square",
+      });
 
-      const signaturesMatch =
-        computedSignature.length ===
-          String(signatureHeader).length &&
-        crypto.timingSafeEqual(
-          Buffer.from(computedSignature, "utf8"),
-          Buffer.from(String(signatureHeader), "utf8")
-        );
-
-      if (!signaturesMatch) {
+      if (!isValid) {
         logger.error(
           "[SquareWebhook] Signature mismatch."
         );
@@ -114,7 +109,8 @@ router.post("/", asyncHandler(async (req, res) => {
     } catch (err) {
       logger.error(
         "[SquareWebhook] Signature verification failed:",
-        err.message, err.stack
+        err.message,
+        err.stack
       );
 
       return res.status(500).json({
@@ -177,6 +173,8 @@ router.post("/", asyncHandler(async (req, res) => {
     const redis = await getRedis();
 
     const eventId = event.event_id;
+
+    logger.info(JSON.stringify(event, null, 2));
 
     if (!eventId) {
       logger.warn("[SquareWebhook] Missing event_id");
@@ -275,8 +273,11 @@ router.post("/", asyncHandler(async (req, res) => {
         return res.status(200).json({ ok: true });
       }
 
+      console.log('before if status is completed and receipt not sent');
       if ( status === "COMPLETED" && !dbPayment.receiptSent ) {
         try {
+          logger.info(`[SquareWebhook] About to send receipt to ${dbPayment.user.email}`
+);
           await sendReceiptEmail({
             to: dbPayment.user.email,
             amountCents: dbPayment.amount,

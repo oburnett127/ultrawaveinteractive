@@ -50,7 +50,7 @@ router.post(
 
     const amountInCents = Math.round(amountNumber * 100);
 
-    if (amountInCents < 500) {
+    if (amountInCents < 100) {
       return res.status(400).json({
         error: "Invalid payment amount.",
       });
