@@ -23,7 +23,7 @@ router.post(
   asyncHandler(async (req, res) => {
     logger.info(
       "Payment request from user %d",
-      req.auth.id
+      req.auth.userId
     );
 
     const { sourceId, amount, recaptchaToken } = req.body;
@@ -50,7 +50,7 @@ router.post(
 
     const amountInCents = Math.round(amountNumber * 100);
 
-    if (amountInCents < 100) {
+    if (amountInCents < 500) {
       return res.status(400).json({
         error: "Invalid payment amount.",
       });

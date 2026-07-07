@@ -145,8 +145,8 @@ export default function SquarePaymentForm() {
 
       const amountNumber = Number(cleanedAmount);
 
-      if (!Number.isFinite(amountNumber) || amountNumber < 1) {
-        throw new Error("Minimum payment amount is $1.00.");
+      if (!Number.isFinite(amountNumber) || amountNumber < 5) {
+        throw new Error("Minimum payment amount is $5.00.");
       }
 
       const card = cardRef.current;
