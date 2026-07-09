@@ -53,7 +53,7 @@ router.post("/", requireAuth, asyncHandler(async (req, res) => {
     const origin = req.headers.origin;
 
     if (
-      origin !== "https://ultrawaveinteractive.com"
+      origin !== "http://localhost:3000"
     ) {
       return res
         .status(403)

@@ -6,7 +6,7 @@ const router = express.Router();
 
 const prisma = require("../lib/prisma.cjs");
 const logger = require("../lib/logger.cjs");
-const asyncHandler = require("../lib/asyncHandler.cjs");
+const asyncHandler  = require("../lib/asyncHandler.cjs");
 
 const { getRedis } = require("../lib/redis.cjs");
 const { sendReceiptEmail } = require("../lib/sendReceiptEmail.cjs");

@@ -10,7 +10,7 @@ export default function EditBlogPostForm() {
 
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
-  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -24,11 +24,11 @@ export default function EditBlogPostForm() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setError("");
+    setMessage("");
     setLoading(true);
 
     if (!title.trim() || !content.trim()) {
-      setError("Title and content cannot be empty.");
+      setMessage("Title and content cannot be empty.");
       setLoading(false);
       return;
     }
@@ -44,7 +44,7 @@ export default function EditBlogPostForm() {
       });
 
       if (res.status === 429) {
-        setError("You're posting too fast. Please wait before retrying.");
+        setMessage("You're posting too fast. Please wait before retrying.");
         setLoading(false);
         return;
       }
@@ -61,7 +61,7 @@ export default function EditBlogPostForm() {
           message = "Server error — please try again later.";
         }
 
-        setError(message);
+        setMessage(message);
         setLoading(false);
         return;
       }
@@ -70,19 +70,20 @@ export default function EditBlogPostForm() {
       try {
         data = await res.json();
       } catch {
-        setError("Invalid server response.");
+        setMessage("Invalid server response.");
         setLoading(false);
         return;
       }
 
+      setMessage(message);
+
       if (data?.slug) {
         router.push(`/blog/${data.slug}`);
       } else {
-        setError("Unexpected server response.");
+        setMessage("Unexpected server response.");
       }
     } catch (err) {
-      //logger.error("Create post error:", err.message, err.stack);
-      setError("Unable to reach the server. Please try again.");
+      setMessage("Unable to reach the server. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -94,7 +95,7 @@ export default function EditBlogPostForm() {
         <form onSubmit={handleSubmit} noValidate>
           <h1>Create Blog Post</h1>
 
-          {error && <p className="error-text">{error}</p>}
+          {message && <p className="error-text">{message}</p>}
 
           <input
             value={title}

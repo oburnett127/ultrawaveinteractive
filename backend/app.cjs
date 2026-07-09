@@ -19,6 +19,7 @@ const leadsRoute = require("./routes/leads.route.cjs");
 const blogCreateRoute = require("./routes/blogCreate.route.cjs");
 const listRoute = require("./routes/list.route.cjs");
 const blogRoute = require("./routes/blog.route.cjs");
+const blogGetByIdRoute = require("./routes/blogGetById.route..cjs");
 const changePasswordRoute = require("./routes/changePassword.route.cjs");
 const authStatusRoute = require("./routes/authStatus.route.cjs");
 const otpSendRoute = require("./routes/otpSend.route.cjs");
@@ -399,6 +400,8 @@ app.use("/api/payment", rateLimit("payment"), paymentRoute);
 app.use("/api/blog", rateLimit("blog"), blogRoute);
 
 app.use("/api/list", rateLimit("list"), listRoute);
+
+app.use("/api/blog", rateLimit("blog"), blogGetByIdRoute);
 
 app.use("/api/auth/status", rateLimit("authStatus"), authStatusRoute);
 

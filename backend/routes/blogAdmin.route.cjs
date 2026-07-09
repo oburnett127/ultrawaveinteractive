@@ -4,7 +4,7 @@ const sanitizeHtml = require("sanitize-html");
 const prisma = require("../lib/prisma.cjs");
 const logger = require("../lib/logger.cjs");
 const { getRedis } = require("../lib/redis.cjs");
-const requireAuth = require("../guards/requireOtpVerified.cjs");
+const { requireAuth } = require("../guards/requireOtpVerified.cjs");
 const asyncHandler = require("../lib/asyncHandler.cjs");
 
 const router = express.Router();
@@ -37,7 +37,7 @@ function cleanBlogHtml(html) {
   });
 }
 
-router.put("/:id", requireAuth, asyncHandler(async (req, res) => {
+router.put("/:id", requireAuth, asyncHandler(async(req, res) => {
   try {
     if (!req.auth?.isAdmin) {
       return res.status(403).json({ message: "Forbidden." });
@@ -113,7 +113,7 @@ router.put("/:id", requireAuth, asyncHandler(async (req, res) => {
   }
 }));
 
-router.delete("/:id", requireAuth, asyncHandler(async (req, res) => {
+router.delete("/:id", requireAuth, asyncHandler(async(req, res) => {
   try {
     if (!req.auth?.isAdmin) {
       return res.status(403).json({ message: "Forbidden." });

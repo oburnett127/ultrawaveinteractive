@@ -25,7 +25,7 @@ export default function CreatePostClient() {
     }
 
     try {
-      const res = await fetch('/blog/create', {
+      const res = await fetch('/api/blog/create', {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
