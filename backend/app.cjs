@@ -32,6 +32,7 @@ const otpResendRoute = require("./routes/resendOtp.route.cjs");
 const otpInitRoute = require("./routes/otpInit.route.cjs");
 const forgotPasswordRoute = require("./routes/forgotPassword.route.cjs");
 const resetPasswordRoute = require("./routes/resetPassword.route.cjs");
+const blogAdminRoute = require("./routes/blogAdmin.route.cjs");
 const sitemapRoute = require("./routes/sitemap.route.cjs");
 const slowRequestLogger = require("./middleware/slowRequestLogger.cjs");
 
@@ -386,6 +387,8 @@ app.use("/api/salesbot", aiCostLimiter, rateLimit("salesbot"), salesbotRoute);
 app.use("/api/leads", rateLimit("leads"), leadsRoute);
 
 app.use("/api/blog/create", rateLimit("blogCreate"), blogCreateRoute);
+
+app.use("/api/blog", rateLimit("blogCreate"), blogAdminRoute);
 
 app.use("/api/change-password", rateLimit("changePassword"), changePasswordRoute);
 

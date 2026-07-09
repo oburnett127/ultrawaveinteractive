@@ -4,7 +4,7 @@ const asyncHandler = require("../lib/asyncHandler.cjs");
 
 const router = express.Router();
 
-router.post("/", (req, res) => {
+router.post("/", asyncHandler(async(req, res) => {
   res.clearCookie("token", {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
@@ -20,6 +20,6 @@ router.post("/", (req, res) => {
   return res.json({
     success: true,
   });
-});
+}));
 
 module.exports = router;

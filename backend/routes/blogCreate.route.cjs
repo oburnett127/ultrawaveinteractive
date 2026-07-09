@@ -9,6 +9,7 @@ const logger = require("../lib/logger.cjs");
 const verifyRecaptchaToken = require("../lib/verifyRecaptchaToken.cjs");
 const { hash } = require('../lib/safeLog.cjs');
 const asyncHandler = require("../lib/asyncHandler.cjs");
+const { getRedis } = require("../lib/redis.cjs");
 
 // Markdown → HTML converter
 let marked;

@@ -4,10 +4,11 @@ const bcrypt = require("bcrypt");
 const prisma = require("../lib/prisma.cjs");
 const logger = require("../lib/logger.cjs");
 const { getRedisClient } = require("../lib/redis.cjs");
+const asyncHandler = require("../lib/asyncHandler.cjs");
 
 const router = express.Router();
 
-router.post("/reset-password", async (req, res) => {
+router.post("/reset-password", asyncHandler(async (req, res) => {
   try {
     const token = String(req.body?.token || "").trim();
     const newPassword = String(req.body?.newPassword || "");
@@ -103,6 +104,6 @@ router.post("/reset-password", async (req, res) => {
       error: "Something went wrong. Please try again later.",
     });
   }
-});
+}));
 
 module.exports = router;

@@ -2,6 +2,7 @@ const express = require("express");
 const prisma = require("../lib/prisma.cjs");
 const sitePages = require("../config/sitePages.cjs");
 const { getRedis } = require("../lib/redis.cjs");
+const asyncHandler = require("../lib/asyncHandler.cjs");
 
 const router = express.Router();
 
@@ -9,7 +10,7 @@ const SITE_URL = "https://ultrawaveinteractive.com";
 const SITEMAP_CACHE_KEY = "sitemap:xml";
 const CACHE_SECONDS = 900; // 15 minutes
 
-router.get("/sitemap.xml", async (req, res) => {
+router.get("/sitemap.xml", asyncHandler(async (req, res) => {
   try {
     const redis = await getRedis();
 
@@ -67,6 +68,6 @@ router.get("/sitemap.xml", async (req, res) => {
     console.error(err);
     res.status(500).send("Unable to generate sitemap.");
   }
-});
+}));
 
 module.exports = router;

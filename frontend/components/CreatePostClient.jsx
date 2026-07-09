@@ -24,12 +24,6 @@ export default function CreatePostClient() {
       return;
     }
 
-    // const backendUrl = "/api";
-
-    // if (!backendUrl) {
-    //   throw new Error("NEXT_PUBLIC_API_BASE_URL is missing in client bundle");
-    // }
-
     try {
       const res = await fetch('/blog/create', {
         method: "POST",

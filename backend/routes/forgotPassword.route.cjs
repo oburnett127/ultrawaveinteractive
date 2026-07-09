@@ -5,6 +5,7 @@ const prisma = require("../lib/prisma.cjs");
 const logger = require("../lib/logger.cjs");
 const { getRedis } = require("../lib/redis.cjs");
 const { Resend } = require("resend");
+const asyncHandler = require("../lib/asyncHandler.cjs");
 
 const router = express.Router();
 
@@ -93,7 +94,7 @@ async function verifyRecaptcha(token, expectedAction) {
   }
 }
 
-router.post("/forgot-password", async (req, res) => {
+router.post("/forgot-password", asyncHandler(async (req, res) => {
   console.log("Forgot password route hit");
 
   const safeResponse = {
@@ -200,6 +201,6 @@ router.post("/forgot-password", async (req, res) => {
       error: "Something went wrong. Please try again later.",
     });
   }
-});
+}));
 
 module.exports = router;
