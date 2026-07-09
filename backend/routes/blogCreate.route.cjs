@@ -170,6 +170,10 @@ router.post("/", requireAuth, asyncHandler(async (req, res) => {
       },
     });
 
+    const redis = await getRedis();
+
+    await redis.del("sitemap:xml");
+
     // logger.info(
     //   `[BlogCreate] ✅ Blog post created by admin (${user.email}): ${slug}`
     // );

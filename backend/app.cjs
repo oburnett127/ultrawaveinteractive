@@ -32,6 +32,7 @@ const otpResendRoute = require("./routes/resendOtp.route.cjs");
 const otpInitRoute = require("./routes/otpInit.route.cjs");
 const forgotPasswordRoute = require("./routes/forgotPassword.route.cjs");
 const resetPasswordRoute = require("./routes/resetPassword.route.cjs");
+const sitemapRoute = require("./routes/sitemap.route.cjs");
 const slowRequestLogger = require("./middleware/slowRequestLogger.cjs");
 
 const app = express();
@@ -374,6 +375,8 @@ const aiCostLimiter = makeAiCostLimiter({ getRedis, isProd });
 // 🚏 Routes (scoped + safe)
 // --------------------------------------------------
 app.use("/api", waitForRedis);
+
+app.use("/", sitemapRoute);
 
 app.use("/api/register", rateLimit("register"), registerRoute);
 
