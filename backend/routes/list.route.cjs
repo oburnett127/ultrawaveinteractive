@@ -7,10 +7,10 @@ const asyncHandler = require("../lib/asyncHandler.cjs");
 const router = express.Router();
 
 // --- GET /api/blog/list ---
-router.get("/list", asyncHandler(async (req, res) => {
+router.get("/", asyncHandler(async (req, res) => {
   const start = Date.now();
 
-  const limit = Math.min(parseInt(req.query.limit, 10));
+  const limit = 200;
   const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
 
   try {

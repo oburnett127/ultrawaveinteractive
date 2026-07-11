@@ -152,6 +152,8 @@ router.post("/", requireAuth, asyncHandler(async (req, res) => {
       });
     }
 
+    console.log(req.auth.userId);
+
     // -------------------------------------
     // 5) Create post safely
     // -------------------------------------
@@ -160,7 +162,7 @@ router.post("/", requireAuth, asyncHandler(async (req, res) => {
         title,
         slug,
         content: cleanContent,
-        authorId: user.id,
+        authorId: String(req.auth.userId),
       },
       select: {
         id: true,
@@ -170,6 +172,9 @@ router.post("/", requireAuth, asyncHandler(async (req, res) => {
         authorId: true,
       },
     });
+
+
+    console.log('test line 1');
 
     const redis = await getRedis();
 
@@ -188,6 +193,7 @@ router.post("/", requireAuth, asyncHandler(async (req, res) => {
     });
   } catch (error) {
     logger.error("[BlogCreate] ❌ Error creating blog post:", error.message, error.stack);
+    console.log("[BlogCreate] ❌ Error creating blog post:", error.message, error.stack);
 
     // Prisma: Unique constraint
     if (error.code === "P2002") {

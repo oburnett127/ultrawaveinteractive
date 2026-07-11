@@ -12,13 +12,9 @@ async function sendReceiptEmail({
   cardBrand
 }) {
   try {
-    logger.info("sendReceiptEmail() called");
-
     const amountFormatted = (
       amountCents / 100
     ).toFixed(2);
-
-    logger.info("Calling Resend API...");
 
     const response = await resend.emails.send({
       from:
@@ -75,8 +71,6 @@ async function sendReceiptEmail({
         </div>
       `,
     });
-
-    logger.info(response);
 
     return response;
 

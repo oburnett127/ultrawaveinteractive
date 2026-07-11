@@ -1,15 +1,9 @@
-// app/blog/page.jsx
+// frontend/app/blog/page.jsx
 import Link from "next/link";
 import "./blogList.css";
 
-// ---------------------------------------------
-// ISR: revalidate blog list every 60 seconds
-// ---------------------------------------------
 export const revalidate = 60;
 
-// ---------------------------------------------
-// SEO metadata (replaces <Head />)
-// ---------------------------------------------
 export function generateMetadata() {
   return {
     title: "Blog — Ultrawave Interactive",
@@ -35,32 +29,60 @@ export function generateMetadata() {
   };
 }
 
-function getBackendUrl() {
-  return (
-    process.env.NEXT_PUBLIC_BACKEND_URL
-  );
-}
-
 export default async function BlogListPage() {
-  const backendUrl = getBackendUrl();
   let posts = [];
-  let error = null;
+  let error = "";
 
-  if(backendUrl) {
+  const backendUrl = process.env.BACKEND_INTERNAL_URL;
+
+  if (!backendUrl) {
+
+    console.log('Oklahoma');
+    console.error("Missing BACKEND_INTERNAL_URL.");
+
+    error = "The blog is temporarily unavailable.";
+  } else {
     try {
-      const res = await fetch('api/blog/list', {
-        credentials: "include",
-        next: { revalidate: 60 },
+      console.log('Texas');
+      const res = await fetch(`${backendUrl}/api/blog/list`, {
+        next: {
+          revalidate: 60,
+        },
       });
 
-      if (res.ok) {
-        const data = await res.json();
-        posts = Array.isArray(data.posts) ? data.posts : [];
-      } else {
-        throw new Error(`HTTP ${res.status}`);
+      console.log(res);
+      console.log(res.status);
+      if (!res.ok) {
+        const responseText = await res.text();
+
+        console.error("Blog list request failed:", {
+          status: res.status,
+          response: responseText,
+        });
+
+        console.log('test apples line 1');
+
+        throw new Error(`Blog API returned HTTP ${res.status}.`);
+      }
+
+      console.log('test oranges line 2');
+
+      const data = await res.json();
+
+      console.log("Blog list API response:", data);
+
+      posts = Array.isArray(data.posts) ? data.posts : [];
+
+      if (!Array.isArray(data.posts)) {
+        console.error(
+          "Blog API response did not contain a posts array:",
+          data
+        );
       }
     } catch (err) {
-      // DO NOT throw — allow ISR to recover later
+      console.error("Failed to load blog posts:", err);
+
+      error = "The blog is temporarily unavailable.";
     }
   }
 
@@ -68,17 +90,23 @@ export default async function BlogListPage() {
     <main>
       <h1>Blog</h1>
 
-      {posts.length === 0 && (
-        <p>Blog posts will appear shortly.</p>
+      {error && <p role="alert">{error}</p>}
+
+      {!error && posts.length === 0 && (
+        <p>No blog posts have been published yet.</p>
       )}
 
-      <ul>
-        {posts.map((post) => (
-          <li key={post.id}>
-            <Link href={`/blog/${post.slug}`}>{post.title}</Link>
-          </li>
-        ))}
-      </ul>
+      {posts.length > 0 && (
+        <ul>
+          {posts.map((post) => (
+            <li key={post.id}>
+              <Link href={`/blog/${post.slug}`}>
+                {post.title}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </main>
   );
 }

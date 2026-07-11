@@ -15,6 +15,7 @@ export default function CreatePostClient() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
     setError("");
     setLoading(true);
 
@@ -25,52 +26,75 @@ export default function CreatePostClient() {
     }
 
     try {
-      const res = await fetch('/api/blog/create', {
+      const res = await fetch("/api/blog/create", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+        },
         credentials: "include",
-        body: JSON.stringify({ title, content }),
+        body: JSON.stringify({
+          title,
+          content,
+        }),
       });
 
       if (res.status === 429) {
         setError("You're posting too fast. Please wait before retrying.");
-        setLoading(false);
-        return;
-      }
-
-      if (!res.ok) {
-        let message = `Request failed (${res.status})`;
-
-        try {
-          const data = await res.json();
-          if (data?.error) message = data.error;
-        } catch {}
-
-        if (res.status >= 500) {
-          message = "Server error — please try again later.";
-        }
-
-        setError(message);
-        setLoading(false);
         return;
       }
 
       let data;
+
       try {
         data = await res.json();
-      } catch {
-        setError("Invalid server response.");
-        setLoading(false);
+      } catch (err) {
+        console.error("Could not parse server response as JSON:", err);
+
+        setError(
+          res.ok
+            ? "Invalid server response."
+            : `Request failed (${res.status}).`
+        );
+
         return;
       }
 
-      if (data?.slug) {
-        router.push(`/blog/${data.slug}`);
-      } else {
-        setError("Unexpected server response.");
+      console.log("Create blog response:", data);
+
+      if (!res.ok) {
+        let message = `Request failed (${res.status})`;
+
+        if (data?.message) {
+          message = data.message;
+        } else if (data?.error) {
+          message = data.error;
+        }
+
+        if (res.status >= 500) {
+          message =
+            data?.message || "Server error — please try again later.";
+        }
+
+        setError(message);
+        return;
       }
+
+      const createdSlug = data?.post?.slug || data?.slug;
+
+      if (!createdSlug) {
+        console.error(
+          "Successful response did not include a slug:",
+          data
+        );
+
+        setError("Unexpected server response.");
+        return;
+      }
+
+      router.push(`/blog/${createdSlug}`);
     } catch (err) {
-      //logger.error("Create post error:", err.message, err.stack);
+      console.error("Create post request failed:", err);
+
       setError("Unable to reach the server. Please try again.");
     } finally {
       setLoading(false);
@@ -109,4 +133,4 @@ export default function CreatePostClient() {
       </main>
     </Protected>
   );
-}
+};

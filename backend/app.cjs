@@ -216,7 +216,7 @@ const LIMIT_CONFIG = {
   payment: { prefix: "rl:payment", limit: 10, window: 60 },
 
   blog: { prefix: "rl:blog", limit: 120, window: 60 },
-  list: { prefix: "rl:list", limit: 120, window: 60 },
+  list: { prefix: "rl:list", limit: 300, window: 60 },
 
   register: { prefix: "rl:register", limit: 5, window: 3600 },
   changePassword: { prefix: "rl:changePassword", limit: 5, window: 600 },
@@ -397,9 +397,9 @@ app.use("/api/contact", rateLimit("contact"), contactRoute);
 
 app.use("/api/payment", rateLimit("payment"), paymentRoute);
 
-app.use("/api/blog", rateLimit("blog"), blogRoute);
+app.use("/api/blog/list", rateLimit("list"), listRoute);
 
-app.use("/api/list", rateLimit("list"), listRoute);
+app.use("/api/blog/:slug", rateLimit("blog"), blogRoute);
 
 app.use("/api/blog", rateLimit("blog"), blogGetByIdRoute);
 
