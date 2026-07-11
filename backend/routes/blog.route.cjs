@@ -10,7 +10,7 @@ const asyncHandler = require("../lib/asyncHandler.cjs");
  * Safely fetch a single blog post by slug.
  * Sanitized + validated + production-safe.
  */
-router.get("/", asyncHandler(async (req, res) => {
+router.get("/:slug", asyncHandler(async (req, res) => {
   try {
     let slug = req.params?.slug || "";
 

@@ -1,5 +1,6 @@
 // app/blog/[slug]/page.jsx
 import { notFound } from "next/navigation";
+import Link from "next/link";
 import "./blogPost.css";
 
 // ---------------------------------------------
@@ -19,7 +20,7 @@ function buildDescriptionFromHtml(html, maxLength = 160) {
     : text.slice(0, maxLength).trimEnd() + "…";
 }
 
-const BACKEND_API = (process.env.BACKEND_API_URL || "").replace(/\/+$/, "");
+const BACKEND_INTERNAL_URL = (process.env.BACKEND_INTERNAL_URL || "").replace(/\/+$/, "");
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\/+$/, "");
 
 async function fetchJson(url, { revalidateSeconds = 60, timeoutMs = 6000 } = {}) {
@@ -30,14 +31,19 @@ async function fetchJson(url, { revalidateSeconds = 60, timeoutMs = 6000 } = {})
     const res = await fetch(url, {
       next: { revalidate: revalidateSeconds },
       signal: controller.signal,
-      credentials: "include"
     });
 
     if (!res.ok) {
       return { ok: false, status: res.status, data: null };
     }
 
-    return { ok: true, status: res.status, data: await res.json() };
+    const json = await res.json();
+
+    return {
+      ok: true,
+      status: res.status,
+      data: json.post ?? json,
+    };
   } catch (err) {
     return { ok: false, status: 0, data: null, error: err };
   } finally {
@@ -49,12 +55,11 @@ async function fetchJson(url, { revalidateSeconds = 60, timeoutMs = 6000 } = {})
 // Static params
 // ---------------------------------------------
 export async function generateStaticParams() {
-  if (!BACKEND_API) return [];
+  if (!BACKEND_INTERNAL_URL) return [];
 
   try {
-    const res = await fetch(`${BACKEND_API}/blog/list`, {
+    const res = await fetch(`${BACKEND_INTERNAL_URL}/api/blog/list`, {
       next: { revalidate: 60 },
-      credentials: "include"
     });
 
     if (!res.ok) return [];
@@ -72,29 +77,35 @@ export async function generateStaticParams() {
 // Metadata
 // ---------------------------------------------
 export async function generateMetadata({ params }) {
+  const { slug } = await params;
+  
   const fallback = {
     title: "Blog | Ultrawave Interactive",
     description:
       "Read web design tips, performance insights, and digital strategy articles from Ultrawave Interactive.",
     alternates: {
-      canonical: `${SITE_URL}/blog/${params.slug}`,
+      canonical: `${SITE_URL}/blog/slug}`,
     },
     openGraph: {
       type: "article",
       title: "Blog | Ultrawave Interactive",
       description:
         "Read web design tips, performance insights, and digital strategy articles from Ultrawave Interactive.",
-      url: `${SITE_URL}/blog/${params.slug}`,
+      url: `${SITE_URL}/blog/${slug}`,
       siteName: "Ultrawave Interactive",
       images: [`${SITE_URL}/images/revchart.webp`],
     },
   };
 
-  if (!BACKEND_API) return fallback;
+  if (!BACKEND_INTERNAL_URL) return fallback;
 
-  const { ok, data: post } = await fetchJson(
-    `${BACKEND_API}/blog/${params.slug}`
-  );
+  const result = await fetchJson(`${BACKEND_INTERNAL_URL}/api/blog/${encodeURIComponent(slug)}`);
+
+  if (!result.ok || !result.data) {
+      return fallback;
+  }
+
+  const post = result.data;
 
   if (!ok || !post) return fallback;
 
@@ -123,7 +134,11 @@ export async function generateMetadata({ params }) {
 // Page
 // ---------------------------------------------
 export default async function BlogPostPage({ params }) {
-  if (!BACKEND_API) {
+
+
+  if (!BACKEND_INTERNAL_URL) {
+    console.log('california');
+
     return (
       <main id="main-content">
         <article className="blog-post-container">
@@ -136,8 +151,10 @@ export default async function BlogPostPage({ params }) {
     );
   }
 
+  const slug = params.slug;
+
   const { ok, status, data: post } = await fetchJson(
-    `${BACKEND_API}/blog/${params.slug}`
+    `${BACKEND_INTERNAL_URL}/api/blog/${encodeURIComponent(slug)}`
   );
 
   if (!ok) {
@@ -170,8 +187,17 @@ export default async function BlogPostPage({ params }) {
         url: `${SITE_URL}/images/revchart.webp`,
       },
     },
-    image: [`${SITE_URL}/images/rev-chart.webp`],
+    image: [`${SITE_URL}/images/revchart.webp`],
   };
+
+  const formattedDate = new Date(post.createdAt).toLocaleDateString(
+    "en-US",
+    {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    }
+  );
 
   return (
     <>
@@ -196,6 +222,10 @@ export default async function BlogPostPage({ params }) {
             dangerouslySetInnerHTML={{ __html: post.content }}
           />
         </article>
+
+        <p>
+        <Link href="/blog">Back to blog list page</Link>
+      </p>
       </main>
     </>
   );

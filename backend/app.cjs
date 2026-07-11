@@ -399,9 +399,9 @@ app.use("/api/payment", rateLimit("payment"), paymentRoute);
 
 app.use("/api/blog/list", rateLimit("list"), listRoute);
 
-app.use("/api/blog/:slug", rateLimit("blog"), blogRoute);
-
 app.use("/api/blog", rateLimit("blog"), blogGetByIdRoute);
+
+app.use("/api/blog", rateLimit("blog"), blogRoute);
 
 app.use("/api/auth/status", rateLimit("authStatus"), authStatusRoute);
 
