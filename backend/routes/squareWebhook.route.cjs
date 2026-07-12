@@ -273,7 +273,6 @@ router.post("/", asyncHandler(async (req, res) => {
         return res.status(200).json({ ok: true });
       }
 
-      console.log('before if status is completed and receipt not sent');
       if ( status === "COMPLETED" && !dbPayment.receiptSent ) {
         try {
           logger.info(`[SquareWebhook] About to send receipt to ${dbPayment.user.email}`

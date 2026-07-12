@@ -154,7 +154,7 @@
   padding: 20px;
   background: #4b0082;
   overflow: hidden;
-  max-width: 350px;
+  max-width: 400px;
 }
 
 .customDevelopmentSection {
@@ -317,7 +317,7 @@
 .leftImageContainer,
 .rightImageContainer {
   width: 100%;
-  max-width: 350px;
+  max-width: 400px;
 }
 
 .listStartText {

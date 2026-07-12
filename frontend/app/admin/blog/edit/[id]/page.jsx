@@ -8,13 +8,15 @@ export const metadata = {
   },
 };
 
-export default function EditBlogPage({ params }) {
+export default async function EditBlogPage({ params }) {
+  const { id } = await params;
+
   return (
     <Protected otpRequired>
       <main>
         <h1>Edit Blog Post</h1>
 
-        <EditBlogPostForm id={params.id} />
+        <EditBlogPostForm id={id} />
       </main>
     </Protected>
   );

@@ -17,19 +17,7 @@ let marked;
   marked = (await import("marked")).marked;
 })();
 
-
 const router = express.Router();
-
-// -----------------------------------------
-// Rate limit: Protect blog-create endpoint
-// -----------------------------------------
-// const blogCreateLimiter = rateLimit({
-//   windowMs: 60 * 60 * 1000, // 1 hour
-//   max: 5,
-//   message: { error: "Too many blog posts created. Try again later." },
-//   standardHeaders: true,
-//   legacyHeaders: false,
-// });
 
 // -----------------------------------------
 // JSON body limit (protects DB + server)
@@ -152,8 +140,6 @@ router.post("/", requireAuth, asyncHandler(async (req, res) => {
       });
     }
 
-    console.log(req.auth.userId);
-
     // -------------------------------------
     // 5) Create post safely
     // -------------------------------------
@@ -172,9 +158,6 @@ router.post("/", requireAuth, asyncHandler(async (req, res) => {
         authorId: true,
       },
     });
-
-
-    console.log('test line 1');
 
     const redis = await getRedis();
 

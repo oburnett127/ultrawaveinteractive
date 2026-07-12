@@ -59,8 +59,6 @@ export default function CreatePostClient() {
         return;
       }
 
-      console.log("Create blog response:", data);
-
       if (!res.ok) {
         let message = `Request failed (${res.status})`;
 

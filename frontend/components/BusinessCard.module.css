@@ -6,6 +6,7 @@
   border-radius: 8px;
   padding: 1rem;
   width: 250px;        /* Fixed card width */
+  height: 150px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
   transition: transform 0.2s ease;
   margin: 0 auto;
@@ -15,16 +16,6 @@
   transform: translateY(-3px);
 }
 
-/* Hard-lock image size so all cards match */
-.card img {
-  width: 250px;        /* Fixed width */
-  height: 150px;       /* Fixed height */
-  object-fit: cover;   /* Crop nicely */
-  display: block;
-  margin: 0 auto;
-  border-radius: 5px;
-}
-
 .card p {
   margin-top: 0.5rem;
   font-size: 1rem;
@@ -32,8 +23,6 @@
 }
 
 .cardImage {
-  width: 250px;
-  height: 150px;
   object-fit: cover;
   display: block;
 }

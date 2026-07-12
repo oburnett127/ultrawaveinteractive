@@ -107,7 +107,7 @@ export async function generateMetadata({ params }) {
 
   const post = result.data;
 
-  if (!ok || !post) return fallback;
+  if (!result.ok || !post) return fallback;
 
   const url = `${SITE_URL}/blog/${post.slug}`;
   const title = `${post.title} | Ultrawave Interactive`;
@@ -134,10 +134,8 @@ export async function generateMetadata({ params }) {
 // Page
 // ---------------------------------------------
 export default async function BlogPostPage({ params }) {
-
-
   if (!BACKEND_INTERNAL_URL) {
-    console.log('california');
+
 
     return (
       <main id="main-content">
@@ -151,7 +149,7 @@ export default async function BlogPostPage({ params }) {
     );
   }
 
-  const slug = params.slug;
+  const { slug } = await params;
 
   const { ok, status, data: post } = await fetchJson(
     `${BACKEND_INTERNAL_URL}/api/blog/${encodeURIComponent(slug)}`
@@ -207,6 +205,19 @@ export default async function BlogPostPage({ params }) {
       />
 
       <main id="main-content">
+        <Link
+          href={`/admin/blog/edit/${post.id}`}
+          className="buttonLink"
+        >
+          Edit Post
+        </Link>
+
+        <Link
+          href={`/admin/blog/delete/${post.id}`}
+          className="buttonLink"
+        >
+          Delete Post
+        </Link>
         <article className="blog-post-container">
           <h1 className="blog-title">{post.title}</h1>
 
@@ -224,7 +235,7 @@ export default async function BlogPostPage({ params }) {
         </article>
 
         <p>
-        <Link href="/blog">Back to blog list page</Link>
+        <Link href="/blog">Back to main blog page</Link>
       </p>
       </main>
     </>

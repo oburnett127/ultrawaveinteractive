@@ -1,6 +1,6 @@
 const express = require("express");
 const prisma = require("../lib/prisma.cjs");
-const { getRedis } = require("../lib/redis.cjs"); // adjust path
+const { getRedis } = require("../lib/redis.cjs");
 const logger = require("../lib/logger.cjs");
 const asyncHandler = require("../lib/asyncHandler.cjs");
 
@@ -20,7 +20,7 @@ router.get("/", asyncHandler(async (req, res) => {
     let cachedData;
 
     try {
-      redis = await getRedis(); // ✅ singleton access
+      redis = await getRedis();
 
       cacheKey = `blog:list:${limit}:${offset}`;
 

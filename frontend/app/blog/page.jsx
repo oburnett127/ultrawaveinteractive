@@ -37,21 +37,17 @@ export default async function BlogListPage() {
 
   if (!backendUrl) {
 
-    console.log('Oklahoma');
     console.error("Missing BACKEND_INTERNAL_URL.");
 
     error = "The blog is temporarily unavailable.";
   } else {
     try {
-      console.log('Texas');
       const res = await fetch(`${backendUrl}/api/blog/list`, {
         next: {
           revalidate: 60,
         },
       });
 
-      console.log(res);
-      console.log(res.status);
       if (!res.ok) {
         const responseText = await res.text();
 
@@ -60,16 +56,10 @@ export default async function BlogListPage() {
           response: responseText,
         });
 
-        console.log('test apples line 1');
-
         throw new Error(`Blog API returned HTTP ${res.status}.`);
       }
 
-      console.log('test oranges line 2');
-
       const data = await res.json();
-
-      console.log("Blog list API response:", data);
 
       posts = Array.isArray(data.posts) ? data.posts : [];
 

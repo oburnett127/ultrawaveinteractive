@@ -5,16 +5,9 @@ const router = express.Router();
 const logger = require("../lib/logger.cjs");
 const asyncHandler = require("../lib/asyncHandler.cjs");
 
-/**
- * GET /api/blog/:slug
- * Safely fetch a single blog post by slug.
- * Sanitized + validated + production-safe.
- */
 router.get("/:slug", asyncHandler(async (req, res) => {
   try {
     let slug = req.params?.slug || "";
-
-    console.log('slug:', slug);
 
     // -------------------------------
     // 1) Normalize and validate slug
@@ -33,11 +26,6 @@ router.get("/:slug", asyncHandler(async (req, res) => {
       return res.status(400).json({ error: "Invalid slug format." });
     }
 
-    console.log('Montana');
-
-    // -------------------------------
-    // 2) Fetch blog post safely
-    // -------------------------------
     const post = await prisma.blogPost.findUnique({
       where: { slug },
       select: {
@@ -52,7 +40,6 @@ router.get("/:slug", asyncHandler(async (req, res) => {
     });
 
     if (!post) {
-      console.log('Wyoming');
       //logger.info(`[BlogRoute] No post found for slug '${slug}'.`);
       return res.status(404).json({ error: "Post not found." });
     }

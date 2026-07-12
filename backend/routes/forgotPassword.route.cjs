@@ -95,8 +95,6 @@ async function verifyRecaptcha(token, expectedAction) {
 }
 
 router.post("/forgot-password", asyncHandler(async (req, res) => {
-  console.log("Forgot password route hit");
-
   const safeResponse = {
     ok: true,
     message:

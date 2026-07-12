@@ -212,7 +212,7 @@ const LIMIT_CONFIG = {
   salesbot: { prefix: "rl:salesbot", limit: 20, window: 60 },
   salesbotInit: { prefix: "rl:salesbotInit", limit: 5, window: 60 },
 
-  blogCreate: { prefix: "rl:blogCreate", limit: 20, window: 3600 },
+  blogCreate: { prefix: "rl:blogCreate", limit: 100, window: 3600 },
   payment: { prefix: "rl:payment", limit: 10, window: 60 },
 
   blog: { prefix: "rl:blog", limit: 120, window: 60 },
@@ -399,9 +399,9 @@ app.use("/api/payment", rateLimit("payment"), paymentRoute);
 
 app.use("/api/blog/list", rateLimit("list"), listRoute);
 
-app.use("/api/blog", rateLimit("blog"), blogGetByIdRoute);
+app.use("/api/blog", blogGetByIdRoute);
 
-app.use("/api/blog", rateLimit("blog"), blogRoute);
+app.use("/api/blog", blogRoute);
 
 app.use("/api/auth/status", rateLimit("authStatus"), authStatusRoute);
 

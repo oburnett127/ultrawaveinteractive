@@ -1,124 +1,191 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import Protected from "@/components/Protected.jsx";
-import "./CreatePost.module.css";
+import styles from "./CreatePost.module.css";
 
-export default function EditBlogPostForm() {
+export default function EditBlogPostForm({ id }) {
   const router = useRouter();
 
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [message, setMessage] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [loadingPost, setLoadingPost] = useState(true);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    const post = fetch(`/api/blog/${id}`, {
-        credentials: "include"
-    })
+    async function loadPost() {
+      setMessage("");
+      setLoadingPost(true);
 
-    setTitle(post.title);
-    setContent(post.content);
-  }, []);
+      try {
+        const res = await fetch(`/api/blog/id/${encodeURIComponent(id)}`, {
+          method: "GET",
+          credentials: "include",
+        });
+
+        let data;
+
+        try {
+          data = await res.json();
+        } catch (err) {
+          console.error("Could not parse blog post response:", err);
+          setMessage("Invalid response while loading the blog post.");
+          return;
+        }
+
+        if (!res.ok) {
+          setMessage(
+            data?.message ||
+              data?.error ||
+              `Unable to load blog post (${res.status}).`
+          );
+
+          return;
+        }
+
+        const post = data?.post ?? data;
+
+        if (!post?.title || typeof post.content !== "string") {
+          console.error("Unexpected blog post response:", data);
+          setMessage("The server returned an unexpected blog post response.");
+          return;
+        }
+
+        setTitle(post.title);
+        setContent(post.content);
+      } catch (err) {
+        console.error("Failed to load blog post:", err);
+        setMessage("Unable to reach the server.");
+      } finally {
+        setLoadingPost(false);
+      }
+    }
+
+    if (id) {
+      loadPost();
+    } else {
+      setMessage("The blog post ID is missing.");
+      setLoadingPost(false);
+    }
+  }, [id]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
     setMessage("");
-    setLoading(true);
 
     if (!title.trim() || !content.trim()) {
       setMessage("Title and content cannot be empty.");
-      setLoading(false);
       return;
     }
 
+    setSaving(true);
+
     try {
-      await fetch(`/api/blog/${id}`, {
+      const res = await fetch(`/api/blog/${encodeURIComponent(id)}`, {
         method: "PUT",
         credentials: "include",
         headers: {
-            "Content-Type": "application/json"
+          "Content-Type": "application/json",
         },
-        body: JSON.stringify({ title, content })
+        body: JSON.stringify({
+          title: title.trim(),
+          content: content.trim(),
+        }),
       });
 
+      let data;
+
+      try {
+        data = await res.json();
+      } catch (err) {
+        console.error("Could not parse update response:", err);
+
+        setMessage(
+          res.ok
+            ? "Invalid server response."
+            : `Request failed (${res.status}).`
+        );
+
+        return;
+      }
+
       if (res.status === 429) {
-        setMessage("You're posting too fast. Please wait before retrying.");
-        setLoading(false);
+        setMessage("You're submitting too fast. Please wait before retrying.");
         return;
       }
 
       if (!res.ok) {
-        let message = `Request failed (${res.status})`;
+        setMessage(
+          data?.message ||
+            data?.error ||
+            `Request failed (${res.status}).`
+        );
 
-        try {
-          const data = await res.json();
-          if (data?.error) message = data.error;
-        } catch {}
-
-        if (res.status >= 500) {
-          message = "Server error — please try again later.";
-        }
-
-        setMessage(message);
-        setLoading(false);
         return;
       }
 
-      let data;
-      try {
-        data = await res.json();
-      } catch {
-        setMessage("Invalid server response.");
-        setLoading(false);
-        return;
-      }
+      const updatedPost = data?.post ?? data;
+      const updatedSlug = updatedPost?.slug;
 
-      setMessage(message);
+      setMessage("Blog post updated successfully.");
 
-      if (data?.slug) {
-        router.push(`/blog/${data.slug}`);
-      } else {
-        setMessage("Unexpected server response.");
+      if (updatedSlug) {
+        router.push(`/blog/${updatedSlug}`);
+        router.refresh();
       }
     } catch (err) {
+      console.error("Update blog post request failed:", err);
       setMessage("Unable to reach the server. Please try again.");
     } finally {
-      setLoading(false);
+      setSaving(false);
     }
   };
 
+  if (loadingPost) {
+    return <p>Loading blog post...</p>;
+  }
+
   return (
-    <Protected otpRequired>
-      <main id="main-content" className="create-post-container">
-        <form onSubmit={handleSubmit} noValidate>
-          <h1>Create Blog Post</h1>
+    <div className={styles.createPostContainer}>
+      <form onSubmit={handleSubmit} noValidate>
+        {message && (
+          <p className={styles.message} role="status">
+            {message}
+          </p>
+        )}
 
-          {message && <p className="error-text">{message}</p>}
+        <label htmlFor="blog-title">Title</label>
 
-          <input
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="Title"
-            required
-            disabled={loading}
-          />
+        <input
+          id="blog-title"
+          name="title"
+          type="text"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder="Title"
+          required
+          disabled={saving}
+        />
 
-          <textarea
-            value={content}
-            onChange={(e) => setContent(e.target.value)}
-            rows={20}
-            placeholder="Write your blog content here in Markdown format..."
-            required
-            disabled={loading}
-          />
+        <label htmlFor="blog-content">Content</label>
 
-          <button type="submit" disabled={loading}>
-            {loading ? "Saving..." : "Save"}
-          </button>
-        </form>
-      </main>
-    </Protected>
+        <textarea
+          id="blog-content"
+          name="content"
+          value={content}
+          onChange={(e) => setContent(e.target.value)}
+          rows={20}
+          placeholder="Write your blog content here..."
+          required
+          disabled={saving}
+        />
+
+        <button type="submit" disabled={saving}>
+          {saving ? "Saving..." : "Save Changes"}
+        </button>
+      </form>
+    </div>
   );
 }

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import styles from "./DeleteBlogPostConfirm.module.css";
 
-export default function DeleteBlogPostConfirm({ id }) {
+export default function DeleteBlogPostConfirm(params) {
   const router = useRouter();
 
   const [loading, setLoading] = useState(true);
@@ -15,7 +15,7 @@ export default function DeleteBlogPostConfirm({ id }) {
   useEffect(() => {
     async function loadPost() {
       try {
-        const response = await fetch(`/api/blog/id/${id}`, {
+        const response = await fetch(`/api/blog/id/${params.id}`, {
           credentials: "include",
         });
 
@@ -34,7 +34,7 @@ export default function DeleteBlogPostConfirm({ id }) {
     }
 
     loadPost();
-  }, [id]);
+  }, [params.id]);
 
   async function handleDelete() {
     if (deleting) {
@@ -45,7 +45,7 @@ export default function DeleteBlogPostConfirm({ id }) {
     setError("");
 
     try {
-      const response = await fetch(`/api/blog/${id}`, {
+      const response = await fetch(`/api/blog/${params.id}`, {
         method: "DELETE",
         credentials: "include",
       });

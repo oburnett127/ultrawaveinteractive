@@ -39,8 +39,6 @@ export default function ForgotPasswordForm() {
 
       const url = `${BACKEND_URL}/api/auth/forgot-password`;
 
-      //console.log("Fetching:", url);
-
       const response = await fetch(url, {
         method: "POST",
         headers: {
