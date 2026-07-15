@@ -194,12 +194,20 @@ export default async function Home() {
           </div>
         </section>
 
-        <div id="pricing">
+        <div id="pricing" className={styles.spaceBelow}>
           <PricingComparisonTable />
         </div>
 
+        <ul className={styles.unorderedList}>
+          <li className={styles.ulItem}>Marketing website only: $1,500 - $2,500 (one time flat fee)</li>
+          <li className={styles.ulItem}>Website + basic scheduling: $3,000 - $4,500 (one time flat fee)</li>
+          <li className={styles.ulItem}>Website + scheduling with multiple staff, reminders, calendar sync, cancellations, admin dashboard, etc.: $5,000–$8,000+ (one time flat fee)</li>
+          <li className={styles.ulItem}>Web applications starting at $5,000 (one time flat fee)</li>
+          <li className={styles.ulItem}>Mobile Apps Development starting at $8,000 (one time flat fee)</li>
+        </ul>
+
         <div className={styles.feeNoteText}>
-          Advanced Applications/Mobile Apps Development starting at $8,000 (one time flat fee). Note that the prices given are not final prices. Each project is different and needs different pricing depending on the needs of your business.
+          All projects will involve at least 2 rounds of revisions. Note that the prices given are not final prices. Each project is different and needs different pricing depending on the needs of your business.
         </div>
         
         <hr />

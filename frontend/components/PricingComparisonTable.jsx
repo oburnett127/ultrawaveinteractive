@@ -2,16 +2,12 @@ import styles from "./PricingComparisonTable.module.css";
 
 const rows = [
   {
-    starter: "3-5 pages",
-    business: "10+ pages",
-  },
-  {
     starter: "Contact form",
     business: "Advanced forms",
   },
   {
-    starter: "Basic design",
-    business: "Custom design",
+    starter: "No scheduling",
+    business: "Basic scheduling",
   },
   {
     starter: "Mobile responsive",
@@ -22,8 +18,8 @@ const rows = [
     business: "Custom functionality",
   },
   {
-    starter: "Starting at $800 (one time flat fee)",
-    business: "Starting at $2,500 (one time flat fee)",
+    starter: "Starting at $1,500 (one time flat fee)",
+    business: "Starting at $3,000 (one time flat fee)",
   },
 ];
 
