@@ -1,17 +1,9 @@
 // utils/security.cjs
 const crypto = require("crypto");
+const { getClientIp } = require("./client-ip.cjs");
 
 function hash(value) {
   return crypto.createHash("sha256").update(value).digest("hex");
-}
-
-function getClientIp(req) {
-  return (
-    req.headers["cf-connecting-ip"] ||
-    req.headers["x-forwarded-for"]?.split(",")[0]?.trim() ||
-    req.socket.remoteAddress ||
-    ""
-  );
 }
 
 function getUserAgent(req) {

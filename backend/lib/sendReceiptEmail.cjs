@@ -1,5 +1,5 @@
 const { Resend } = require("resend");
-const logger = require("../lib/logger.cjs");
+const { logSquareWebhook } = require("./squareWebhookLog.cjs");
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
@@ -75,10 +75,7 @@ async function sendReceiptEmail({
     return response;
 
   } catch (err) {
-    logger.error(
-      "❌ Failed to send receipt email:",
-      err.message, err.stack
-    );
+    logSquareWebhook("error", "Receipt provider request failed", { paymentId, error: err });
 
     throw err;
   }

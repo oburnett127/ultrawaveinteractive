@@ -1,6 +1,7 @@
 // app/blog/[slug]/page.jsx
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import { serializeJsonLd } from "@/lib/serializeJsonLd.cjs";
 import "./blogPost.css";
 
 // ---------------------------------------------
@@ -201,7 +202,7 @@ export default async function BlogPostPage({ params }) {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
 
       <main id="main-content">

@@ -2,10 +2,7 @@ const { dayKeyUTC, reserveCents, refundCents } = require("../lib/aiBudget.cjs");
 const { estimateReserveCents } = require("../lib/aiCost.cjs");
 const logger = require("../lib/cloudflareNormalize.cjs");
 const { normalizeIp } = require("../utils/security.cjs");
-
-function getClientIp(req) {
-  return req.realIp || req.ip || "unknown";
-}
+const { getClientIp } = require("../utils/client-ip.cjs");
 
 function makeAiCostLimiter({ getRedis, isProd }) {
   return async (req, res, next) => {

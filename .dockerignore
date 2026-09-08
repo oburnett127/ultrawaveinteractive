@@ -6,7 +6,10 @@ npm-debug.log
 frontend/.next
 frontend/node_modules
 backend/node_modules
+# Keep environment secrets out of every directory in the build context.
 .env*
+**/.env*
+!**/.env.example
 Dockerfile*
 README.md
 coverage

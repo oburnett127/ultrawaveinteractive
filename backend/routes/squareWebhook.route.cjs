@@ -5,7 +5,7 @@ const express = require("express");
 const router = express.Router();
 
 const prisma = require("../lib/prisma.cjs");
-const logger = require("../lib/logger.cjs");
+const { logSquareWebhook } = require("../lib/squareWebhookLog.cjs");
 const asyncHandler  = require("../lib/asyncHandler.cjs");
 
 const { getRedis } = require("../lib/redis.cjs");
@@ -29,6 +29,7 @@ global.__ACTIVE_WEBHOOKS__ =
   global.__ACTIVE_WEBHOOKS__ || 0;
 
 router.post("/", asyncHandler(async (req, res) => {
+  const logContext = {};
   // --------------------------------------------------
   // 🛑 Graceful shutdown protection
   // --------------------------------------------------
@@ -55,9 +56,7 @@ router.post("/", asyncHandler(async (req, res) => {
     // ✅ Validate config/body
     // --------------------------------------------------
     if (!signatureKey) {
-      logger.error(
-        "[SquareWebhook] Missing signature key."
-      );
+      logSquareWebhook("error", "Missing signature key", logContext);
 
       return res
         .status(500)
@@ -65,9 +64,7 @@ router.post("/", asyncHandler(async (req, res) => {
     }
 
     if (!signatureHeader) {
-      logger.warn(
-        "[SquareWebhook] Missing signature header."
-      );
+      logSquareWebhook("warn", "Missing signature header", logContext);
 
       return res
         .status(401)
@@ -75,9 +72,7 @@ router.post("/", asyncHandler(async (req, res) => {
     }
 
     if (!Buffer.isBuffer(rawBody)) {
-      logger.error(
-        "[SquareWebhook] Body is not raw buffer."
-      );
+      logSquareWebhook("error", "Body is not raw buffer", logContext);
 
       return res.status(400).json({
         error:
@@ -98,20 +93,14 @@ router.post("/", asyncHandler(async (req, res) => {
       });
 
       if (!isValid) {
-        logger.error(
-          "[SquareWebhook] Signature mismatch."
-        );
+        logSquareWebhook("warn", "Signature mismatch", logContext);
 
         return res
           .status(401)
           .json({ error: "Invalid signature" });
       }
     } catch (err) {
-      logger.error(
-        "[SquareWebhook] Signature verification failed:",
-        err.message,
-        err.stack
-      );
+      logSquareWebhook("error", "Signature verification failed", { ...logContext, error: err });
 
       return res.status(500).json({
         error: "Signature verification failed",
@@ -126,10 +115,7 @@ router.post("/", asyncHandler(async (req, res) => {
     try {
       event = JSON.parse(rawBody.toString("utf8"));
     } catch (err) {
-      logger.error(
-        "[SquareWebhook] Invalid JSON:",
-        err.message, err.stack
-      );
+      logSquareWebhook("warn", "Invalid JSON", { ...logContext, error: err });
 
       return res
         .status(400)
@@ -144,10 +130,7 @@ router.post("/", asyncHandler(async (req, res) => {
       typeof event !== "object" ||
       !event.type
     ) {
-      logger.warn(
-        "[SquareWebhook] Invalid payload:",
-        event
-      );
+      logSquareWebhook("warn", "Invalid payload", logContext);
 
       return res
         .status(400)
@@ -159,9 +142,6 @@ router.post("/", asyncHandler(async (req, res) => {
     const payment =
       event?.data?.object?.payment;
 
-    // logger.info(
-    //   `[SquareWebhook] Event received: ${eventType}`
-    // );
 
     // --------------------------------------------------
     // Ignore non-payment events safely
@@ -174,10 +154,12 @@ router.post("/", asyncHandler(async (req, res) => {
 
     const eventId = event.event_id;
 
-    logger.info(JSON.stringify(event, null, 2));
+    logContext.eventId = eventId;
+    logContext.eventType = eventType;
+    logSquareWebhook("info", "Event received", logContext);
 
     if (!eventId) {
-      logger.warn("[SquareWebhook] Missing event_id");
+      logSquareWebhook("warn", "Missing event_id", logContext);
 
       return res.status(400).json({
         error: "Missing event_id",
@@ -197,9 +179,7 @@ router.post("/", asyncHandler(async (req, res) => {
     );
 
     if (!alreadyProcessed) {
-      logger.info(
-        `[SquareWebhook] Duplicate webhook ignored: ${eventId}`
-      );
+      logSquareWebhook("info", "Duplicate webhook ignored", logContext);
 
       return res.status(200).json({
         ok: true,
@@ -215,10 +195,8 @@ router.post("/", asyncHandler(async (req, res) => {
       updated_at,
       amount_money,
     } = payment;
+    logContext.paymentId = squarePaymentId;
 
-    // logger.info(
-    //   `[SquareWebhook] Payment ${squarePaymentId} -> ${status}`
-    // );
 
     // --------------------------------------------------
     // 💾 Update DB
@@ -250,9 +228,6 @@ router.post("/", asyncHandler(async (req, res) => {
         },
       });
 
-      // logger.info(
-      //   `[SquareWebhook] DB updated for ${squarePaymentId}`
-      // );
 
       const dbPayment =
         await prisma.payment.findFirst({
@@ -266,17 +241,14 @@ router.post("/", asyncHandler(async (req, res) => {
         });
 
       if (!dbPayment) {
-        logger.warn(
-          `[SquareWebhook] Payment not found in DB: ${squarePaymentId}`
-        );
+        logSquareWebhook("warn", "Payment not found in DB", logContext);
 
         return res.status(200).json({ ok: true });
       }
 
       if ( status === "COMPLETED" && !dbPayment.receiptSent ) {
         try {
-          logger.info(`[SquareWebhook] About to send receipt to ${dbPayment.user.email}`
-);
+          logSquareWebhook("info", "Sending receipt", { ...logContext, localPaymentId: dbPayment.id });
           await sendReceiptEmail({
             to: dbPayment.user.email,
             amountCents: dbPayment.amount,
@@ -300,13 +272,12 @@ router.post("/", asyncHandler(async (req, res) => {
             },
           });
 
-          //logger.info(`[SquareWebhook] Receipt sent for ${squarePaymentId}`);
         } catch (err) {
-          logger.error("[SquareWebhook] Receipt email failed:", err.message, err.stack);
+          logSquareWebhook("error", "Receipt email failed", { ...logContext, error: err });
         }
       }
     } catch (err) {
-      logger.error("[SquareWebhook] DB update failed:", err.message, err.stack);
+      logSquareWebhook("error", "DB update failed", { ...logContext, error: err });
 
       // Return 200 so Square doesn't endlessly retry
       return res.status(200).json({
@@ -321,27 +292,19 @@ router.post("/", asyncHandler(async (req, res) => {
 
     switch (eventType) {
       case "payment.created":
-        logger.info(
-          `[SquareWebhook] payment.created`
-        );
+        logSquareWebhook("info", "payment.created", logContext);
         break;
 
       case "payment.updated":
-        logger.info(
-          `[SquareWebhook] payment.updated`
-        );
+        logSquareWebhook("info", "payment.updated", logContext);
         break;
 
       case "payment.canceled":
-        logger.info(
-          `[SquareWebhook] payment.canceled`
-        );
+        logSquareWebhook("info", "payment.canceled", logContext);
         break;
 
       default:
-        logger.info(
-          `[SquareWebhook] Unhandled event: ${eventType}`
-        );
+        logSquareWebhook("info", "Unhandled event", logContext);
         break;
     }
 
@@ -351,10 +314,7 @@ router.post("/", asyncHandler(async (req, res) => {
     return res.status(200).json({ ok: true });
 
   } catch (err) {
-    logger.error(
-      "[SquareWebhook] Fatal webhook error:",
-      err.message, err.stack
-    );
+    logSquareWebhook("error", "Fatal webhook error", { ...logContext, error: err });
 
     // IMPORTANT:
     // Returning 200 avoids endless retries

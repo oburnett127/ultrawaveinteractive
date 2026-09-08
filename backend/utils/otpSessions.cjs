@@ -1,19 +1,9 @@
 const crypto = require("crypto");
+const { getClientIp: getRealIp } = require("./client-ip.cjs");
 
 const OTP_SESSION_TTL_SECONDS = 10 * 60; // 10 minutes
 const RESEND_COOLDOWN_SECONDS = 30;      // 30 seconds between sends
 const MAX_VERIFY_ATTEMPTS = 8;           // lock after 8 wrong codes
-
-function getRealIp(req) {
-  // Cloudflare -> cf-connecting-ip; proxies -> x-forwarded-for
-  return (
-    req.headers["cf-connecting-ip"] ||
-    (req.headers["x-forwarded-for"] ? String(req.headers["x-forwarded-for"]).split(",")[0].trim() : null) ||
-    req.realIp ||
-    req.ip ||
-    ""
-  );
-}
 
 function hashUA(req) {
   const ua = String(req.headers["user-agent"] || "");

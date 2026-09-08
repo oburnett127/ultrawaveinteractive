@@ -1,15 +1,11 @@
+const { getClientIp } = require("../utils/client-ip.cjs");
+
 module.exports = function installCloudflareNormalization(app) {
   app.use((req, res, next) => {
     // ---------------------------------------------
     // ☁️ Real client IP (Cloudflare → proxy → Express)
     // ---------------------------------------------
-    const cfIp = req.headers["cf-connecting-ip"];
-    const xff = req.headers["x-forwarded-for"];
-
-    req.realIp =
-      cfIp ||
-      (typeof xff === "string" && xff.split(",")[0].trim()) ||
-      req.ip;
+    req.realIp = getClientIp(req);
 
     // ---------------------------------------------
     // 🌐 Original protocol (https behind proxy)
@@ -18,7 +14,7 @@ module.exports = function installCloudflareNormalization(app) {
       req.headers["x-forwarded-proto"] || req.protocol;
 
     // ---------------------------------------------
-    // ☁️ Cloudflare metadata (optional)
+    // Unverified metadata for diagnostics only, never authentication or limits.
     // ---------------------------------------------
     req.cf = {
       ray: req.headers["cf-ray"],

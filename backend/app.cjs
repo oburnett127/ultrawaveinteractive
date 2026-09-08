@@ -7,6 +7,7 @@ const { getRedis } = require("./lib/redis.cjs");
 const { makeAiCostLimiter } = require("./middleware/aiCostLimiter.cjs");
 const { slidingWindowLimit } = require("./lib/slidingLimiter.cjs");
 const logger = require("./lib/logger.cjs");
+const { getClientIp } = require("./utils/client-ip.cjs");
 const { limiterFactory } = require("./lib/redisClient.cjs");
 
 // Routes
@@ -43,9 +44,9 @@ const isProd = process.env.NODE_ENV === "production";
 // --------------------------------------------------
 // Trust proxy (Cloudflare / Northflank)
 // --------------------------------------------------
-// 1 means, trust the first proxy in front of me.
-// In your case: Cloudflare is the first proxy. Only trust the first proxy hop, not arbitrary client-supplied headers. 
-// This prevents attackers from spoofing X-Forwarded-For. Do not set to true
+// Preserve the existing one-hop deployment contract. This requires the immediate
+// proxy to sanitize/append forwarding headers and origin ingress to be restricted.
+// A hop count alone does NOT authenticate Cloudflare or protect a direct origin.
 app.set("trust proxy", 1);
 
 // --------------------------------------------------
@@ -107,9 +108,6 @@ require("./lib/csp.cjs")(app);
 // --------------------------------------------------
 // Helpers
 // --------------------------------------------------
-const getClientIp = (req) =>
-  req.headers["cf-connecting-ip"] || req.realIp || req.ip || "unknown";
-
 const withRedis = async (req) => {
   if (!req.redis) {
     req.redis = await getRedis();
