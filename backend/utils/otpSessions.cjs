@@ -1,136 +1,97 @@
-const crypto = require("crypto");
-const { getClientIp: getRealIp } = require("./client-ip.cjs");
-
-const OTP_SESSION_TTL_SECONDS = 10 * 60; // 10 minutes
-const RESEND_COOLDOWN_SECONDS = 30;      // 30 seconds between sends
-const MAX_VERIFY_ATTEMPTS = 8;           // lock after 8 wrong codes
-
-function hashUA(req) {
-  const ua = String(req.headers["user-agent"] || "");
-  return crypto.createHash("sha256").update(ua).digest("hex");
+const { randomUUID } = require('node:crypto');
+const { hash, normalizeIp, getClientIp, getUserAgent } = require('./security.cjs');
+const { uuid, email, userId, SecurityError } = require('../lib/securityInput.cjs');
+const { generateOtp, hashOtp, compareOtp } = require('../lib/otp.cjs');
+const OTP_SESSION_TTL_SECONDS = 600;
+const RESEND_COOLDOWN_SECONDS = 30;
+const MAX_VERIFY_ATTEMPTS = 5;
+function fingerprint(req) {
+  const ua = getUserAgent(req);
+  if (typeof ua !== 'string' || ua.length > 2048) throw new SecurityError('Invalid user agent.');
+  return [hash(normalizeIp(getClientIp(req))), hash(ua)];
 }
-
-function cookieOptions() {
-  const ttlSeconds = Number(process.env.OTP_SESSION_TTL_SECONDS || OTP_SESSION_TTL_SECONDS || 600);
-  const maxAge = Math.max(60, ttlSeconds) * 1000; // at least 60s, avoid 0/NaN
-
-  const isProd = process.env.NODE_ENV === "production";
-
-  return {
-    httpOnly: true,
-    secure: true,
-    sameSite: isProd ? "none" : "lax",
-    path: "/",
-    maxAge,
-  };
-}
-
-function sessionKey(sessionId) {
-  return `otpSession:${sessionId}`;
-}
-
-function resendKey(sessionId) {
-  return `otp:resend:${sessionId}`;
-}
-
-async function createOtpSession(redis, email, req) {
-  const sessionId = crypto.randomUUID();
-
-  const ip = getRealIp(req);
-  const uaHash = hashUA(req);
-
-  // Store as a hash (easy to update attempts)
-  await redis.hSet(sessionKey(sessionId), {
-    email,
-    ip,
-    uaHash,
-    attempts: "0",
-    createdAt: String(Date.now()),
-  });
-
-  await redis.expire(sessionKey(sessionId), OTP_SESSION_TTL_SECONDS);
-
-  return sessionId;
-}
-
-async function getOtpSession(redis, sessionId) {
-  if (!sessionId) return null;
-  const obj = await redis.hGetAll(sessionKey(sessionId));
-  if (!obj || !obj.email) return null;
-
-  return {
-    email: obj.email,
-    ip: obj.ip || "",
-    uaHash: obj.uaHash || "",
-    attempts: parseInt(obj.attempts || "0", 10),
-    createdAt: parseInt(obj.createdAt || "0", 10),
-  };
-}
-
-async function deleteOtpSession(redis, sessionId) {
-  if (!sessionId) return;
-  await redis.del(sessionKey(sessionId));
-  await redis.del(resendKey(sessionId));
-}
-
-async function enforceClientBinding(session, req) {
-  // Recommended: bind OTP session to IP + UA to reduce cookie theft / replay.
-  const ip = getRealIp(req);
-  const uaHash = hashUA(req);
-
-  if (session.ip && session.ip !== ip) return false;
-  if (session.uaHash && session.uaHash !== uaHash) return false;
-
-  return true;
-}
-
-async function canResend(redis, sessionId) {
-  // Use a cooldown key. If it exists, user must wait.
-  const key = resendKey(sessionId);
-  const exists = await redis.exists(key);
-  if (exists) {
-    const ttl = await redis.ttl(key);
-    return { ok: false, retryAfterSeconds: Math.max(ttl, 0) };
+const key = sid => `otpSession:${uuid(sid)}`;
+const SCRIPT = `
+local time = redis.call('TIME'); local now = tonumber(time[1])*1000 + math.floor(tonumber(time[2])/1000)
+local op = ARGV[1]
+if op == 'create' then
+ local s = cjson.decode(ARGV[4]); s.createdAt = now; s.expiresAt = now + 600000
+ return redis.call('SET', KEYS[1], cjson.encode(s), 'PX', 600000, 'NX') and 'OK' or 'INVALID'
+end
+local raw = redis.call('GET', KEYS[1]); if not raw then return 'INVALID' end
+local ok, s = pcall(cjson.decode, raw)
+local function int(v) return type(v) == 'number' and v == math.floor(v) end
+if not ok or type(s) ~= 'table' or s.version ~= 2 or not int(s.userId) or s.userId <= 0
+ or type(s.email) ~= 'string' or #s.email > 254 or not string.match(s.email, '^[^%s@]+@[^%s@]+%.[^%s@]+$')
+ or type(s.epoch) ~= 'string' or not string.match(s.epoch, '^[a-f0-9%-]+$') or #s.epoch ~= 36
+ or not int(s.createdAt) or not int(s.expiresAt) or s.expiresAt - s.createdAt ~= 600000
+ or not int(s.attempts) or s.attempts < 0 or s.attempts > 5
+ or not int(s.lastSentAt) or s.lastSentAt < 0 or not int(s.codeExpiresAt) or s.codeExpiresAt < 0 or type(s.codeHash) ~= 'string'
+ or (s.codeHash ~= '' and (#s.codeHash ~= 60 or not string.match(s.codeHash, '^%$2[aby]%$%d%d%$[./A-Za-z0-9]+$')))
+ or type(s.nonce) ~= 'string' or (s.nonce ~= '' and (#s.nonce ~= 36 or not string.match(s.nonce, '^[a-f0-9%-]+$')))
+ or not int(s.nonceExpiresAt) or s.nonceExpiresAt < 0
+ or s.expiresAt <= now or redis.call('PTTL', KEYS[1]) <= 0 then return 'INVALID' end
+if s.ipHash ~= ARGV[2] or s.uaHash ~= ARGV[3] then return 'INVALID' end
+if s.attempts >= 5 then return 'LOCKED' end
+local function save() redis.call('SET', KEYS[1], cjson.encode(s), 'KEEPTTL') end
+if op == 'read' then return cjson.encode(s) end
+if op == 'nonce' then
+ s.nonce = ARGV[4]; s.nonceExpiresAt = math.min(now + 120000, s.expiresAt); save(); return 'OK'
+end
+if op == 'send' then
+ if s.nonce == '' or s.nonce ~= ARGV[4] or s.nonceExpiresAt <= now then return 'NONCE' end
+ s.nonce = ''; s.nonceExpiresAt = 0
+ if s.lastSentAt > 0 and now - s.lastSentAt < 30000 then save(); return 'COOLDOWN:' .. math.ceil((30000-now+s.lastSentAt)/1000) end
+ s.codeHash = ARGV[5]; s.codeExpiresAt = math.min(now+300000,s.expiresAt); s.lastSentAt = now
+ save(); return cjson.encode(s)
+end
+if op == 'verify' then
+ if s.codeHash == '' or s.codeExpiresAt <= now then return 'EXPIRED' end
+ if s.codeHash ~= ARGV[4] then return 'CHANGED' end
+ if ARGV[5] == '1' then redis.call('DEL', KEYS[1]); return cjson.encode(s) end
+ s.attempts = s.attempts + 1; save()
+ if s.attempts >= 5 then return 'LOCKED' end
+ return 'WRONG'
+end
+return 'INVALID'`;
+function result(value) {
+  if (value === 'OK') return value;
+  if (value.startsWith('{')) {
+    const s = JSON.parse(value);
+    userId(s.userId); email(s.email); uuid(s.epoch);
+    if (s.codeHash && !/^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/.test(s.codeHash)) throw new SecurityError('Invalid OTP session.', 401);
+    return s;
   }
-  return { ok: true, retryAfterSeconds: 0 };
+  if (value.startsWith('COOLDOWN:')) throw new SecurityError('Wait before resending.', 429, Number(value.split(':')[1]));
+  if (value === 'LOCKED') throw new SecurityError('Too many invalid attempts. Sign in again.', 429);
+  throw new SecurityError('Invalid or expired OTP request. Sign in again or request a new code.', value === 'WRONG' ? 400 : 401);
 }
-
-async function setResendCooldown(redis, sessionId) {
-  await redis.set(resendKey(sessionId), "1", { EX: RESEND_COOLDOWN_SECONDS });
+async function transition(redis, sid, req, op, ...args) {
+  return result(await redis.eval(SCRIPT, { keys: [key(sid)], arguments: [op, ...fingerprint(req), ...args] }));
 }
-
-async function incrementAttempts(redis, sessionId) {
-  // Increment attempts in Redis (atomic)
-  const attempts = await redis.hIncrBy(sessionKey(sessionId), "attempts", 1);
-  return attempts;
+async function createOtpSession(redis, user, epoch, req) {
+  const sid = randomUUID();
+  const [ipHash, uaHash] = fingerprint(req);
+  const s = { version: 2, userId: userId(user.id), email: email(user.email), epoch: uuid(epoch), ipHash, uaHash,
+    attempts: 0, lastSentAt: 0, codeHash: '', codeExpiresAt: 0, nonce: '', nonceExpiresAt: 0 };
+  await transition(redis, sid, req, 'create', JSON.stringify(s));
+  return sid;
 }
-
-async function updateOtpSessionMeta(redis, sessionId, patch) {
-  const key = `otpSession:${sessionId}`;
-  const raw = await redis.get(key);
-  if (!raw) return;
-
-  const session = JSON.parse(raw);
-  const updated = { ...session, ...patch };
-
-  await redis.set(key, JSON.stringify(updated), {
-    EX: 600, // keep same TTL window you use elsewhere
-  });
+const getOtpSession = (redis, sid, req) => transition(redis, sid, req, 'read');
+async function issueNonce(redis, sid, req) {
+  const nonce = randomUUID(); await transition(redis, sid, req, 'nonce', nonce); return nonce;
 }
-
-
-
-module.exports = {
-  OTP_SESSION_TTL_SECONDS,
-  RESEND_COOLDOWN_SECONDS,
-  MAX_VERIFY_ATTEMPTS,
-  cookieOptions,
-  createOtpSession,
-  getOtpSession,
-  deleteOtpSession,
-  enforceClientBinding,
-  canResend,
-  setResendCooldown,
-  incrementAttempts,
-  updateOtpSessionMeta,
-};
+async function prepareSend(redis, sid, nonce, req) {
+  uuid(nonce);
+  await getOtpSession(redis, sid, req);
+  const code = generateOtp(); const codeHash = await hashOtp(code);
+  const session = await transition(redis, sid, req, 'send', nonce, codeHash);
+  return { session, code };
+}
+async function consumeOtp(redis, sid, code, req) {
+  if (typeof code !== 'string' || !/^\d{6}$/.test(code)) throw new SecurityError('Enter the 6-digit code.');
+  const observed = await getOtpSession(redis, sid, req);
+  const matches = observed.codeHash ? await compareOtp(code, observed.codeHash) : false;
+  return transition(redis, sid, req, 'verify', observed.codeHash, matches ? '1' : '0');
+}
+module.exports = { createOtpSession, getOtpSession, issueNonce, prepareSend, consumeOtp, OTP_SESSION_TTL_SECONDS, RESEND_COOLDOWN_SECONDS, MAX_VERIFY_ATTEMPTS };

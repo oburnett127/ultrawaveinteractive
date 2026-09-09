@@ -1,13 +1,13 @@
 const express = require("express");
 const { getUserFromToken } = require("../guards/requireOtpVerified.cjs");
-const asyncHandler = require("../lib/asyncHandler.cjs");
+const { securityHandler: asyncHandler } = require("../lib/securityInput.cjs");
 
 const router = express.Router();
 
 router.get(
   "/",
   asyncHandler(async (req, res) => {
-    const decoded = getUserFromToken(req);
+    const decoded = await getUserFromToken(req);
 
     if (!decoded) {
       return res.status(401).json({

@@ -19,20 +19,20 @@ function clearPreAuthCookie(res) {
   res.clearCookie("otp_session", {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
-    sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+    sameSite: "none",
     path: "/",
   });
 }
 
 function setAuthCookie(res, sid) {
-  res.cookie("otp_session", sid, getCookieOptions(7 * 24 * 60 * 60 * 1000));
+  res.cookie("token", sid, getCookieOptions(7 * 24 * 60 * 60 * 1000));
 }
 
 function clearAuthCookie(res) {
-  res.clearCookie("otp_session", {
+  res.clearCookie("token", {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
-    sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+    sameSite: "none",
     path: "/",
   });
 }

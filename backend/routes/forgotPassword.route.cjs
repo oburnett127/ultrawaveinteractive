@@ -21,13 +21,8 @@ const RESEND_FROM_EMAIL =
 const RESET_TOKEN_TTL_SECONDS = 30 * 60;
 const BCRYPT_SALT_ROUNDS = 12;
 
-function normalizeEmail(email) {
-  return String(email || "").trim().toLowerCase();
-}
-
-function isValidEmail(email) {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-}
+const { email: normalizeEmail, SecurityError } = require("../lib/securityInput.cjs");
+const verifyRecaptcha = require("../lib/verifyRecaptchaToken.cjs");
 
 function hashToken(token) {
   return crypto.createHash("sha256").update(token).digest("hex");
@@ -35,63 +30,6 @@ function hashToken(token) {
 
 function createResetToken() {
   return crypto.randomBytes(32).toString("hex");
-}
-
-async function verifyRecaptcha(token, expectedAction) {
-  try {
-    if (!process.env.RECAPTCHA_SECRET_KEY || !token) {
-      return false;
-    }
-
-    const params = new URLSearchParams();
-    params.append("secret", process.env.RECAPTCHA_SECRET_KEY);
-    params.append("response", token);
-
-    const response = await fetch(
-      "https://www.google.com/recaptcha/api/siteverify",
-      {
-        method: "POST",
-        body: params,
-      }
-    );
-
-    const data = await response.json();
-
-    if (!data.success) {
-      logger.warn("reCAPTCHA verification failed.", {
-        expectedAction,
-        errors: data["error-codes"],
-      });
-
-      return false;
-    }
-
-    if (data.action && data.action !== expectedAction) {
-      logger.warn("reCAPTCHA action mismatch.", {
-        expectedAction,
-        actualAction: data.action,
-      });
-
-      return false;
-    }
-
-    if (typeof data.score === "number" && data.score < 0.5) {
-      logger.warn("Low reCAPTCHA score.", {
-        expectedAction,
-        score: data.score,
-      });
-
-      return false;
-    }
-
-    return true;
-  } catch (err) {
-    logger.error("reCAPTCHA verification error.", {
-      message: err.message,
-    });
-
-    return false;
-  }
 }
 
 router.post("/forgot-password", asyncHandler(async (req, res) => {
@@ -105,16 +43,12 @@ router.post("/forgot-password", asyncHandler(async (req, res) => {
     const email = normalizeEmail(req.body?.email);
     const recaptchaToken = req.body?.recaptchaToken;
 
-    if (!isValidEmail(email)) {
-      return res.status(200).json(safeResponse);
-    }
-
     const recaptchaOk = await verifyRecaptcha(
       recaptchaToken,
       "forgot_password"
     );
 
-    if (!recaptchaOk) {
+    if (!recaptchaOk.success) {
       return res.status(400).json({
         ok: false,
         error: "Unable to verify this request. Please try again.",
@@ -184,15 +118,12 @@ router.post("/forgot-password", asyncHandler(async (req, res) => {
 
     logger.info("Password reset email sent.", {
       userId: user.id,
-      email: user.email,
     });
 
     return res.status(200).json(safeResponse);
   } catch (err) {
-    logger.error("Forgot password route error.", {
-      message: err.message,
-      stack: err.stack,
-    });
+    if (err instanceof SecurityError) return res.status(err.status).json({ ok: false, error: err.message });
+    logger.error("Forgot password operation unavailable.");
 
     return res.status(500).json({
       ok: false,

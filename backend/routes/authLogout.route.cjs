@@ -1,25 +1,17 @@
-// /routes/authLogout.route.cjs
-const express = require("express");
-const asyncHandler = require("../lib/asyncHandler.cjs");
-
+const express = require('express');
+const { getRedis } = require('../lib/redis.cjs');
+const { deleteAuthSession } = require('../lib/authSession.cjs');
+const { clearAuthCookie, clearPreAuthCookie } = require('../lib/authCookies.cjs');
+const { uuid, securityHandler } = require('../lib/securityInput.cjs');
 const router = express.Router();
-
-router.post("/", asyncHandler(async(req, res) => {
-  res.clearCookie("token", {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "none",
-  });
-
-  res.clearCookie("otp_session", {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "none",
-  });
-
-  return res.json({
-    success: true,
-  });
+router.post('/', securityHandler(async (req,res) => {
+  const redis = await getRedis();
+  await deleteAuthSession(req.cookies?.token,redis);
+  const sid = req.cookies?.otp_session;
+  if (sid) { try { uuid(sid); } catch { clearAuthCookie(res); clearPreAuthCookie(res); return res.json({success:true}); }
+    await redis.del(`otpSession:${sid}`);
+  }
+  clearAuthCookie(res); clearPreAuthCookie(res);
+  res.json({success:true});
 }));
-
 module.exports = router;

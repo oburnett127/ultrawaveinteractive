@@ -5,10 +5,9 @@ const bodyParser = require("body-parser");
 const cors = require("cors");
 const { getRedis } = require("./lib/redis.cjs");
 const { makeAiCostLimiter } = require("./middleware/aiCostLimiter.cjs");
-const { slidingWindowLimit } = require("./lib/slidingLimiter.cjs");
+const { makeRateLimit } = require("./middleware/securityRateLimit.cjs");
 const logger = require("./lib/logger.cjs");
 const { getClientIp } = require("./utils/client-ip.cjs");
-const { limiterFactory } = require("./lib/redisClient.cjs");
 
 // Routes
 const squareWebhookRoute = require("./routes/squareWebhook.route.cjs");
@@ -24,7 +23,6 @@ const blogGetByIdRoute = require("./routes/blogGetById.route..cjs");
 const changePasswordRoute = require("./routes/changePassword.route.cjs");
 const authStatusRoute = require("./routes/authStatus.route.cjs");
 const otpSendRoute = require("./routes/otpSend.route.cjs");
-const otpStartRoute = require("./routes/otpStart.route.cjs");
 const salesbotInitRoute = require("./routes/salesbotInit.route.cjs");
 const authLoginRoute = require("./routes/authLogin.route.cjs");
 const authVerifyOtpRoute = require("./routes/authVerifyOtp.route.cjs");
@@ -115,83 +113,6 @@ const withRedis = async (req) => {
   return req.redis;
 };
 
-const jitterTTL = (seconds) =>
-  seconds + Math.floor(Math.random() * 5); // small jitter
-
-// --------------------------------------------------
-// Sliding limiter (optimized + pipelined)
-// --------------------------------------------------
-function createSlidingLimiter({ prefix, limit, windowSeconds, keyType, failClosed = false }) {
-  return async function (req, res, next) {
-    try {
-      const redis = await withRedis(req);
-      const ip = getClientIp(req);
-      const sessionId = req.cookies?.otp_session;
-      const email = req.body?.email?.toLowerCase();
-
-      let key;
-
-      switch (keyType) {
-        case "session":
-          key = sessionId
-            ? `${prefix}:session:${sessionId}`
-            : `${prefix}:ip:${ip}`;
-          break;
-        case "email":
-          key = `${prefix}:${ip}:${email || "unknown"}`;
-          break;
-        default:
-          key = `${prefix}:${ip}`;
-      }
-
-      const now = Date.now();
-      const windowStart = now - windowSeconds * 1000;
-
-      const multi = redis.multi();
-      multi.zRemRangeByScore(key, 0, windowStart);
-      multi.zCard(key);
-
-      const [, count] = await multi.exec();
-
-      if (count >= limit) {
-        return res.status(429).json({
-          error: "rate_limit_exceeded",
-          message: "Too many requests. Please try again later.",
-        });
-      }
-
-      const multi2 = redis.multi();
-
-      multi2.zAdd(key, [
-        {
-          score: now,
-          value: `${now}-${Math.random()}`
-        }
-      ]);
-
-      multi2.expire(key, jitterTTL(windowSeconds));
-
-      await multi2.exec();
-
-      next();
-    } catch (err) {
-      logger.error("Limiter error", {
-        error: err.message,
-        stack: err.stack,
-      });
-
-      if (failClosed) {
-        return res.status(503).json({
-          error: "limiter_unavailable",
-          message: "Please try again in a moment.",
-        });
-      }
-
-      return next();
-    }
-  };
-}
-
 // --------------------------------------------------
 // Limiters (config-driven)
 // --------------------------------------------------
@@ -241,29 +162,6 @@ const LIMIT_CONFIG = {
     keyType: "ip",
   },
 };
-
-let limitersPromise = null;
-
-async function getLimiters() {
-  if (limitersPromise) return limitersPromise;
-
-  limitersPromise = (async () => {
-    const result = {};
-
-    for (const [name, cfg] of Object.entries(LIMIT_CONFIG)) {
-      result[name] = createSlidingLimiter({
-        prefix: cfg.prefix,
-        limit: Number(process.env[`RL_${name.toUpperCase()}_LIMIT`] || cfg.limit),
-        windowSeconds: Number(process.env[`RL_${name.toUpperCase()}_WINDOW`] || cfg.window),
-        keyType: cfg.keyType,
-      });
-    }
-
-    return result;
-  })();
-
-  return limitersPromise;
-}
 
 // --------------------------------------------------
 // Health & readiness
@@ -317,7 +215,7 @@ const waitForRedis = async (req, res, next) => {
 
     next();
   } catch (err) {
-    logger.error("Redis unavailable", err.message, err.stack);
+    logger.error("Redis unavailable for API security checks");
     res.status(503).json({ error: "redis_unavailable" });
   }
 };
@@ -339,27 +237,14 @@ function getSalesbotSessionId(req) {
 // --------------------------------------------------
 // Rate limit wrapper
 // --------------------------------------------------
-const rateLimit = (name) =>
-  !isProd
-    ? (req, res, next) => next()
-    : async (req, res, next) => {
-        if (req.method === "OPTIONS") return next();
-
-        try {
-          const limiters = await getLimiters();
-          const limiter = limiters[name];
-
-          if (!limiter) {
-            logger.error("Unknown limiter", { name });
-            return next();
-          }
-
-          return limiter(req, res, next);
-        } catch (err) {
-          logger.error("Rate limiter failure", name, err.message, err.stack);
-          next();
-        }
-      };
+const rateLimit = (name) => {
+  const cfg = LIMIT_CONFIG[name];
+  if (!cfg) throw new Error("Unknown rate-limit policy");
+  return makeRateLimit({ name, clientIp: getClientIp,
+    limit: Number(process.env[`RL_${name.toUpperCase()}_LIMIT`] || cfg.limit),
+    windowSeconds: Number(process.env[`RL_${name.toUpperCase()}_WINDOW`] || cfg.window),
+  });
+};
 
 // --------------------------------------------------
 // Metrics (simple example hook)
@@ -417,7 +302,8 @@ app.use("/api/auth/me", rateLimit("authMe"), authMeRoute);
 
 app.use("/api/otp/init", rateLimit("otpInit"), otpInitRoute);
 
-app.use("/api/auth", rateLimit("forgotPasswordIp"), rateLimit("forgotPasswordEmail"), forgotPasswordRoute);
+app.use("/api/auth/forgot-password", rateLimit("forgotPasswordIp"), rateLimit("forgotPasswordEmail"));
+app.use("/api/auth", forgotPasswordRoute);
 
 app.post("/api/auth", rateLimit("resetPasswordIp"), resetPasswordRoute);
 

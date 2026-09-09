@@ -8,7 +8,9 @@ const verifyRecaptchaToken = require("../lib/verifyRecaptchaToken.cjs");
 const logger = require("../lib/logger.cjs");
 const { safeUser } = require("../lib/safeLog.cjs");
 const asyncHandler = require("../lib/asyncHandler.cjs");
-const { randomUUID } = require("crypto");
+const { createOtpSession } = require("../utils/otpSessions.cjs");
+const { getUserEpoch } = require("../lib/authSession.cjs");
+const { email: normalizeEmail, SecurityError, securityHandler } = require("../lib/securityInput.cjs");
 
 const router = express.Router();
 
@@ -16,9 +18,10 @@ const OTP_SESSION_TTL_SECONDS = 10 * 60;
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCKOUT_MINUTES = 15;
 
-router.post("/", asyncHandler(async (req, res) => {
-    const email = String(req.body.email || "").trim().toLowerCase();
-    const password = String(req.body.password || "");
+router.post("/", securityHandler(async (req, res) => {
+    const email = normalizeEmail(req.body?.email);
+    const password = req.body?.password;
+    if (typeof password !== "string") throw new SecurityError("Invalid email or password.");
 
     const genericError = {
       message: "Invalid email or password.",
@@ -141,31 +144,8 @@ router.post("/", asyncHandler(async (req, res) => {
       });
     }
 
-    const preAuthSid = randomUUID();
-
-    const payload = {
-      userId: user.id,
-      email: user.email,
-      isAdmin: user.isAdmin,
-
-      ipHash: hash(normalizeIp(getClientIp(req))),
-      uaHash: hash(getUserAgent(req)),
-
-      otpVerified: false,
-
-      codeHash: null,
-      codeExpiresAt: null,
-
-      attempts: 0,
-      maxAttempts: 5,
-
-      createdAt: Date.now(),
-      lastSentAt: 0,
-    };
-
-    await redis.set(`otpSession:${preAuthSid}`, JSON.stringify(payload), {
-      EX: OTP_SESSION_TTL_SECONDS,
-    });
+    const epoch = await getUserEpoch(user.id, redis);
+    const preAuthSid = await createOtpSession(redis, user, epoch, req);
 
     setPreAuthCookie(res, preAuthSid);
 

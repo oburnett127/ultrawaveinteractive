@@ -3,17 +3,18 @@ const express = require("express");
 const bcrypt = require("bcrypt");
 const prisma = require("../lib/prisma.cjs");
 const verifyRecaptchaToken = require("../lib/verifyRecaptchaToken.cjs");
-const { sanitizeEmail, sanitizeBasicText } = require("../lib/sanitizers.cjs");
+const { sanitizeBasicText } = require("../lib/sanitizers.cjs");
 const logger = require("../lib/logger.cjs");
 const asyncHandler = require("../lib/asyncHandler.cjs");
 
+const { email: normalizeEmail, SecurityError } = require("../lib/securityInput.cjs");
 const router = express.Router();
 
 // ---------------------------------------------
 // Helper: Password strength check
 // ---------------------------------------------
 function validatePassword(password) {
-  if (typeof password !== "string" || password.length < 8) return false;
+  if (typeof password !== "string" || password.length < 8 || password.length > 1000) return false;
 
   const hasLetter = /[A-Za-z]/.test(password);
   const hasNumber = /\d/.test(password);
@@ -46,14 +47,15 @@ router.post("/", asyncHandler(async (req, res) => {
     if (!recaptcha.success) {
       return res.status(400).json({
         ok: false,
-        error: `Failed reCAPTCHA verification: ${recaptcha.error || "unknown"}`,
+        error: "Failed reCAPTCHA verification.",
       });
     }
 
     // --------------------------------------------------
     // 2) Email sanitization + validation
     // --------------------------------------------------
-    const safeEmail = sanitizeEmail(String(emailText || ""));
+    const safeEmail = normalizeEmail(emailText);
+    if (name !== undefined && (typeof name !== "string" || name.length > 200)) throw new SecurityError("Invalid name.");
     if (!safeEmail) {
       return res.status(400).json({ ok: false, error: "Invalid email format." });
     }
@@ -106,7 +108,7 @@ router.post("/", asyncHandler(async (req, res) => {
     });
 
     logger.info(
-      `[Register] ✅ User created: ${safeEmail} (${Date.now() - start}ms)`
+      `[Register] User created (${Date.now() - start}ms)`
     );
 
     return res.status(201).json({
@@ -116,12 +118,12 @@ router.post("/", asyncHandler(async (req, res) => {
       user,
     });
   } catch (err) {
-    logger.error("[Register] ❌ Unexpected error:", err.message, err.stack);
+    if (err instanceof SecurityError) return res.status(err.status).json({ ok: false, error: err.message });
+    logger.error("Registration unavailable");
 
     return res.status(500).json({
       ok: false,
       error: "Internal server error.",
-      message: process.env.NODE_ENV === "development" ? err.message : undefined,
       timestamp: new Date().toISOString(),
     });
   }
