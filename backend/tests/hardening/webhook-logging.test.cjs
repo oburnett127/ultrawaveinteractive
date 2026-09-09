@@ -8,7 +8,7 @@ const { operationalFields } = require("../../lib/squareWebhookLog.cjs");
 function load(relative, dependencies) {
   const module = { exports: {} };
   vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, "../..", relative), "utf8"), {
-    module, exports: module.exports, Buffer,
+    module, exports: module.exports, Buffer, AbortSignal,
     process: { env: { SQUARE_WEBHOOK_SIGNATURE_KEY: "synthetic-signature-key", RESEND_API_KEY: "synthetic-mail-key" } },
     global: {},
     require(name) {
@@ -19,27 +19,29 @@ function load(relative, dependencies) {
   return module.exports;
 }
 
-function harness({ fail, invalidSignature = false, missingPayment = false, duplicate = false } = {}) {
+function harness({ fail, invalidSignature = false, duplicate = false } = {}) {
   const logs = [];
   const logger = Object.fromEntries(["info", "warn", "error"].map((level) => [level, (...args) => logs.push([level, ...args])]));
   const safeLog = load("lib/squareWebhookLog.cjs", { "./logger.cjs": logger });
-  let handler;
-  const route = { post(_path, fn) { handler = fn; } };
+  const { makePaymentIntegrity } = require("../../lib/paymentIntegrity.cjs");
+  const { PaymentError } = require("../../lib/paymentContract.cjs");
   const failure = new Error("customer-private@example.test card-private provider-secret");
-  failure.code = "P2000";
-  const payment = { id: "local-id", amount: 500, receiptSent: false, user: { email: "customer-private@example.test", name: "customer-private" } };
+  let accepted = null;
+  const service = makePaymentIntegrity({ prisma: { squareWebhookEvent: {
+    create: async ({ data }) => {
+      if (fail === "database") throw failure;
+      if (duplicate) { accepted = data; throw Object.assign(new Error("duplicate"), { code: "P2002" }); }
+      accepted = data;
+    },
+    findUnique: async () => accepted,
+  } }, log: safeLog.logSquareWebhook });
+  let handler;
   load("routes/squareWebhook.route.cjs", {
     square: { WebhooksHelper: { verifySignature: async () => { if (fail === "signature") throw failure; return !invalidSignature; } } },
-    express: { Router: () => route },
-    "../lib/prisma.cjs": { payment: {
-      updateMany: async () => { if (fail === "database") throw failure; },
-      findFirst: async () => missingPayment ? null : payment,
-      update: async () => {},
-    } },
+    express: { Router: () => ({ post(_path, fn) { handler = fn; } }) },
+    "../lib/paymentRuntime.cjs": { service },
+    "../lib/paymentContract.cjs": { PaymentError },
     "../lib/squareWebhookLog.cjs": safeLog,
-    "../lib/asyncHandler.cjs": (fn) => fn,
-    "../lib/redis.cjs": { getRedis: async () => { if (fail === "redis") throw failure; return { set: async () => duplicate ? null : "OK" }; } },
-    "../lib/sendReceiptEmail.cjs": { sendReceiptEmail: async () => { if (fail === "email") throw failure; } },
   });
   return { logs, async invoke(body) {
     const response = { statusCode: 200, status(code) { this.statusCode = code; return this; }, json(value) { this.body = value; return this; }, send(value) { this.body = value; return this; } };
@@ -66,15 +68,15 @@ test("malformed identifiers and error codes cannot inject log records or payload
   assert.deepEqual(fields, { errorType: "Error", locations: [] });
 });
 
-for (const options of [{}, { fail: "database" }, { fail: "email" }, { fail: "signature" }, { fail: "redis" }, { missingPayment: true }, { duplicate: true }, { invalidSignature: true }]) {
+for (const options of [{}, { fail: "database" }, { fail: "signature" }, { duplicate: true }, { invalidSignature: true }]) {
   test(`actual webhook logging excludes sensitive fields: ${JSON.stringify(options)}`, async () => {
     const run = harness(options);
     const response = await run.invoke(event);
-    assert.equal(response.statusCode, options.invalidSignature ? 401 : options.fail === "signature" ? 500 : 200);
+    assert.equal(response.statusCode, options.invalidSignature ? 401 : options.fail ? 503 : 200);
     const emitted = JSON.stringify(run.logs);
     assert.doesNotMatch(emitted, /customer-private|card-private|brand-private|provider-secret|card_details|amount_money|customer_id/);
     assert.ok(run.logs.length > 0);
-    if (!options.invalidSignature && !["signature", "redis"].includes(options.fail)) assert.match(emitted, /event-123/);
+    if (!options.invalidSignature && !options.fail) assert.match(emitted, /event-123/);
   });
 }
 
@@ -97,4 +99,19 @@ test("receipt helper also sanitizes thrown provider errors and still rethrows", 
   await assert.rejects(receipt.sendReceiptEmail({ amountCents: 500, paymentId: "square-123" }), /provider-secret/);
   assert.match(JSON.stringify(logs), /square-123/);
   assert.doesNotMatch(JSON.stringify(logs), /customer-private|provider-secret/);
+});
+
+
+test("receipt helper treats a resolved provider rejection as failure", async () => {
+  const logs = [];
+  const safeLog = load("lib/squareWebhookLog.cjs", { "./logger.cjs": { error: (...args) => logs.push(args) } });
+  const receipt = load("lib/sendReceiptEmail.cjs", {
+    "./squareWebhookLog.cjs": safeLog,
+    resend: { Resend: class { constructor() { this.emails = { send: async (_body, options) => {
+      assert.equal(options.idempotencyKey, "receipt/test");
+      return { data: null, error: { message: "private-email@example.test" } };
+    } }; } } },
+  });
+  await assert.rejects(receipt.sendReceiptEmail({ amountCents: 500, paymentId: "square-123", idempotencyKey: "receipt/test" }), /did not confirm/);
+  assert.doesNotMatch(JSON.stringify(logs), /private-email/);
 });

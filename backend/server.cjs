@@ -5,6 +5,8 @@ require("dotenv").config({
   path: path.join(__dirname, ".env"),
 });
 
+require("./lib/paymentSecrets.cjs").validatePaymentDataKey();
+
 const http = require("http");
 const app = require("./app.cjs");
 const { disconnectRedisClient } = require("./lib/redisClient.cjs");
@@ -15,6 +17,8 @@ const PORT = Number(process.env.PORT) || 8080;
 
 let shuttingDown = false;
 let activeWebhooks = 0;
+const { startPaymentWorker } = require("./lib/paymentRuntime.cjs");
+const stopPaymentWorker = startPaymentWorker();
 
 // --------------------------------------------------
 // HTTP server (Express ONLY — no Next.js)
@@ -61,6 +65,7 @@ async function shutdown(signal) {
       }
 
       try {
+        await stopPaymentWorker();
         await prisma.$disconnect();
       } catch (err) {
         logger.error("[Prisma shutdown error]", {

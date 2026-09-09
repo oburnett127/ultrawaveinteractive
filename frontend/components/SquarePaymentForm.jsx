@@ -13,13 +13,90 @@ export default function SquarePaymentForm() {
   const paymentsRef = useRef(null);
   const cardRef = useRef(null);
   const initializedRef = useRef(false);
-  const abortControllerRef = useRef(null);
+  const busyRef = useRef(false);
+  const intentRef = useRef(null);
 
   const [user, setUser] = useState(null);
   const [amount, setAmount] = useState("");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [cardReady, setCardReady] = useState(false);
+  const [attempt, setAttempt] = useState(null);
+  const [recovered, setRecovered] = useState(false);
+  const [uncertain, setUncertain] = useState(false);
+  const storageKey = user ? `payment-intent:${user.id}` : null;
+  const terminal = attempt && ["COMPLETED", "FAILED"].includes(attempt.state);
+  const active = attempt && !terminal;
+
+  function showAttempt(value) {
+    setAttempt(value);
+    setUncertain(false);
+    if (!value) return;
+    setAmount((value.amountCents / 100).toFixed(2));
+    const messages = {
+      READY: "Payment amount reserved. Submit your card to continue.",
+      PROCESSING: "Your payment is processing. Please wait.",
+      PENDING: "Your payment is processing. We are checking its status.",
+      UNKNOWN: "The outcome is not yet confirmed. We are checking this payment; do not make another payment.",
+      REVIEW: "The outcome needs verification. Please contact us before making another payment.",
+      COMPLETED: "Payment completed successfully.",
+      FAILED: "Payment definitively failed. You may start a new payment.",
+    };
+    setMessage(messages[value.state] || messages.UNKNOWN);
+  }
+
+  async function request(url, body) {
+    const response = await fetch(url, {
+      method: body ? "POST" : "GET", credentials: "include", cache: "no-store",
+      headers: body ? { "Content-Type": "application/json" } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(35000),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Could not confirm payment status.");
+    return data.attempt;
+  }
+
+  async function recover() {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setLoading(true);
+    try {
+      const intent = intentRef.current;
+      let current;
+      if (intent) {
+        current = intent.id
+          ? await request(`/api/payment/attempts/${intent.id}`)
+          : await request("/api/payment/attempts", { clientRequestId: intent.clientRequestId, amount: intent.amount });
+        intent.id = current.id;
+        localStorage.setItem(storageKey, JSON.stringify(intent));
+      } else {
+        current = await request("/api/payment/latest");
+        if (current) current = await request(`/api/payment/attempts/${current.id}`);
+      }
+      showAttempt(current);
+      setRecovered(true);
+    } catch {
+      setUncertain(true);
+      setMessage("Unable to confirm payment status. Check this payment again before starting another.");
+    } finally { busyRef.current = false; setLoading(false); }
+  }
+
+  useEffect(() => {
+    if (!storageKey) return;
+    try { intentRef.current = JSON.parse(localStorage.getItem(storageKey) || "null"); }
+    catch { setUncertain(true); setMessage("Unable to restore payment details. Contact us before making another payment."); return; }
+    recover();
+    // Recovery is scoped to the authenticated customer, not rendering changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [storageKey]);
+
+  useEffect(() => {
+    if (!attempt || !["PROCESSING", "PENDING", "UNKNOWN"].includes(attempt.state)) return;
+    const timer = setInterval(recover, 15000);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [attempt?.id, attempt?.state, storageKey]);
 
   const siteKey = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
   const squareAppId = process.env.NEXT_PUBLIC_SQUARE_APPLICATION_ID;
@@ -91,7 +168,6 @@ export default function SquarePaymentForm() {
 
         cardRef.current = card;
         initializedRef.current = true;
-        setMessage("");
       } catch (err) {
         setMessage("⚠️ Payment system unavailable.");
       }
@@ -103,12 +179,6 @@ export default function SquarePaymentForm() {
       cancelled = true;
     };
   }, [user, squareAppId, squareLocationId]);
-
-  useEffect(() => {
-    return () => {
-      abortControllerRef.current?.abort();
-    };
-  }, []);
 
   async function getRecaptchaToken() {
     if (!siteKey) {
@@ -130,81 +200,63 @@ export default function SquarePaymentForm() {
 
   async function handlePayment(e) {
     e.preventDefault();
-
-    if (loading) return;
-
+    if (busyRef.current || !recovered || uncertain || terminal || (active && attempt.state !== "READY")) return;
+    busyRef.current = true;
     setLoading(true);
-    setMessage("");
-
+    let submitted = false;
     try {
-      const cleanedAmount = amount.trim();
-
-      if (!/^\d+(\.\d{1,2})?$/.test(cleanedAmount)) {
-        throw new Error("Please enter a valid amount.");
+      if (!/^(0|[1-9]\d{0,5})(\.\d{1,2})?$/.test(amount) || Number(amount) < 5 || Number(amount) > 10000) {
+        throw new Error("Enter an amount between $5.00 and $10,000.00 with at most two decimal places.");
       }
-
-      const amountNumber = Number(cleanedAmount);
-
-      if (!Number.isFinite(amountNumber) || amountNumber < 5) {
-        throw new Error("Minimum payment amount is $5.00.");
+      let current = attempt;
+      if (!current) {
+        const intent = intentRef.current || { clientRequestId: crypto.randomUUID(), amount };
+        // Persist intent before the first HTTP call, including loss of its response.
+        localStorage.setItem(storageKey, JSON.stringify(intent));
+        intentRef.current = intent;
+        submitted = true;
+        current = await request("/api/payment/attempts", { clientRequestId: intent.clientRequestId, amount: intent.amount });
+        intent.id = current.id;
+        localStorage.setItem(storageKey, JSON.stringify(intent));
+        showAttempt(current);
+        if (current.state !== "READY" || current.amountCents !== Math.round(Number(amount) * 100)) return;
       }
-
-      const card = cardRef.current;
-
-      if (!card) {
-        throw new Error("Payment form is not ready yet.");
-      }
-
+      submitted = false;
       const recaptchaToken = await getRecaptchaToken();
+      if (!cardRef.current) throw new Error("Payment form is not ready yet.");
+      const result = await cardRef.current.tokenize();
+      if (result.status !== "OK") throw new Error("Card could not be tokenized. Check the card details.");
+      submitted = true;
+      setMessage("Your payment is processing. Please wait.");
+      showAttempt(await request(`/api/payment/attempts/${current.id}/submit`, { sourceId: result.token, recaptchaToken }));
+    } catch (error) {
+      if (submitted) {
+        setUncertain(true);
+        setMessage("Payment outcome is not confirmed. Check this payment's status; do not submit a new payment.");
+      } else setMessage(error.message);
+    } finally { busyRef.current = false; setLoading(false); }
+  }
 
-      const result = await card.tokenize();
+  async function changeAmount() {
+    if (busyRef.current || uncertain || attempt?.state !== "READY") return;
+    busyRef.current = true;
+    setLoading(true);
+    try {
+      showAttempt(await request(`/api/payment/attempts/${attempt.id}/cancel`, {}));
+      setMessage("Unsubmitted payment canceled. You may start a new payment with a different amount.");
+    } catch {
+      setUncertain(true);
+      setMessage("Check payment status before changing the amount.");
+    } finally { busyRef.current = false; setLoading(false); }
+  }
 
-      if (result.status !== "OK") {
-        throw new Error("Card could not be processed.");
-      }
-
-      abortControllerRef.current?.abort();
-
-      const controller = new AbortController();
-      abortControllerRef.current = controller;
-
-      const timeout = setTimeout(() => {
-        controller.abort();
-      }, 10000);
-
-      const res = await fetch("/api/payment", {
-        method: "POST",
-        credentials: "include",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          sourceId: result.token,
-          amount: cleanedAmount,
-          recaptchaToken,
-        }),
-        signal: controller.signal,
-      });
-
-      clearTimeout(timeout);
-
-      const data = await res.json().catch(() => ({}));
-
-      if (!res.ok) {
-        throw new Error(data.error || data.message || "Payment failed.");
-      }
-
-      setMessage("✅ Payment successful!");
-      setAmount("");
-    } catch (err) {
-      setMessage(
-        err.name === "AbortError"
-          ? "⚠️ Request timed out. Please try again."
-          : `❌ ${err.message}`
-      );
-    } finally {
-      setLoading(false);
-    }
+  function newPayment() {
+    if (!terminal || uncertain || busyRef.current) return;
+    localStorage.removeItem(storageKey);
+    intentRef.current = null;
+    setAttempt(null);
+    setAmount("");
+    setMessage("");
   }
 
   if (!user) {
@@ -252,10 +304,11 @@ export default function SquarePaymentForm() {
               type="number"
               step="0.01"
               min="5"
+              max="10000"
               placeholder="Amount"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              disabled={loading}
+              disabled={loading || !!attempt || uncertain || !recovered}
               required
             />
 
@@ -267,7 +320,7 @@ export default function SquarePaymentForm() {
               aria-labelledby="card-label"
             ></div>
 
-            <button type="submit" disabled={loading || !cardReady}>
+            <button type="submit" disabled={loading || !cardReady || !recovered || uncertain || terminal || (active && attempt.state !== "READY")}>
               {loading
                 ? "Processing..."
                 : amount
@@ -275,6 +328,15 @@ export default function SquarePaymentForm() {
                 : "Pay"}
             </button>
 
+            {(uncertain || active || !recovered) && (
+              <button type="button" onClick={recover} disabled={loading}>Check payment status</button>
+            )}
+            {attempt?.state === "READY" && !uncertain && (
+              <button type="button" onClick={changeAmount} disabled={loading}>Change amount</button>
+            )}
+            {terminal && !uncertain && (
+              <button type="button" onClick={newPayment} disabled={loading}>Start a new payment</button>
+            )}
             {message && (
               <p className="payment-message" role="status" aria-live="polite">
                 {message}

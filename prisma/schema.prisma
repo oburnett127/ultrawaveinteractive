@@ -22,6 +22,7 @@ model User {
   updatedAt           DateTime @updatedAt
 
   payments            Payment[]
+  paymentAttempts     PaymentAttempt[]
 
   @@index([lockoutUntil])
   @@index([createdAt])
@@ -47,6 +48,8 @@ model Payment {
   cardLast4        String?
 
   receiptSent      Boolean  @default(false)
+  squareUpdatedAt  DateTime? @db.DateTime(3)
+  receipt          PaymentReceipt?
 
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
@@ -82,4 +85,83 @@ model Lead {
 
   @@index([createdAt])
   @@index([email])
+}
+// One immutable payment identity per explicit browser intent. Only unresolved
+// attempts hold activeUserId, preventing concurrent fresh charges for a user.
+model PaymentAttempt {
+  id              String   @id @db.VarChar(36)
+  userId          Int
+  user            User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  clientRequestId String   @db.VarChar(36)
+  activeUserId    Int?     @unique
+  idempotencyKey  String   @unique @db.VarChar(36)
+  amount          Int
+  currency        String   @default("USD") @db.VarChar(3)
+  state           String   @default("READY") @db.VarChar(24)
+  squarePaymentId String?  @unique
+  sourceEncrypted String?  @db.Text
+  submittedAt     DateTime? @db.DateTime(3)
+  reconciliationDeadline DateTime? @db.DateTime(3)
+  createCalls     Int      @default(0)
+  recoveries      PaymentAttemptRecovery[]
+  leaseToken      String?  @db.VarChar(36)
+  leaseUntil      DateTime? @db.DateTime(3)
+  nextRunAt       DateTime @default(now()) @db.DateTime(3)
+  tries           Int      @default(0)
+  lastError       String?  @db.VarChar(64)
+  createdAt       DateTime @default(now()) @db.DateTime(3)
+  updatedAt       DateTime @updatedAt @db.DateTime(3)
+
+  @@unique([userId, clientRequestId])
+  @@index([state, nextRunAt])
+}
+
+// Minimal verified event identity; current payment is fetched from Square.
+// Raw customer/card payloads are intentionally not retained.
+model SquareWebhookEvent {
+  id              String   @id @db.VarChar(128)
+  eventType       String   @db.VarChar(64)
+  squarePaymentId String   @db.VarChar(128)
+  state           String   @default("RECEIVED") @db.VarChar(24)
+  leaseToken      String?  @db.VarChar(36)
+  leaseUntil      DateTime? @db.DateTime(3)
+  nextRunAt       DateTime @default(now()) @db.DateTime(3)
+  tries           Int      @default(0)
+  lastError       String?  @db.VarChar(64)
+  createdAt       DateTime @default(now()) @db.DateTime(3)
+  updatedAt       DateTime @updatedAt @db.DateTime(3)
+
+  @@index([state, nextRunAt])
+}
+
+model PaymentReceipt {
+  id              String   @id @db.VarChar(36)
+  paymentId       String   @unique
+  payment         Payment  @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  payloadEncrypted String  @db.Text
+  state           String   @default("RECEIVED") @db.VarChar(24)
+  providerId      String?
+  firstSendAt     DateTime? @db.DateTime(3)
+  leaseToken      String?  @db.VarChar(36)
+  leaseUntil      DateTime? @db.DateTime(3)
+  nextRunAt       DateTime @default(now()) @db.DateTime(3)
+  tries           Int      @default(0)
+  lastError       String?  @db.VarChar(64)
+  createdAt       DateTime @default(now()) @db.DateTime(3)
+  updatedAt       DateTime @updatedAt @db.DateTime(3)
+
+  @@index([state, nextRunAt])
+}
+
+// Append-only operator actions. Actor ID is retained even if the account changes.
+model PaymentAttemptRecovery {
+  id              String @id @db.VarChar(36)
+  attemptId       String @db.VarChar(36)
+  attempt         PaymentAttempt @relation(fields: [attemptId], references: [id], onDelete: Restrict)
+  operatorId      Int
+  action          String @db.VarChar(24)
+  squarePaymentId String?
+  createdAt       DateTime @default(now()) @db.DateTime(3)
+
+  @@index([attemptId, createdAt])
 }
