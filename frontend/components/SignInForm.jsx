@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import Script from "next/script";
+import { executeRecaptcha } from "@/lib/recaptcha.cjs";
 import styles from './SignInForm.module.css';
 
 export default function SignInForm() {
@@ -15,7 +15,7 @@ export default function SignInForm() {
   const [err, setErr] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  
+
   //const backendUrl = "/api";
 
   async function handleSubmit(e) {
@@ -25,7 +25,7 @@ export default function SignInForm() {
 
     setErr("");
 
-    if (!email.trim() || !password.trim()) {
+    if (!email.trim() || !password) {
       setErr("Email and password are required.");
       return;
     }
@@ -33,22 +33,7 @@ export default function SignInForm() {
     setLoading(true);
 
     try {
-      let recaptchaToken = null;
-
-      if (window.grecaptcha && SITE_KEY) {
-        recaptchaToken = await new Promise((resolve, reject) => {
-          try {
-            window.grecaptcha.ready(() => {
-              window.grecaptcha
-                .execute(SITE_KEY, { action: "login" })
-                .then(resolve)
-                .catch(reject);
-            });
-          } catch (err) {
-            reject(err);
-          }
-        });
-      }
+      const recaptchaToken = await executeRecaptcha(SITE_KEY, "login");
 
       const res = await fetch('/api/auth/login', {
         method: "POST",
@@ -86,11 +71,8 @@ export default function SignInForm() {
 
   return (
     <>
-      <Script
-        src={`https://www.google.com/recaptcha/api.js?render=${SITE_KEY}`}
-        strategy="afterInteractive"
-      />
-      
+
+
       <div className={styles.signinStyling}>
 
         <h1>Sign in</h1>

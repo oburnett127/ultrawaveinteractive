@@ -1,3 +1,4 @@
+const { credentialFingerprint } = require('../lib/credential.cjs');
 const { randomUUID } = require('node:crypto');
 const { hash, normalizeIp, getClientIp, getUserAgent } = require('./security.cjs');
 const { uuid, email, userId, SecurityError } = require('../lib/securityInput.cjs');
@@ -22,6 +23,7 @@ local raw = redis.call('GET', KEYS[1]); if not raw then return 'INVALID' end
 local ok, s = pcall(cjson.decode, raw)
 local function int(v) return type(v) == 'number' and v == math.floor(v) end
 if not ok or type(s) ~= 'table' or s.version ~= 2 or not int(s.userId) or s.userId <= 0
+ or type(s.credential) ~= 'string' or #s.credential ~= 64 or not string.match(s.credential, '^[a-f0-9]+$')
  or type(s.email) ~= 'string' or #s.email > 254 or not string.match(s.email, '^[^%s@]+@[^%s@]+%.[^%s@]+$')
  or type(s.epoch) ~= 'string' or not string.match(s.epoch, '^[a-f0-9%-]+$') or #s.epoch ~= 36
  or not int(s.createdAt) or not int(s.expiresAt) or s.expiresAt - s.createdAt ~= 600000
@@ -72,7 +74,7 @@ async function transition(redis, sid, req, op, ...args) {
 async function createOtpSession(redis, user, epoch, req) {
   const sid = randomUUID();
   const [ipHash, uaHash] = fingerprint(req);
-  const s = { version: 2, userId: userId(user.id), email: email(user.email), epoch: uuid(epoch), ipHash, uaHash,
+  const s = { credential: credentialFingerprint(user.passwordHash), version: 2, userId: userId(user.id), email: email(user.email), epoch: uuid(epoch), ipHash, uaHash,
     attempts: 0, lastSentAt: 0, codeHash: '', codeExpiresAt: 0, nonce: '', nonceExpiresAt: 0 };
   await transition(redis, sid, req, 'create', JSON.stringify(s));
   return sid;

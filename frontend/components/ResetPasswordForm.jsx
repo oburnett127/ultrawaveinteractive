@@ -2,10 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import Script from "next/script";
+import { executeRecaptcha } from "@/lib/recaptcha.cjs";
 import styles from "./ResetPassword.module.css";
 
-const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL;
 const SITE_KEY = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
 
 export default function ResetPasswordForm({ token }) {
@@ -18,28 +17,14 @@ export default function ResetPasswordForm({ token }) {
   const [errorMessage, setErrorMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  async function getRecaptchaToken() {
-    if (!SITE_KEY) {
-      throw new Error("Missing reCAPTCHA site key.");
-    }
-
-    if (!window.grecaptcha) {
-      throw new Error("reCAPTCHA has not loaded yet.");
-    }
-
-    return await window.grecaptcha.execute(SITE_KEY, {
-      action: "reset_password",
-    });
-  }
+  const getRecaptchaToken = () => executeRecaptcha(SITE_KEY, "reset_password");
 
   function validatePassword() {
     if (!token) {
       return "Missing password reset token.";
     }
 
-    if (newPassword.length < 12) {
-      return "Password must be at least 12 characters long.";
-    }
+    if (!newPassword) return "Enter a new password.";
 
     if (newPassword !== confirmPassword) {
       return "Passwords do not match.";
@@ -66,7 +51,7 @@ export default function ResetPasswordForm({ token }) {
     try {
       const recaptchaToken = await getRecaptchaToken();
 
-      const url = `${BACKEND_URL}/api/auth/forgot-password`;
+      const url = "/api/auth/reset-password";
 
       const response = await fetch(url, {
         method: "POST",
@@ -88,6 +73,7 @@ export default function ResetPasswordForm({ token }) {
       }
 
       setStatusMessage(data.message);
+      window.dispatchEvent(new Event("auth-changed"));
       setNewPassword("");
       setConfirmPassword("");
 
@@ -103,15 +89,12 @@ export default function ResetPasswordForm({ token }) {
 
   return (
     <>
-      {SITE_KEY && (
-        <Script
-          src={`https://www.google.com/recaptcha/api.js?render=${SITE_KEY}`}
-          strategy="afterInteractive"
-        />
-      )}
+
 
       <main className={styles.container}>
         <h1>Reset Password</h1>
+        <p>Use at least 8 characters, including a letter, number, and symbol, and no more than 72 UTF-8 bytes.</p>
+        <p><a href="/forgot-password">Request a new reset link</a></p>
 
         {!token && (
           <p className={styles.errorMessage}>

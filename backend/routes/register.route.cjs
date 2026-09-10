@@ -1,6 +1,6 @@
 // /routes/register.route.cjs
 const express = require("express");
-const bcrypt = require("bcrypt");
+const { hashPassword } = require("../lib/passwords.cjs");
 const prisma = require("../lib/prisma.cjs");
 const verifyRecaptchaToken = require("../lib/verifyRecaptchaToken.cjs");
 const { sanitizeBasicText } = require("../lib/sanitizers.cjs");
@@ -10,18 +10,7 @@ const asyncHandler = require("../lib/asyncHandler.cjs");
 const { email: normalizeEmail, SecurityError } = require("../lib/securityInput.cjs");
 const router = express.Router();
 
-// ---------------------------------------------
-// Helper: Password strength check
-// ---------------------------------------------
-function validatePassword(password) {
-  if (typeof password !== "string" || password.length < 8 || password.length > 1000) return false;
-
-  const hasLetter = /[A-Za-z]/.test(password);
-  const hasNumber = /\d/.test(password);
-  const hasSymbol = /[^A-Za-z0-9]/.test(password);
-
-  return hasLetter && hasNumber && hasSymbol;
-}
+const { validatePassword, PASSWORD_MESSAGE } = require('../lib/passwordPolicy.cjs');
 
 // ---------------------------------------------
 // POST /api/register
@@ -67,7 +56,7 @@ router.post("/", asyncHandler(async (req, res) => {
       return res.status(400).json({
         ok: false,
         error:
-          "Password must be at least 8 characters and include a letter, number, and symbol.",
+          PASSWORD_MESSAGE,
       });
     }
 
@@ -86,7 +75,7 @@ router.post("/", asyncHandler(async (req, res) => {
     // --------------------------------------------------
     // 5) Hash password (password must NOT be sanitized)
     // --------------------------------------------------
-    const hashedPassword = await bcrypt.hash(password, 12);
+    const hashedPassword = await hashPassword(password);
 
     // --------------------------------------------------
     // 6) Create user in database

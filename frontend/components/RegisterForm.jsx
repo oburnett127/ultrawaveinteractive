@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import Script from "next/script";
+import { executeRecaptcha } from "@/lib/recaptcha.cjs";
 import styles from "@/components/RegisterForm.module.css";
 
 export default function RegisterForm() {
@@ -21,19 +21,8 @@ export default function RegisterForm() {
   // reCAPTCHA v3 token
   // ------------------------------------
   async function getRecaptchaToken() {
-    if (!window.grecaptcha) {
-      setErrorMsg("reCAPTCHA failed to load. Please refresh the page.");
-      return null;
-    }
-
-    try {
-      return await window.grecaptcha.execute(SITE_KEY, {
-        action: "register",
-      });
-    } catch (e) {
-      //logger.error("reCAPTCHA execute error:", e);
-      return null;
-    }
+    try { return await executeRecaptcha(SITE_KEY, "register"); }
+    catch (err) { setErrorMsg(err.message); return null; }
   }
 
   // ------------------------------------
@@ -52,15 +41,11 @@ export default function RegisterForm() {
       return;
     }
 
-    if (!emailText.trim() || !password.trim() || !name.trim()) {
+    if (!emailText.trim() || !password || !name.trim()) {
       setErrorMsg("All fields are required.");
       return;
     }
 
-    if (password.length < 8) {
-      setErrorMsg("Password must be at least 8 characters.");
-      return;
-    }
 
     if (!SITE_KEY) {
       setErrorMsg("Site configuration missing. Please contact support.");
@@ -116,14 +101,12 @@ export default function RegisterForm() {
 
   return (
     <>
-      <Script
-          src={`https://www.google.com/recaptcha/api.js?render=${SITE_KEY}`}
-          strategy="afterInteractive"
-        />
-        
+
+
       <div className={styles.registerStyling}>
 
         <h1>Create Account</h1>
+        <p>Use at least 8 characters, including a letter, number, and symbol, and no more than 72 UTF-8 bytes.</p>
 
         {!SITE_KEY && (
           <p className="red-text">

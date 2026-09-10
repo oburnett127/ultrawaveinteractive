@@ -6,6 +6,7 @@ const { saveAuthSession } = require('../lib/authSession.cjs');
 const { setAuthCookie, clearPreAuthCookie } = require('../lib/authCookies.cjs');
 const verifyRecaptchaToken = require('../lib/verifyRecaptchaToken.cjs');
 const { uuid, SecurityError, securityHandler } = require('../lib/securityInput.cjs');
+const { matchesCredential } = require('../lib/credential.cjs');
 const router = express.Router();
 router.post('/', securityHandler(async (req,res) => {
   const sid = uuid(req.cookies?.otp_session);
@@ -15,9 +16,9 @@ router.post('/', securityHandler(async (req,res) => {
   // This deletes the ceremony atomically before any session issuance. A lost
   // response or subsequent failure requires a new password-authenticated login.
   const ceremony = await consumeOtp(redis,sid,req.body.code,req);
-  const user = await prisma.user.findUnique({where:{id:ceremony.userId},select:{id:true,isActive:true}});
-  if (!user?.isActive) throw new SecurityError('Account unavailable.',401);
-  const token = await saveAuthSession(user.id,ceremony.epoch,redis);
+  const user = await prisma.user.findUnique({where:{id:ceremony.userId},select:{id:true,isActive:true,passwordHash:true}});
+  if (!matchesCredential(ceremony, user)) throw new SecurityError('Account unavailable.',401);
+  const token = await saveAuthSession(user.id,ceremony.epoch,redis,ceremony.credential);
   setAuthCookie(res,token);
   clearPreAuthCookie(res);
   res.json({ok:true,authenticated:true});

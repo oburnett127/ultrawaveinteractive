@@ -29,6 +29,7 @@ const authVerifyOtpRoute = require("./routes/authVerifyOtp.route.cjs");
 const authLogoutRoute = require("./routes/authLogout.route.cjs");
 const authMeRoute = require("./routes/authMe.route.cjs");
 const otpResendRoute = require("./routes/resendOtp.route.cjs");
+const otpStatusRoute = require("./routes/otpStatus.route.cjs");
 const otpInitRoute = require("./routes/otpInit.route.cjs");
 const forgotPasswordRoute = require("./routes/forgotPassword.route.cjs");
 const resetPasswordRoute = require("./routes/resetPassword.route.cjs");
@@ -121,6 +122,7 @@ const LIMIT_CONFIG = {
   logout: { prefix: "rl:logout", limit: 20, window: 60 },
   authMe: { prefix: "rl:authMe", limit: 60, window: 60 },
 
+  otpStatus: { prefix: "rl:otpStatus", limit: 60, window: 60 },
   otpInit: { prefix: "rl:otpInit", limit: 10, window: 300 },
   otpSend: { prefix: "rl:otpSend", limit: 5, window: 300, keyType: "session" },
   otpVerify: { prefix: "rl:otpVerify", limit: 6, window: 300, keyType: "session" },
@@ -259,6 +261,12 @@ const aiCostLimiter = makeAiCostLimiter({ getRedis, isProd });
 // --------------------------------------------------
 // 🚏 Routes (scoped + safe)
 // --------------------------------------------------
+// Account responses, including limiter/store errors, must never be cached.
+app.use(["/api/auth", "/api/otp", "/api/change-password", "/api/register"], (req, res, next) => {
+  res.setHeader("Cache-Control", "private, no-store");
+  next();
+});
+
 app.use("/api", waitForRedis);
 
 app.use("/", sitemapRoute);
@@ -305,7 +313,9 @@ app.use("/api/otp/init", rateLimit("otpInit"), otpInitRoute);
 app.use("/api/auth/forgot-password", rateLimit("forgotPasswordIp"), rateLimit("forgotPasswordEmail"));
 app.use("/api/auth", forgotPasswordRoute);
 
-app.post("/api/auth", rateLimit("resetPasswordIp"), resetPasswordRoute);
+app.use("/api/auth/reset-password", rateLimit("resetPasswordIp"), resetPasswordRoute);
+
+app.use("/api/otp/status", rateLimit("otpStatus"), otpStatusRoute);
 
 app.use(slowRequestLogger);
 

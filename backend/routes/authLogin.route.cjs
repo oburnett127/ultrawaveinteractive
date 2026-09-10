@@ -12,6 +12,7 @@ const { createOtpSession } = require("../utils/otpSessions.cjs");
 const { getUserEpoch } = require("../lib/authSession.cjs");
 const { email: normalizeEmail, SecurityError, securityHandler } = require("../lib/securityInput.cjs");
 
+const { requirePassword } = require('../lib/passwordPolicy.cjs');
 const router = express.Router();
 
 const OTP_SESSION_TTL_SECONDS = 10 * 60;
@@ -21,17 +22,13 @@ const LOCKOUT_MINUTES = 15;
 router.post("/", securityHandler(async (req, res) => {
     const email = normalizeEmail(req.body?.email);
     const password = req.body?.password;
-    if (typeof password !== "string") throw new SecurityError("Invalid email or password.");
+    requirePassword(password);
 
     const genericError = {
       message: "Invalid email or password.",
     };
 
     if (!email || !password) {
-      return res.status(400).json(genericError);
-    }
-
-    if (email.length > 254 || password.length > 1000) {
       return res.status(400).json(genericError);
     }
 

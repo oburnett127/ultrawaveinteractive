@@ -10,6 +10,7 @@ const {createRequire}=require('node:module');
 const express=require('express');
 const otp=require('../../utils/otpSessions.cjs');
 const auth=require('../../lib/authSession.cjs');
+const {credentialFingerprint}=require('../../lib/credential.cjs');
 const {generateOtp}=require('../../lib/otp.cjs');
 const {makeRateLimit}=require('../../middleware/securityRateLimit.cjs');
 const {slidingWindowLimit}=require('../../lib/slidingLimiter.cjs');
@@ -28,7 +29,7 @@ else {
  // Keep evidence through every assertion. Only this isolated instance is used;
  // no flushing or key deletion is needed for cross-test isolation.
  async function fixture(){
-  const user={id:sequence++,email:`${randomUUID()}@example.test`,isActive:true,isAdmin:false};tracked.push(user);
+  const user={passwordHash:"synthetic-test-hash",id:sequence++,email:`${randomUUID()}@example.test`,isActive:true,isAdmin:false};tracked.push(user);
   const request=req();
   const epoch=await auth.getUserEpoch(user.id,redis);
   const sid=await otp.createOtpSession(redis,user,epoch,request);request.cookies.otp_session=sid;
@@ -118,7 +119,7 @@ else {
  test('security store exceptions never authorize OTP or sessions',async()=>{
   const h=await fixture(),broken={eval:async()=>{throw new Error('store down');}};
   await assert.rejects(otp.consumeOtp(broken,h.sid,h.code,h.request));
-  const token=await auth.saveAuthSession(h.user.id,h.epoch,redis);
+  const token=await auth.saveAuthSession(h.user.id,h.epoch,redis,credentialFingerprint(h.user.passwordHash));
   await assert.rejects(auth.getAuthSession(token,broken));
  });
  test('atomic rate limiter admits exactly five of twenty-five concurrent requests',async()=>{
@@ -162,14 +163,14 @@ else {
   assert.equal((await limit('login',requests,2)).filter(r=>r.admitted).length,2);
  });
  test('session TTL is bounded and immutable ID is authoritative',async()=>{
-  const h=await fixture(),token=await auth.saveAuthSession(h.user.id,h.epoch,redis);
+  const h=await fixture(),token=await auth.saveAuthSession(h.user.id,h.epoch,redis,credentialFingerprint(h.user.passwordHash));
   const decoded=jwt.decode(token);assert.equal(decoded.sub,String(h.user.id));assert.equal(decoded.email,undefined);
   assert.equal(decoded.exp-decoded.iat,604800);
   assert.ok(await redis.ttl(`auth:session:${decoded.sid}`)<=604800);
   h.user.email='changed@example.test';const user=await guard().getUserFromToken({cookies:{token}});assert.equal(user.id,h.user.id);assert.equal(user.email,'changed@example.test');
  });
  for(const kind of ['anonymous','missing session','expired session','inactive','deleted','recreated account','old email JWT','malformed session'])test(`auth rejects ${kind}`,async()=>{
-  const h=await fixture();let token=await auth.saveAuthSession(h.user.id,h.epoch,redis);const decoded=jwt.decode(token);
+  const h=await fixture();let token=await auth.saveAuthSession(h.user.id,h.epoch,redis,credentialFingerprint(h.user.passwordHash));const decoded=jwt.decode(token);
   if(kind==='anonymous')token=undefined;
   if(kind==='missing session')await redis.del(`auth:session:${decoded.sid}`);
   if(kind==='expired session'){await redis.pExpire(`auth:session:${decoded.sid}`,10);await new Promise(r=>setTimeout(r,25));}
@@ -180,17 +181,17 @@ else {
   const res=response();let next=false;await guard().requireAuth({cookies:{token}},res,()=>next=true);assert.equal(next,false);assert.equal(res.statusCode,401);
  });
  test('actual logout revokes copied token and clears cookies only after store success',async()=>{
-  const h=await fixture(),token=await auth.saveAuthSession(h.user.id,h.epoch,redis);
+  const h=await fixture(),token=await auth.saveAuthSession(h.user.id,h.epoch,redis,credentialFingerprint(h.user.passwordHash));
   const run=handler('routes/authLogout.route.cjs',{'../lib/redis.cjs':{getRedis:async()=>redis}});
   const res=response();await run({cookies:{token}},res);assert.equal(res.body.success,true);assert.equal(await auth.getAuthSession(token,redis),null);
  });
  test('revoke-all invalidates sessions and prevents old ceremonies issuing sessions',async()=>{
-  const h=await fixture(),tokens=await Promise.all([1,2].map(()=>auth.saveAuthSession(h.user.id,h.epoch,redis)));
+  const h=await fixture(),tokens=await Promise.all([1,2].map(()=>auth.saveAuthSession(h.user.id,h.epoch,redis,credentialFingerprint(h.user.passwordHash))));
   await auth.revokeUserSessions(h.user.id,redis);
   for(const token of tokens)assert.equal(await auth.getAuthSession(token,redis),null);
-  await assert.rejects(auth.saveAuthSession(h.user.id,h.epoch,redis),{status:401});
+  await assert.rejects(auth.saveAuthSession(h.user.id,h.epoch,redis,credentialFingerprint(h.user.passwordHash)),{status:401});
   const epoch=await auth.getUserEpoch(h.user.id,redis);assert.notEqual(epoch,h.epoch);
-  assert.ok(await auth.getAuthSession(await auth.saveAuthSession(h.user.id,epoch,redis),redis));
+  assert.ok(await auth.getAuthSession(await auth.saveAuthSession(h.user.id,epoch,redis,credentialFingerprint(h.user.passwordHash)),redis));
  });
  function verifyRoute(h,save=auth.saveAuthSession){return handler('routes/authVerifyOtp.route.cjs',{
   '../lib/redis.cjs':{getRedis:async()=>redis},'../lib/prisma.cjs':{user:{findUnique:async()=>h.user}},
@@ -236,12 +237,12 @@ else {
   const results=await limit('otpSend',requests,3);assert.equal(results.filter(r=>r.admitted).length,3);
  });
  test('valid session passes actual authorization guard with current database role',async()=>{
-  const h=await fixture(),token=await auth.saveAuthSession(h.user.id,h.epoch,redis);h.user.isAdmin=true;
+  const h=await fixture(),token=await auth.saveAuthSession(h.user.id,h.epoch,redis,credentialFingerprint(h.user.passwordHash));h.user.isAdmin=true;
   const request={cookies:{token}},res=response();let next=false;await guard().requireAuth(request,res,()=>next=true);
   assert.equal(next,true);assert.equal(request.auth.userId,h.user.id);assert.equal(request.auth.isAdmin,true);
  });
  test('expired JWT is rejected even while its Redis session still exists',async()=>{
-  const h=await fixture(),token=await auth.saveAuthSession(h.user.id,h.epoch,redis),decoded=jwt.decode(token);
+  const h=await fixture(),token=await auth.saveAuthSession(h.user.id,h.epoch,redis,credentialFingerprint(h.user.passwordHash)),decoded=jwt.decode(token);
   const expired=jwt.sign({sid:decoded.sid},process.env.JWT_SECRET,{subject:decoded.sub,expiresIn:-1});
   assert.equal(await auth.getAuthSession(expired,redis),null);assert.equal(await redis.exists(`auth:session:${decoded.sid}`),1);
  });
@@ -255,7 +256,7 @@ else {
   const run=handler('routes/authLogout.route.cjs',{'../lib/redis.cjs':{getRedis:async()=>{throw new Error('store down');}}});
   const res=response();await run({cookies:{token:'copied'}},res);assert.equal(res.statusCode,503);assert.notEqual(res.body.success,true);
  });
- for(const data of [{email:[]},{codeHash:'malformed'},{nonce:[]},{createdAt:null},{version:1},{epoch:null}])test(`malformed OTP state rejects all operations: ${JSON.stringify(data)}`,async()=>{
+ for(const data of [{email:[]},{codeHash:'malformed'},{nonce:[]},{createdAt:null},{version:1},{epoch:null},{credential:null},{credential:'bad'}])test(`malformed OTP state rejects all operations: ${JSON.stringify(data)}`,async()=>{
   const h=await fixture();await patch(h,data);
   await assert.rejects(otp.issueNonce(redis,h.sid,h.request));await assert.rejects(otp.prepareSend(redis,h.sid,h.nonce,h.request));await assert.rejects(otp.consumeOtp(redis,h.sid,h.code,h.request));
  });

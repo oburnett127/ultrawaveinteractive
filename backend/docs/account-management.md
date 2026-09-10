@@ -1,0 +1,183 @@
+Commit 4 restores account recovery and credential replacement on the active Commit 3 authentication architecture. This is the implementation and validation report for the uncommitted work on 2026-09-09.
+
+Starting HEAD was `8ee35207b9f99f7960c9ba8ef07604ef5049a933` and the worktree was clean. HEAD is unchanged. The observed `origin/main` also points to Commit 3 (`git rev-list --left-right --count origin/main...HEAD` reports `0 0`).
+
+1. Exact changed and added files, relative to the repository root, are recorded in the inventory at the end of this report. There are 25 modified files and 10 added files, including this report. No files were staged.
+
+2. Forgot-password validates the email with Commit 3's strict input helper before lookup, normalizes the validated email, checks `forgot_password` through the shared strict reCAPTCHA verifier, and retains separate IP/account limiter middleware. For an active account, it generates 32 cryptographically random bytes, encoded as 64 lowercase hexadecimal characters. After Resend confirms acceptance, Redis stores `passwordReset:v2:<SHA-256(token)>` with `{userId, credential}` using `SET NX EX 1800`. `credential` is SHA-256 of the current salted password hash. Neither the bearer token nor the email is stored in reset authority. The expiry is 30 minutes from activation. The token targets immutable `User.id`; changing an email does not move its authority to another account.
+
+3. The only reset endpoint is `POST /api/auth/reset-password`, with JSON `{token, newPassword, recaptchaToken}`. All three inputs must be strings. The token must be exactly 64 lowercase hex characters, the password must satisfy the shared policy, and reCAPTCHA must pass action `reset_password`, minimum score, and hostname validation. There is no email/user ID authorization input. Success is HTTP 200 with `{ok:true,message:"Your password has been reset. Sign in with your new password."}`. Invalid/expired/used authority and invalid inputs return 400; a competing credential/account update returns 409; infrastructure/persistence uncertainty returns generic 503; rate limiting returns 429. Browser requests use same-origin `/api` with credentials so the response can clear the browser's existing authentication and OTP cookies. Neither token nor password is returned in JSON.
+
+4. Resend's installed SDK returns provider failures as resolved `{data:null,error:...}` values, so promise resolution alone is insufficient. Recovery checks both absence of `error` and presence of `data.id`. Rejected, thrown, or unconfirmed delivery creates no reset authority. Account-specific delivery/activation failures return the same status/body as unknown and inactive accounts. The public message is deliberately conditional: “Request received. If the account is eligible and email delivery succeeds, you will receive a reset link. If no email arrives, try again later.” It never asserts successful delivery. Provider diagnostics and bearer tokens are not logged or returned. A mail accepted before Redis activation fails can contain an unusable link; requesting recovery again is the safe response. Activation is never attempted after rejected or uncertain mail delivery.
+
+5. Password change remains at the existing canonical `POST /api/change-password`. It uses the live `requireAuth` guard and `req.auth.userId`, independent IP/user rate limiting, strict action `change_password`, and unmodified string `currentPassword`/`newPassword` values. It fetches that active user by ID, compares the current password, rejects an identical new password, and conditionally updates only that user. Submitted email/user ID fields confer no authority. Success returns `{ok:true,message:"Password changed. Sign in again with your new password."}` and clears both cookies. Invalid current credentials do not update or revoke anything.
+
+6. The now-active `lib/passwordPolicy.cjs` preserves registration's composition rule: at least eight JavaScript string code units, at least one ASCII letter, one digit, and one non-ASCII-alphanumeric character (including whitespace, as before). No uppercase/lowercase requirement was added. The maximum is exactly 72 UTF-8 bytes, checked by `Buffer.byteLength(password, 'utf8')` before bcrypt. Registration, reset, and change share this new-password rule and the active bcrypt hashing helper (cost 12). Login/current-password comparison requires a nonempty string within 72 bytes but does not impose new composition requirements on historical credentials. No flow trims, normalizes, HTML-sanitizes, or truncates passwords. Frontend confirmation checks do not implement a competing composition policy; the API is authoritative. Historical passwords exceeding 72 bytes are rejected in full at login and require recovery; unsafe bcrypt truncation is not preserved.
+
+7. Both reset and password change replace the hash with a conditional Prisma `updateMany` constrained by immutable ID, active status, and the previously observed password hash. This prevents stale credential replacement from overwriting a concurrent replacement. After a confirmed update, the existing Redis revoke-all epoch primitive runs and both browser cookies are cleared. Login copies the fingerprint of the hash it actually verified into the OTP ceremony. OTP verification checks it against the current active database user and carries it into the Redis authenticated-session record. The fingerprint never appears in JWT claims, API JSON, or frontend state.
+
+8. The authorization guard reads the current database credential and compares it with the Redis session fingerprint on every authenticated request. After a committed password update, the old fingerprint cannot match, regardless of whether Redis epoch revocation failed before execution, succeeded with a lost acknowledgment, or was never reached because MySQL's acknowledgment was lost. A login or OTP issuance racing with replacement can at most create a record bound to the old fingerprint; that record cannot authorize a subsequent request. Store/database read failures remain fail-closed. `getAuthSession` performs Redis/JWT record validation; the live guard is the authorization boundary and adds the current-account/credential check. No distributed atomicity is claimed, and work already authorized before the credential commit is not retroactively canceled.
+
+9. Reset consumption is a single Redis Lua GET-and-delete operation, before loading/updating the user. Two concurrent uses of one token have at most one winner. A consumed token is never restored, including after failed or uncertain MySQL results. Database rollback leaves the password unchanged and requires another recovery request. A committed update with a lost response cannot be repeated using the same token. Redis cleanup failure after a confirmed database update still permits a truthful success response because current credential checks already deny every old session. A database write with an uncertain acknowledgment returns 503 rather than claiming success; if it committed, old sessions still fail.
+
+10. `GET /api/auth/me` remains the canonical current-authentication contract. Commit 3 already made `/api/auth/status` delegate to the same router; that delegation remains intact. Both use live session/account validation and return HTTP 200 `{authenticated:true,user:{id,email,isAdmin}}`, or HTTP 401 `{authenticated:false}` for anonymous, expired, revoked, inactive, or deleted identity. Infrastructure failure is generic 503. Role/email changes are read from the current user row, not JWT claims. OTP ceremony status is separate.
+
+11. Account responses are `Cache-Control: private, no-store`, including errors from account limiters and Redis readiness. The shared security handler and authenticated guard also apply that header. Existing HttpOnly, Secure-in-production, SameSite, path, cookie names, and expiry behavior remain unchanged.
+
+12. Header and SignOutConfirm use one `logout` helper, `fetch('/api/auth/logout', {method:'POST',credentials:'include',cache:'no-store'})`, through the existing Next backend rewrite. The helper awaits both HTTP success and `{success:true}`. Only then do callers change frontend auth state and redirect to sign-in. Network, 503, or malformed-success responses display “Sign out could not be confirmed. You may still be signed in. Please try again.” Existing user state is retained on failure. Header/Protected use the canonical current-user helper, treat service failure as uncertainty, and ignore stale inspection responses. Backend logout itself was not weakened or changed.
+
+13. `/verifyotp` explicitly resumes via `GET /api/otp/status` using the existing HttpOnly ceremony cookie and original fingerprint binding. The endpoint checks live account credential and epoch; its only success fields are `{ok,codeSent,cooldownRemaining}`. It discloses no recipient, identity, code, hash, nonce, or internal ceremony data. Redis time drives the cooldown projection. Status reads never send mail, create ceremonies, or extend their absolute lifetime. The page requires an explicit Send/Resend action, so direct navigation, Strict Mode remounting, and refresh cannot automatically duplicate emails. Missing/expired ceremony provides a sign-in link. Existing 30-second backend cooldown and ten-minute absolute lifetime remain authoritative. Revoked old-credential ceremonies cannot complete authentication; stale records may remain until their bounded TTL.
+
+14. The shared frontend reCAPTCHA helper creates or reuses the script independently on each authentication page, waits for `ready()`, and only then calls `execute()`. Script loading/readiness and token execution each have a ten-second timeout/error path. OTP buttons stay disabled until readiness and valid ceremony status. A blocked or failed script displays a refresh/retry message. Sign-in, registration, forgot, reset, and change also use this helper, without a dependency on prior SPA navigation.
+
+15. ResetPasswordForm sends the token, unchanged new password, and action-specific reCAPTCHA token in POST JSON to the real reset endpoint. It waits for both HTTP success and `ok:true` before showing success, clearing fields, updating auth UI, and navigating to sign-in. Invalid/reused links offer a new recovery request. The compatible emailed `/reset-password/<token>` path remains; it is never copied into API query parameters, application log calls, or analytics payloads. The reset page adds no-referrer and noindex/nofollow metadata. Server-provided generic errors and network failures do not produce a success redirect.
+
+16. Controlled barriers at Redis consumption prove exactly one successful redemption and one password write for one token. A barrier before concurrent Prisma conditional updates proves that two distinct old-credential reset links cannot both replace the password. A paused password-authenticated login resumes after reset and produces no usable authentication authority. MySQL transactions test rollback after a real write; other hooks test a committed write followed by acknowledgment loss. Tests verify copied and separate sessions, account deletion/recreation, active status, email changes, policy boundaries/multibyte input, actual rate/reCAPTCHA wiring, cookie clearing, status equivalence, provider rejection, replay, and OTP refresh/cooldown. No new race test relies on arbitrary sleeps.
+
+17–23. Validation commands and final results are below. Commands run from `backend` unless specified. All test database URLs explicitly select disposable socket-only MySQL; Redis is the Commit 3 disposable Unix socket. No test contacted production MySQL, Redis, Google, Resend, or Square. Frontend behavior tests use real React DOM with jsdom, mock fetch/reCAPTCHA, and compile the actual components with the installed Next SWC. The production build uses a local mock blog API, never production backend data.
+
+```sh
+export SECURITY_TEST_REDIS_SOCKET=/tmp/commit3-security/redis.sock
+export ACCOUNT_TEST_DATABASE_URL='mysql://root@localhost/account_security_test?socket=/tmp/commit4-mysql/mysql.sock'
+export PAYMENT_TEST_DATABASE_URL='mysql://root@localhost/payment_integrity_test?socket=/tmp/commit4-mysql/mysql.sock'
+
+node --test --test-concurrency=1 tests/account/*.test.cjs
+npm run test:security
+npm run test:hardening
+node --test --test-concurrency=1 tests/payment/*.test.cjs
+
+# Temporary UI-only dependency; repository package manifests/locks are unchanged.
+npm install --prefix /tmp/commit4-ui-tests --no-audit --no-fund --ignore-scripts jsdom@26.1.0
+export NODE_PATH=/tmp/commit4-ui-tests/node_modules
+node --test --test-concurrency=1 tests/frontend/*.test.cjs
+node --test --test-concurrency=1 tests/*/*.test.cjs
+```
+
+| Validation | Result |
+| --- | --- |
+| Focused Commit 4 account tests | 108 passed; 0 skipped |
+| Commit 3 security regressions, including 2 additional malformed-credential tests | 82 passed; 0 skipped |
+| Hardening | 40 passed; 1 Docker CLI-dependent test skipped |
+| Payment, documented serial execution | 102 passed; 0 skipped |
+| Frontend focused React DOM/helper tests | 31 passed; 0 skipped |
+| Every test directory together | 363 passed; 1 Docker skip; 0 failures (364 total) |
+| Backend portion of combined run | 332 passed; 1 Docker skip |
+| Next production build | Passed; 26 static pages generated, dynamic reset route compiled |
+| `node --check` on changed/added CJS | 24 files passed, including 22 backend files and 2 frontend helpers |
+| JSX parsing | Passed through production Next compilation and actual-component SWC tests |
+| Backend `npm run lint` | Could not lint: ESLint 10.4.1 cannot find `eslint.config.(js\|mjs\|cjs)` |
+| Frontend `npm run lint` | Could not lint: `next lint` treats `frontend/lint` as an invalid project directory |
+| `git diff --check` | Passed |
+
+The initial default `npm run test:payment` ran test files concurrently and reported 101 passes/1 failure from shared disposable fixture interference. The existing payment runbook explicitly requires `--test-concurrency=1` when sharing one database. Fresh disposable payment data plus that documented option passed all 102 cases and the combined run. No payment implementation or test was changed. Sandbox-rejected local socket launches were rerun with socket access; they were not counted as passing tests.
+
+The build command, run from `frontend`, was:
+
+```sh
+NEXT_TELEMETRY_DISABLED=1 \
+BACKEND_INTERNAL_URL=http://127.0.0.1:43187 \
+NEXT_PUBLIC_BACKEND_URL=http://127.0.0.1:43187 \
+NEXT_PUBLIC_SITE_URL=https://example.test \
+NEXT_PUBLIC_RECAPTCHA_SITE_KEY=synthetic \
+npm run build
+```
+
+A disposable HTTP server at that loopback address returned `{posts:[]}` for build-time blog data. Build output confirmed `/reset-password/[token]`, `/verifyotp`, `/signin`, `/signout`, and `/account/change-password`; Header is included by the root layout. No inline styles or Axios were introduced. Existing stylesheets and Next rewrite configuration were preserved.
+
+Test services used Redis 8.0.5 and MySQL 8.4.11 in `/tmp`; MySQL networking was disabled. Both empty test databases received a copy of the unchanged Prisma schema through `prisma db push --skip-generate`. No production migration/deploy command was run. For reproducibility, create fresh disposable payment data before a complete serial run, as payment worker tests share queue fixtures across files. Test logs are `/tmp/commit4-account.log`, `/tmp/commit4-security.log`, `/tmp/commit4-hardening.log`, `/tmp/commit4-payment-serial.log`, `/tmp/commit4-frontend-tests.log`, `/tmp/commit4-all-tests.log`, and `/tmp/commit4-build.log`.
+
+24. No Prisma schema change or migration was added or modified. Historical migrations, both Commit 2 migrations, payment/receipt implementation, trusted-IP implementation, JSON-LD serializer, secret exclusions, and webhook logging are unchanged. Commit 3 OTP atomicity, absolute expiry, cooldown, independent rate limiting, strict reCAPTCHA, immutable identity, and fail-closed logout remain covered by passing regressions.
+
+25. Final `git diff --check` passed with no output. Tracked and newly added source was reviewed for secret logging, provider error leakage, unbound credential authority, non-atomic redemption, duplicated authentication definitions, frontend success on failure, dormant-route repair, and unrelated scope. The changed source is limited to account management and its shared authorization/cache boundary.
+
+26. Exact `git status --short` from the backend working directory is included below, alongside the complete file inventory. The index is empty (`git diff --cached --name-only` has no output).
+
+27. Rollout and deferred findings: pre-Commit-4 sessions/OTP ceremonies lack credential binding and deliberately fail closed, requiring fresh sign-in. Old reset records are not redeemed by the new namespace; users need new links. Complete passwords over 72 UTF-8 bytes require recovery. The fingerprint invariant requires current primary database reads by every auth-serving instance; deploy the new guard everywhere before relying on credential replacement, and do not retain old guard versions handling protected traffic. Redis cleanup failure may leave unreachable records until TTL but cannot authorize old credentials. The conditional recovery response preserves status/body anti-enumeration; it is not a constant-time delivery protocol. Accepted-but-not-activated mail can be unusable and requires retry. Provider acceptance cannot guarantee inbox delivery. Provider click tracking and ingress access-log handling for the intentional token-bearing email URL remain deployment configuration concerns; no provider settings or log infrastructure were changed. Broad M11 enumeration/lockout policy, M12 CSRF/CORS design, lint/CI repair, Docker/runtime safeguards, other Commit 5+ work, payment behavior, receipt delivery, and contact-form durability remain out of scope. Tests use jsdom and mocked Google/email responses rather than a live provider or browser deployment smoke test.
+
+28. No commit occurred. No push occurred. No staging occurred. Commit 5 was not started.
+
+Exact file inventory and status follow.
+
+Modified files:
+
+```text
+backend/app.cjs
+backend/guards/requireOtpVerified.cjs
+backend/lib/authSession.cjs
+backend/lib/passwordPolicy.cjs
+backend/lib/passwords.cjs
+backend/lib/securityInput.cjs
+backend/middleware/securityRateLimit.cjs
+backend/routes/authLogin.route.cjs
+backend/routes/authVerifyOtp.route.cjs
+backend/routes/changePassword.route.cjs
+backend/routes/forgotPassword.route.cjs
+backend/routes/register.route.cjs
+backend/routes/resetPassword.route.cjs
+backend/tests/security/security.redis.test.cjs
+backend/utils/otpSessions.cjs
+frontend/app/reset-password/[token]/page.jsx
+frontend/components/ChangePasswordClient.jsx
+frontend/components/ForgotPasswordForm.jsx
+frontend/components/Header.jsx
+frontend/components/Protected.jsx
+frontend/components/RegisterForm.jsx
+frontend/components/ResetPasswordForm.jsx
+frontend/components/SignInForm.jsx
+frontend/components/SignOutConfirm.jsx
+frontend/components/VerifyOTPForm.jsx
+```
+
+Added files:
+
+```text
+backend/docs/account-management.md
+backend/lib/credential.cjs
+backend/lib/passwordReset.cjs
+backend/lib/replacePassword.cjs
+backend/routes/otpStatus.route.cjs
+backend/tests/account/account.integration.test.cjs
+backend/tests/account/password-policy.test.cjs
+backend/tests/frontend/account-ui.test.cjs
+frontend/lib/accountApi.cjs
+frontend/lib/recaptcha.cjs
+```
+
+`git status --short`:
+
+```text
+ M app.cjs
+ M guards/requireOtpVerified.cjs
+ M lib/authSession.cjs
+ M lib/passwordPolicy.cjs
+ M lib/passwords.cjs
+ M lib/securityInput.cjs
+ M middleware/securityRateLimit.cjs
+ M routes/authLogin.route.cjs
+ M routes/authVerifyOtp.route.cjs
+ M routes/changePassword.route.cjs
+ M routes/forgotPassword.route.cjs
+ M routes/register.route.cjs
+ M routes/resetPassword.route.cjs
+ M tests/security/security.redis.test.cjs
+ M utils/otpSessions.cjs
+ M ../frontend/app/reset-password/[token]/page.jsx
+ M ../frontend/components/ChangePasswordClient.jsx
+ M ../frontend/components/ForgotPasswordForm.jsx
+ M ../frontend/components/Header.jsx
+ M ../frontend/components/Protected.jsx
+ M ../frontend/components/RegisterForm.jsx
+ M ../frontend/components/ResetPasswordForm.jsx
+ M ../frontend/components/SignInForm.jsx
+ M ../frontend/components/SignOutConfirm.jsx
+ M ../frontend/components/VerifyOTPForm.jsx
+?? docs/account-management.md
+?? lib/credential.cjs
+?? lib/passwordReset.cjs
+?? lib/replacePassword.cjs
+?? routes/otpStatus.route.cjs
+?? tests/account/
+?? tests/frontend/
+?? ../frontend/lib/accountApi.cjs
+?? ../frontend/lib/recaptcha.cjs
+```

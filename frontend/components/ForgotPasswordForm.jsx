@@ -1,10 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import Script from "next/script";
+import { executeRecaptcha } from "@/lib/recaptcha.cjs";
 import styles from "./ForgotPassword.module.css";
 
-const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL;
 const SITE_KEY = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
 
 export default function ForgotPasswordForm() {
@@ -13,19 +12,7 @@ export default function ForgotPasswordForm() {
   const [errorMessage, setErrorMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  async function getRecaptchaToken() {
-    if (!SITE_KEY) {
-      throw new Error("Missing reCAPTCHA site key.");
-    }
-
-    if (!window.grecaptcha) {
-      throw new Error("reCAPTCHA has not loaded yet.");
-    }
-
-    return await window.grecaptcha.execute(SITE_KEY, {
-      action: "forgot_password",
-    });
-  }
+  const getRecaptchaToken = () => executeRecaptcha(SITE_KEY, "forgot_password");
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -37,7 +24,7 @@ export default function ForgotPasswordForm() {
     try {
       const recaptchaToken = await getRecaptchaToken();
 
-      const url = `${BACKEND_URL}/api/auth/forgot-password`;
+      const url = "/api/auth/forgot-password";
 
       const response = await fetch(url, {
         method: "POST",
@@ -70,19 +57,13 @@ export default function ForgotPasswordForm() {
 
   return (
     <>
-      {SITE_KEY && (
-        <Script
-          src={`https://www.google.com/recaptcha/api.js?render=${SITE_KEY}`}
-          strategy="afterInteractive"
-        />
-      )}
+
 
       <main className={styles.container}>
         <h1>Forgot Password</h1>
 
         <p className={styles.instructions}>
-          Enter your email address. If an account exists, password reset
-          instructions will be sent.
+          Enter your email address to request a password reset link.
         </p>
 
         <form onSubmit={handleSubmit} className={styles.form} noValidate>

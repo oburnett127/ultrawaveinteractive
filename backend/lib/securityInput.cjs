@@ -17,7 +17,7 @@ function userId(value) {
 }
 function securityHandler(fn) {
   return async (req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Cache-Control', 'private, no-store');
     try { await fn(req, res); }
     catch (error) {
       if (error instanceof SecurityError) {

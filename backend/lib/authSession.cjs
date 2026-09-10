@@ -1,5 +1,6 @@
 const { randomUUID } = require('node:crypto');
 const jwt = require('jsonwebtoken');
+const { validFingerprint } = require('./credential.cjs');
 const { getRedis } = require('./redis.cjs');
 const { uuid, userId, SecurityError } = require('./securityInput.cjs');
 const AUTH_SESSION_TTL_SECONDS = 7 * 24 * 60 * 60;
@@ -28,13 +29,14 @@ async function getUserEpoch(id, redis = null) {
   redis ||= await getRedis();
   return uuid(await redis.eval(EPOCH, { keys: [epochKey(id)], arguments: [randomUUID(), String(EPOCH_TTL)] }));
 }
-async function saveAuthSession(id, epoch, redis = null) {
+async function saveAuthSession(id, epoch, redis = null, credential) {
+  if (!validFingerprint(credential)) throw new SecurityError('Sign in again.', 401);
   userId(id); uuid(epoch); redis ||= await getRedis();
   if (!process.env.JWT_SECRET) throw new Error('Authentication configuration unavailable');
   const sid = randomUUID();
   const token = jwt.sign({ sid }, process.env.JWT_SECRET, { subject: String(id), algorithm: 'HS256', expiresIn: AUTH_SESSION_TTL_SECONDS });
   const stored = await redis.eval(CREATE, { keys: [epochKey(id), sessionKey(sid)],
-    arguments: [epoch, JSON.stringify({ userId: id, epoch }), String(AUTH_SESSION_TTL_SECONDS), String(EPOCH_TTL)] });
+    arguments: [epoch, JSON.stringify({ userId: id, epoch, credential }), String(AUTH_SESSION_TTL_SECONDS), String(EPOCH_TTL)] });
   if (stored !== 1) throw new SecurityError('Authentication ceremony revoked. Sign in again.', 401);
   return token;
 }
@@ -51,7 +53,9 @@ async function getAuthSession(token, redis = null) {
   if (!decoded) return null;
   redis ||= await getRedis();
   const raw = await redis.eval(READ, { keys: [sessionKey(decoded.sid), epochKey(decoded.userId)], arguments: [String(decoded.userId)] });
-  return raw ? decoded : null;
+  if (!raw) return null;
+  const stored = JSON.parse(raw);
+  return validFingerprint(stored.credential) ? { ...decoded, credential: stored.credential } : null;
 }
 async function deleteAuthSession(token, redis = null) {
   const decoded = decodeToken(token);

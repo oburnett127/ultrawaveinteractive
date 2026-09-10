@@ -3,43 +3,33 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { logout, currentUser } from "@/lib/accountApi.cjs";
 import styles from "./Header.module.css";
 
 export default function Header() {
   const router = useRouter();
 
+  const [authError, setAuthError] = useState("");
+  const [loggingOut, setLoggingOut] = useState(false);
   const [user, setUser] = useState(null);
   const [authChecked, setAuthChecked] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
 
+  const authCheckSequence = useRef(0);
   const hamburgerRef = useRef(null);
   const firstMenuItemRef = useRef(null);
 
   const checkAuth = useCallback(async () => {
+    const sequence = ++authCheckSequence.current;
     try {
-      const res = await fetch("/api/auth/me", {
-        method: "GET",
-        credentials: "include",
-        cache: "no-store",
-      });
-
-      if (res.status === 401) {
-        setUser(null);
-        setAuthChecked(true);
-        return;
-      }
-
-      if (!res.ok) {
-        throw new Error("Auth check failed");
-      }
-
-      const data = await res.json();
-
-      setUser(data.user || null);
+      const identity = await currentUser();
+      if (sequence !== authCheckSequence.current) return;
+      setUser(identity);
       setAuthChecked(true);
+      setAuthError("");
     } catch {
-      setUser(null);
-      setAuthChecked(true);
+      if (sequence !== authCheckSequence.current) return;
+      setAuthError("Unable to check sign-in status. Please try again.");
     }
   }, []);
 
@@ -87,18 +77,17 @@ export default function Header() {
   }, [isOpen]);
 
   async function handleLogout() {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    setAuthError("");
     try {
-      await fetch("/api/auth/logout", {
-        method: "POST",
-        credentials: "include",
-      });
-    } catch {}
-
-    setUser(null);
-
-    window.dispatchEvent(new Event("auth-changed"));
-
-    router.replace("/signin");
+      await logout();
+      ++authCheckSequence.current;
+      setUser(null);
+      window.dispatchEvent(new Event("auth-changed"));
+      router.replace("/signin");
+    } catch (err) { setAuthError(err.message); }
+    finally { setLoggingOut(false); }
   }
 
   function toggleMenu() {
@@ -111,6 +100,7 @@ export default function Header() {
 
   return (
     <header className={styles.header}>
+      {authError && <p role="alert">{authError}</p>}
       <nav
         className={styles.nav}
         aria-label="Main navigation"
@@ -189,6 +179,7 @@ export default function Header() {
                 <button
                   type="button"
                   className={styles.btnNoPadding}
+                  disabled={loggingOut}
                   onClick={() => {
                     itemClickAction();
                     handleLogout();

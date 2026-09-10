@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import Protected from "@/components/Protected.jsx";
-import Script from "next/script";
+import { executeRecaptcha } from "@/lib/recaptcha.cjs";
 import styles from "./ChangePassword.module.css";
 
 export default function ChangePasswordClient() {
+  const router = useRouter();
   const SITE_KEY = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
 
   const [currentPassword, setCurrentPassword] = useState("");
@@ -22,66 +24,20 @@ export default function ChangePasswordClient() {
     return () => abortControllerRef.current?.abort();
   }, []);
 
-  // -----------------------------------------------------
-  // ✅ Robust reCAPTCHA token helper (FIXED)
-  // -----------------------------------------------------
-  const waitForRecaptcha = async (timeout = 10000) => {
-    const start = Date.now();
-
-    while (!window.grecaptcha) {
-      if (Date.now() - start > timeout) {
-        throw new Error("reCAPTCHA failed to load.");
-      }
-      await new Promise((r) => setTimeout(r, 100));
-    }
-
-    await new Promise((resolve) => window.grecaptcha.ready(resolve));
-  };
-
   const getRecaptchaToken = async () => {
-    if (!SITE_KEY) {
-      setStatus({ error: "Missing reCAPTCHA site key.", success: "" });
-      return null;
-    }
-
-    try {
-      await waitForRecaptcha();
-
-      return await window.grecaptcha.execute(SITE_KEY, {
-        action: "change_password",
-      });
-    } catch (err) {
-      //logger.error("reCAPTCHA error:", err);
-      setStatus({
-        error: "reCAPTCHA failed. Please refresh and try again.",
-        success: "",
-      });
-      return null;
-    }
+    try { return await executeRecaptcha(SITE_KEY, "change_password"); }
+    catch (err) { setStatus({ error: err.message, success: "" }); return null; }
   };
 
-  // -----------------------------------------------------
-  // Frontend password validation
-  // -----------------------------------------------------
   const validatePasswords = () => {
-    if (!currentPassword.trim() || !newPassword.trim()) {
+    if (!currentPassword || !newPassword) {
       return "Both fields are required.";
-    }
-    if (newPassword.length < 8) {
-      return "New password must be at least 8 characters.";
     }
     if (newPassword === currentPassword) {
       return "New password cannot be the same as your current password.";
     }
     if(newPassword !== confirmNewPassword) {
       return "New password and confirm new password must match exactly."
-    }
-    if (
-      !/[A-Z]/.test(newPassword) ||
-      !/[a-z]/.test(newPassword) ||
-      !/[0-9]/.test(newPassword)
-    ) {
-      return "New password must include uppercase, lowercase, and a number.";
     }
     return null;
   };
@@ -137,7 +93,7 @@ export default function ChangePasswordClient() {
 
       const data = await res.json().catch(() => ({}));
 
-      if (!res.ok) {
+      if (!res.ok || data.ok !== true) {
         setStatus({
           error: data?.error || `Request failed (${res.status})`,
           success: "",
@@ -149,6 +105,9 @@ export default function ChangePasswordClient() {
         });
         setCurrentPassword("");
         setNewPassword("");
+        setConfirmNewPassword("");
+        window.dispatchEvent(new Event("auth-changed"));
+        router.replace("/signin");
       }
     } catch (err) {
       if (err?.name !== "AbortError") {
@@ -165,12 +124,10 @@ export default function ChangePasswordClient() {
 
   return (
     <Protected otpRequired>
-       <Script
-        src={`https://www.google.com/recaptcha/api.js?render=${SITE_KEY}`}
-        strategy="afterInteractive"
-      />
+
       <main id="main-content" className={styles.changePasswordContainer}>
         <h2>Change Password</h2>
+        <p>Use at least 8 characters, including a letter, number, and symbol, and no more than 72 UTF-8 bytes. After changing your password, sign in again.</p>
 
         {!SITE_KEY && (
           <p className="red-text">

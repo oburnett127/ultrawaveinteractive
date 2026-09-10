@@ -10,6 +10,7 @@ const logger = require('../lib/logger.cjs');
 const POLICY = {
   login: ['ip','email'], register: ['ip','emailText'],
   forgotPasswordEmail: ['email'], forgotPasswordIp: ['ip'],
+  otpStatus: ['ip'],
   otpInit: ['ip','ceremony','recipient'], otpSend: ['ip','ceremony','recipient'], otpVerify: ['ip','ceremony'],
   logout: ['ip','user'], authMe: ['ip','user'], authStatus: ['ip','user'],
   changePassword: ['ip','user'], payment: ['ip','user'], resetPasswordIp: ['ip'],

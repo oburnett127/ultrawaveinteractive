@@ -1,26 +1,14 @@
-export function validatePassword(password, opts = {}) {
-  const cfg = {
-    minLength: 8,
-    requireLetters: true,
-    requireNumbers: true,
-    requireUpper: false,
-    requireLower: false,
-    requireSymbols: false,
-    maxLength: 1024,
-    ...opts
-  };
-  const errors = [];
-  if (typeof password !== "string" || password.length === 0) {
-    errors.push("Password is required.");
-    return { ok: false, errors };
-  }
-  if (password.length < cfg.minLength) errors.push(`Must be at least ${cfg.minLength} characters.`);
-  if (password.length > cfg.maxLength) errors.push(`Must be at most ${cfg.maxLength} characters.`);
-  if (cfg.requireLetters && !/[A-Za-z]/.test(password)) errors.push("Include at least one letter (a–z).");
-  if (cfg.requireNumbers && !/\d/.test(password)) errors.push("Include at least one number (0–9).");
-  if (cfg.requireUpper && !/[A-Z]/.test(password)) errors.push("Include at least one uppercase letter (A–Z).");
-  if (cfg.requireLower && !/[a-z]/.test(password)) errors.push("Include at least one lowercase letter (a–z).");
-  if (cfg.requireSymbols && !/[!@#$%^&*()_+\-={}[\]|:;\"'<>,.?/~`]/.test(password)) errors.push("Include at least one special character.");
-  if (/^\s+$/.test(password)) errors.push("Password cannot be only whitespace.");
-  return { ok: errors.length === 0, errors };
+// Registration's existing composition policy, bounded by bcrypt's UTF-8 input limit.
+const { SecurityError } = require('./securityInput.cjs');
+const PASSWORD_MESSAGE = 'Password must be at least 8 characters, include a letter, number, and symbol, and use at most 72 UTF-8 bytes.';
+function supportedPassword(password) {
+  return typeof password === 'string' && password.length > 0 && Buffer.byteLength(password, 'utf8') <= 72;
 }
+function validatePassword(password) {
+  return supportedPassword(password) && password.length >= 8 && /[A-Za-z]/.test(password) && /[0-9]/.test(password) && /[^A-Za-z0-9]/.test(password);
+}
+function requirePassword(password, { newPassword = false } = {}) {
+  if (!(newPassword ? validatePassword(password) : supportedPassword(password))) throw new SecurityError(newPassword ? PASSWORD_MESSAGE : 'Invalid password.');
+  return password;
+}
+module.exports = { supportedPassword, validatePassword, requirePassword, PASSWORD_MESSAGE };
