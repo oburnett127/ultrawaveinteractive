@@ -44,17 +44,23 @@ test('worker cannot start after key configuration becomes invalid', () => {
   assert.equal(r.context.timers, 0); assert.equal(r.context.starts, 0);
 });
 test('server validates key before app import, worker startup, or HTTP construction', () => {
-  const loads = [];
-  const key = 'do-not-echo-secret'; process.env.PAYMENT_DATA_KEY = key;
+  const loads = [], messages = [];
+  const env = require('../helpers/production-config.cjs')();
+  env.PAYMENT_DATA_KEY = 'do-not-echo-secret';
   assert.throws(() => vm.runInNewContext(fs.readFileSync(require.resolve('../../server.cjs'), 'utf8'), {
-    __dirname: '/synthetic', require(name) { loads.push(name);
+    __dirname: '/synthetic',
+    process: { env, exit(code) { assert.equal(code, 1); throw new Error('startup-stopped'); } },
+    console: { error(message) { messages.push(message); } },
+    require(name) {
+      loads.push(name);
       if (name === 'path') return require('node:path');
-      if (name === 'dotenv') return { config() {} };
-      if (name === './lib/paymentSecrets.cjs') return secrets;
+      if (name === './lib/startupConfig.cjs') return { validateStartupConfig: () => require('../../lib/startupConfig.cjs').validateStartupConfig(env) };
       throw new Error(`Unexpected dependency ${name}`);
     }
-  }), error => error.code === 'PAYMENT_KEY_CONFIG' && !error.stack.includes(key));
-  assert.deepEqual(loads, ['path', 'dotenv', './lib/paymentSecrets.cjs']);
+  }), /startup-stopped/);
+  assert.deepEqual(loads, ['path', './lib/startupConfig.cjs']);
+  assert.match(messages.join(), /PAYMENT_DATA_KEY/);
+  assert.ok(!messages.join().includes(env.PAYMENT_DATA_KEY));
 });
 test('ciphertext envelope errors and authentication errors are classified without leaking data', () => {
   process.env.PAYMENT_DATA_KEY = validKey;

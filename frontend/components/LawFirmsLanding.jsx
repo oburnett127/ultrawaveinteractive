@@ -79,7 +79,7 @@ export default function LawFirmsLanding() {
               <li className={styles.ulItem}>Real Estate Law</li>
               <li className={styles.ulItem}>Divorce Attorneys</li>
               <li className={styles.ulItem}>Probate Attorneys</li>
-              <li className={styles.ulItem}>Workers' Compensation Attorneys</li>
+              <li className={styles.ulItem}>Workers&apos; Compensation Attorneys</li>
               <li className={styles.ulItem}>Intellectual Property Law Firms</li>
               <li className={styles.ulItem}>Trademark Attorneys</li>
               <li className={styles.ulItem}>Tax Law Firms</li>

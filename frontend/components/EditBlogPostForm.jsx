@@ -5,6 +5,10 @@ import { useRouter } from "next/navigation";
 import styles from "./CreatePost.module.css";
 
 export default function EditBlogPostForm({ id }) {
+  return id ? <PostEditor key={id} id={id} /> : <p role="alert">The blog post ID is missing.</p>;
+}
+
+function PostEditor({ id }) {
   const router = useRouter();
 
   const [title, setTitle] = useState("");
@@ -15,8 +19,6 @@ export default function EditBlogPostForm({ id }) {
 
   useEffect(() => {
     async function loadPost() {
-      setMessage("");
-      setLoadingPost(true);
 
       try {
         const res = await fetch(`/api/blog/id/${encodeURIComponent(id)}`, {
@@ -62,12 +64,7 @@ export default function EditBlogPostForm({ id }) {
       }
     }
 
-    if (id) {
-      loadPost();
-    } else {
-      setMessage("The blog post ID is missing.");
-      setLoadingPost(false);
-    }
+    loadPost();
   }, [id]);
 
   const handleSubmit = async (e) => {

@@ -22,6 +22,23 @@ async function checkMigrationSafety(prisma) {
       `;
       const active = records.filter((record) => !record.rolled_back_at);
       if (active.length === 1 && active[0].finished_at) {
+        const unresolved = await prisma.$queryRaw`SELECT migration_name FROM _prisma_migrations WHERE finished_at IS NULL AND rolled_back_at IS NULL`;
+        if (unresolved.length) throw new MigrationSafetyError('Unfinished migration history requires investigation of the actual DDL outcome before deploying.');
+        const columns = await prisma.$queryRaw`
+          SELECT TABLE_NAME AS table_name, COLUMN_NAME AS column_name, DATA_TYPE AS data_type
+          FROM information_schema.COLUMNS
+          WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('User', 'Payment')
+        `;
+        const has = (table, column, type) => columns.some(c => c.table_name === table && c.column_name === column && c.data_type === type);
+        const [relationship] = await prisma.$queryRaw`
+          SELECT COUNT(*) AS relation_count FROM information_schema.KEY_COLUMN_USAGE
+          WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'Payment' AND COLUMN_NAME = 'userId'
+            AND REFERENCED_TABLE_NAME = 'User' AND REFERENCED_COLUMN_NAME = 'id'
+        `;
+        if (!has('User','id','int') || !has('User','passwordHash','varchar') || !has('Payment','userId','int') ||
+            columns.some(c => c.table_name === 'User' && c.column_name === 'hashedPassword') || String(relationship?.relation_count) !== '1') {
+          throw new MigrationSafetyError('Historical migration ledger and User/Payment schema disagree. Verify the actual DDL outcome and backup integrity before deploying.');
+        }
         // Prisma deploy skips successfully applied migrations. Leave checksum and
         // history compatibility to Prisma; do not introduce a second checksum policy.
         return "historical migration already applied";
@@ -62,7 +79,7 @@ async function checkMigrationSafety(prisma) {
 }
 
 async function main() {
-  require("dotenv").config({ path: path.resolve(__dirname, "../.env"), quiet: true });
+  if (process.env.NODE_ENV !== 'production') require("dotenv").config({ path: path.resolve(__dirname, "../.env"), quiet: true });
   let prisma;
   try {
     if (!process.env.DATABASE_URL) throw new MigrationSafetyError("DATABASE_URL is missing. Configure the intended migration database.");

@@ -89,7 +89,7 @@ the relevant ALTER succeeds. MySQL DDL can leave earlier steps committed when a
 later step fails. The subsequent name-column addition cannot recover lost names.
 
 The SQL and schema are unchanged. `npm run prisma:migrate --workspace backend`
-now has an npm pre-hook that reads only table/column metadata and migration
+now invokes a guarded wrapper that reads only table/column metadata and migration
 bookkeeping. It permits a database with no tables, or only an empty migration
 ledger. Missing history alone never establishes safety when existing tables are
 present. A single finished, non-rolled-back historical migration record permits
@@ -105,16 +105,13 @@ manual verification of schema provenance, actual DDL outcome, and backups. The
 check never reads application rows, passwords, payment values, or ledger logs.
 It neither edits history nor suggests marking a migration applied to bypass it.
 
-Limits: direct Prisma commands and npm `--ignore-scripts` bypass npm hooks. Audit
-the platform's release command and require this preflight there too. The backend
-`prisma:migrate` command now resolves `../prisma/schema.prisma` from the workspace.
-The pre-hook runs before every invocation of that npm script, including invocations
-with CLI help arguments; it does not run on install, start, or client generation.
-Metadata visibility must cover the target schema, and inspection and deployment
-must target the same database without concurrent schema changes. Applied history
-is trusted as Prisma bookkeeping, not proof of backup quality or data integrity.
-Unrelated migrations remain Prisma's responsibility. No production database
-rehearsal was run.
+Current release tooling and real-MySQL rehearsal are documented in
+[release safeguards](release-safeguards.md). The wrapper runs the guard directly,
+including with npm `--ignore-scripts`. Direct manual Prisma commands still bypass
+it; verify the platform release job uses the canonical guarded npm command.
+The release guard additionally requires matching User/Payment schema evidence.
+It runs on migration deployment, not install/start/client generation. Production
+backup quality and actual database state remain operator responsibilities.
 
 An operator with read-only production database access must run:
 

@@ -63,8 +63,8 @@ export default function OnlineCoachingLanding() {
               <li className={styles.ulItem}>Strength & Conditioning Gyms</li>
               <li className={styles.ulItem}>Powerlifting Gyms</li>
               <li className={styles.ulItem}>Bodybuilding Gyms</li>
-              <li className={styles.ulItem}>Women's Fitness Centers</li>
-              <li className={styles.ulItem}>Men's Fitness Centers</li>
+              <li className={styles.ulItem}>Women&apos;s Fitness Centers</li>
+              <li className={styles.ulItem}>Men&apos;s Fitness Centers</li>
               <li className={styles.ulItem}>24-Hour Fitness Gyms</li>
               <li className={styles.ulItem}>Boot Camp Fitness Programs</li>
               <li className={styles.ulItem}>HIIT (High-Intensity Interval Training) Studios</li>

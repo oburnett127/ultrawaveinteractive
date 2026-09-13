@@ -1,11 +1,16 @@
 // backend/server.cjs
 
 const path = require("path");
-require("dotenv").config({
-  path: path.join(__dirname, ".env"),
+if (process.env.NODE_ENV !== 'production') require("dotenv").config({
+  path: path.join(__dirname, ".env"), quiet: true,
 });
-
-require("./lib/paymentSecrets.cjs").validatePaymentDataKey();
+let config;
+try {
+  config = require('./lib/startupConfig.cjs').validateStartupConfig();
+} catch (error) {
+  console.error(`Startup configuration rejected: ${error.message}`);
+  process.exit(1);
+}
 
 const http = require("http");
 const app = require("./app.cjs");
@@ -13,7 +18,7 @@ const { disconnectRedisClient } = require("./lib/redisClient.cjs");
 const logger = require("./lib/logger.cjs");
 const prisma = require("./lib/prisma.cjs");
 
-const PORT = Number(process.env.PORT) || 8080;
+const PORT = config.port;
 
 let shuttingDown = false;
 let activeWebhooks = 0;

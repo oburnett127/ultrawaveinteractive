@@ -6,7 +6,7 @@ const { checkMigrationSafety } = require("../../scripts/check-migration-safety.c
 const name = "20260424164727_chg_pswd_field_name";
 const applied = { finished_at: new Date(), rolled_back_at: null };
 
-function database({ tables = [], records = [], columns = [], historyCount = 0 } = {}) {
+function database({ tables = [], records = [], columns = [], historyCount = 0, unresolved = [], relationCount = 1 } = {}) {
   return { async $queryRaw(sql, ...values) {
     const query = sql.join("?").replace(/\s+/g, " ").trim();
     // Exact allowlist proves no application rows, hashes, payment values, ledger
@@ -20,7 +20,13 @@ function database({ tables = [], records = [], columns = [], historyCount = 0 } 
         return records;
       case "SELECT COUNT(*) AS record_count FROM _prisma_migrations": return [{ record_count: BigInt(historyCount) }];
       case "SELECT TABLE_NAME AS table_name, COLUMN_NAME AS column_name, DATA_TYPE AS data_type FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('User', 'Payment')":
-        return columns;
+        return columns.length ? columns : [
+          {table_name:'User',column_name:'id',data_type:'int'},
+          {table_name:'User',column_name:'passwordHash',data_type:'varchar'},
+          {table_name:'Payment',column_name:'userId',data_type:'int'},
+        ];
+      case "SELECT migration_name FROM _prisma_migrations WHERE finished_at IS NULL AND rolled_back_at IS NULL": return unresolved;
+      case "SELECT COUNT(*) AS relation_count FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'Payment' AND COLUMN_NAME = 'userId' AND REFERENCED_TABLE_NAME = 'User' AND REFERENCED_COLUMN_NAME = 'id'": return [{relation_count:relationCount}];
       default: assert.fail(`Unexpected query: ${query}`);
     }
   } };
@@ -78,8 +84,8 @@ test("no selected database fails safely", async () => {
 });
 test("npm migration lifecycle hooks actual safety check and resolves repository schema", () => {
   const pkg = require("../../package.json");
-  assert.equal(pkg.scripts["preprisma:migrate"], "node scripts/check-migration-safety.cjs");
-  assert.equal(pkg.scripts["prisma:migrate"], "prisma migrate deploy --schema=../prisma/schema.prisma");
+  assert.equal(pkg.scripts["preprisma:migrate"], undefined);
+  assert.equal(pkg.scripts["prisma:migrate"], "node scripts/migrate-deploy.cjs");
   const backend = path.resolve(__dirname, "../..");
   assert.equal(fs.realpathSync(path.resolve(backend, "../prisma/schema.prisma")), path.resolve(backend, "../prisma/schema.prisma"));
 });

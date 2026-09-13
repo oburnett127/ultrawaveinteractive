@@ -1,0 +1,28 @@
+name: Production quality gate
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: release-verification-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  production-quality:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - uses: docker/setup-buildx-action@v3
+      - name: Install locked workspaces
+        run: npm ci --no-audit --no-fund
+      - name: Lint, regression tests, migrations, production builds and smoke
+        run: npm run verify:release

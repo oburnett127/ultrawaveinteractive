@@ -21,16 +21,15 @@ export default function Header() {
 
   const checkAuth = useCallback(async () => {
     const sequence = ++authCheckSequence.current;
-    try {
-      const identity = await currentUser();
+    return currentUser().then(identity => {
       if (sequence !== authCheckSequence.current) return;
       setUser(identity);
       setAuthChecked(true);
       setAuthError("");
-    } catch {
+    }, () => {
       if (sequence !== authCheckSequence.current) return;
       setAuthError("Unable to check sign-in status. Please try again.");
-    }
+    });
   }, []);
 
   useEffect(() => {

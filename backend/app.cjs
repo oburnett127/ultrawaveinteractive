@@ -52,7 +52,7 @@ app.set("trust proxy", 1);
 // CORS (must be EARLY)
 // --------------------------------------------------
 const allowedOrigins = [
-  "http://localhost:3000",
+  ...(!isProd ? ["http://localhost:3000"] : []),
   "https://ultrawaveinteractive.com",
   "https://www.ultrawaveinteractive.com",
 ];

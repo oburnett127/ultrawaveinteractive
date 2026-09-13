@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const os = require("node:os");
 const { spawnSync } = require("node:child_process");
+const { randomUUID } = require('node:crypto');
 
 const root = path.resolve(__dirname, "../../..");
 const rules = fs.readFileSync(path.join(root, ".dockerignore"), "utf8")
@@ -31,11 +32,12 @@ test("Docker itself excludes synthetic env fixtures from copied image contents",
   fs.copyFileSync(path.join(root, ".dockerignore"), path.join(context, ".dockerignore"));
   fs.writeFileSync(path.join(context, "Dockerfile"), "FROM scratch\nCOPY . /\n");
   const excluded = [], included = [];
+  const marker = `SYNTHETIC_SECRET_${randomUUID()}`;
   for (const directory of ["", "backend/", "frontend/", "nested/deployment/config/"]) {
     fs.mkdirSync(path.join(context, directory), { recursive: true });
-    for (const name of [".env", ".env.local", ".env.production", ".env.production.local", ".env.test", ".env.backup", ".env.example.local"]) {
+    for (const name of [".env", ".env.local", ".env.production", ".env.production.local", ".env.test", ".env.backup", ".env.example.local", ".npmrc", "private.pem", "private.key", ".netrc"]) {
       excluded.push(directory + name);
-      fs.writeFileSync(path.join(context, directory, name), "SYNTHETIC_SECRET=never-copy\n");
+      fs.writeFileSync(path.join(context, directory, name), marker);
     }
     for (const name of [".env.example", "source.txt"]) {
       included.push(directory + name);
@@ -48,6 +50,14 @@ test("Docker itself excludes synthetic env fixtures from copied image contents",
   assert.equal(result.status, 0, result.stderr || result.error?.message);
   for (const filename of excluded) assert.equal(fs.existsSync(path.join(output, filename)), false, filename);
   for (const filename of included) assert.equal(fs.existsSync(path.join(output, filename)), true, filename);
+  function inspect(directory) {
+    for (const entry of fs.readdirSync(directory,{withFileTypes:true})) {
+      const filename=path.join(directory,entry.name);
+      if(entry.isDirectory()) inspect(filename);
+      else assert.ok(!fs.readFileSync(filename).includes(Buffer.from(marker)), 'sentinel must not enter copied contents');
+    }
+  }
+  inspect(output);
 });
 
 test("no alternate Docker ignore file can override the reviewed root policy", () => {

@@ -414,40 +414,6 @@ function matchesAllowedTopic(message) {
   return SALESBOT_ALLOWED_TOPICS.some((topic) => text.includes(topic));
 }
 
-async function passesGuardrail(openai, userMessage) {
-  const response = await openai.chat.completions.create({
-    model: OPENAI_MODEL,
-    temperature: 0,
-    messages: [
-      {
-        role: "system",
-        content:
-          `
-          You are a classifier for a website sales chatbot.
-
-          Answer YES if the message is any of the following:
-          - about a website, web design, web development, SEO, ecommerce, redesign, or growing a business online
-          - a normal answer to a lead collection question such as:
-            name, email, phone, company, project details, budget, or timeline
-          - a short confirmation or rejection such as:
-            yes, no, yeah, nope, yep, nah
-
-          Answer NO if the message is clearly unrelated, spam, malicious, or bot-like.
-
-          Reply with only YES or NO.
-        `
-      },
-      {
-        role: "user",
-        content: userMessage
-      }
-    ]
-  });
-
-  const text = response.choices?.[0]?.message?.content?.trim().toUpperCase();
-  return text === "YES";
-}
-
 async function evaluateSalesbotGuardrail({
   openai,
   userMessage,

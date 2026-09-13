@@ -1,6 +1,7 @@
 // /backend/lib/redisClient.cjs
 const { createClient } = require("redis");
 const { RateLimiterRedis } = require("rate-limiter-flexible");
+const logger = require('./logger.cjs');
 
 let redisClient;
 let heartbeatInterval;

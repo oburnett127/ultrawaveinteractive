@@ -207,7 +207,7 @@ unless a `cd` is shown. Inject credentials through the platform's secret store.
 4. After gates B–D below have stopped legacy mutations, run:
    ```sh
    npm run prisma:migrate --workspace backend
-   node node_modules/prisma/build/index.js generate --schema=prisma/schema.prisma
+   npm run prisma:generate --workspace backend
    node node_modules/prisma/build/index.js validate --schema=prisma/schema.prisma
    ```
    Use the existing migration preflight; never bypass a historical-migration

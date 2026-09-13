@@ -118,3 +118,8 @@ coverage/
 
 backend/dist/
 /generated/prisma
+
+# Release secret containment
+.env*
+**/.env*
+!**/.env.example

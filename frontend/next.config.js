@@ -1,3 +1,4 @@
+const { backendOrigin } = require('./lib/productionConfig.cjs').validateFrontendConfig();
 /** @type {import('next').NextConfig} */
 const withBundleAnalyzer = require("@next/bundle-analyzer")({
   enabled: process.env.ANALYZE === "true",
@@ -16,7 +17,7 @@ const nextConfig = {
     return [
       {
         source: "/api/:path*",
-        destination: `${process.env.NEXT_PUBLIC_BACKEND_URL}/api/:path*`,
+        destination: `${backendOrigin}/api/:path*`,
       },
     ];
   }

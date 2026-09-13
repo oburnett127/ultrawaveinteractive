@@ -68,8 +68,9 @@ export default function SquarePaymentForm() {
         current = intent.id
           ? await request(`/api/payment/attempts/${intent.id}`)
           : await request("/api/payment/attempts", { clientRequestId: intent.clientRequestId, amount: intent.amount });
-        intent.id = current.id;
-        localStorage.setItem(storageKey, JSON.stringify(intent));
+        const boundIntent = { ...intent, id: current.id };
+        intentRef.current = boundIntent;
+        localStorage.setItem(storageKey, JSON.stringify(boundIntent));
       } else {
         current = await request("/api/payment/latest");
         if (current) current = await request(`/api/payment/attempts/${current.id}`);
@@ -84,9 +85,16 @@ export default function SquarePaymentForm() {
 
   useEffect(() => {
     if (!storageKey) return;
-    try { intentRef.current = JSON.parse(localStorage.getItem(storageKey) || "null"); }
-    catch { setUncertain(true); setMessage("Unable to restore payment details. Contact us before making another payment."); return; }
-    recover();
+    let mounted = true;
+    // Restore external browser storage after the effect completes; cancel a
+    // queued restore if the authenticated customer changes or unmounts.
+    Promise.resolve().then(() => {
+      if (!mounted) return;
+      try { intentRef.current = JSON.parse(localStorage.getItem(storageKey) || "null"); }
+      catch { setUncertain(true); setMessage("Unable to restore payment details. Contact us before making another payment."); return; }
+      recover();
+    });
+    return () => { mounted = false; };
     // Recovery is scoped to the authenticated customer, not rendering changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storageKey]);
@@ -216,8 +224,9 @@ export default function SquarePaymentForm() {
         intentRef.current = intent;
         submitted = true;
         current = await request("/api/payment/attempts", { clientRequestId: intent.clientRequestId, amount: intent.amount });
-        intent.id = current.id;
-        localStorage.setItem(storageKey, JSON.stringify(intent));
+        const boundIntent = { ...intent, id: current.id };
+        intentRef.current = boundIntent;
+        localStorage.setItem(storageKey, JSON.stringify(boundIntent));
         showAttempt(current);
         if (current.state !== "READY" || current.amountCents !== Math.round(Number(amount) * 100)) return;
       }

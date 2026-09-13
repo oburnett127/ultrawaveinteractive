@@ -5,13 +5,15 @@
   "author": "Owen Burnett",
   "description": "Ultrawave Interactive monorepo (frontend + backend)",
   "engines": {
-    "node": ">=18.18.0",
+    "node": "24.x",
     "npm": ">=10.0.0"
   },
   "scripts": {
     "dev": "npm run dev --workspace frontend",
     "dev:frontend": "npm run dev --workspace frontend",
-    "dev:backend": "npm run dev --workspace backend"
+    "dev:backend": "npm run dev --workspace backend",
+    "verify": "npm run verify --workspace backend && npm run verify --workspace frontend",
+    "verify:release": "node backend/scripts/verify-release.cjs"
   },
   "workspaces": [
     "frontend",
