@@ -19,9 +19,10 @@
     "prisma:migrate": "node scripts/migrate-deploy.cjs",
     "test:account": "node --test --test-concurrency=1 tests/account/*.test.cjs",
     "test:release": "node --test --test-concurrency=1 tests/release/*.test.cjs",
-    "test": "node --test --test-concurrency=1 tests/hardening/*.test.cjs tests/security/*.test.cjs tests/account/*.test.cjs tests/payment/*.test.cjs tests/release/*.test.cjs",
+    "test": "node --test --test-concurrency=1 tests/hardening/*.test.cjs tests/security/*.test.cjs tests/account/*.test.cjs tests/payment/*.test.cjs tests/release/*.test.cjs tests/capture/*.test.cjs",
     "verify": "npm run lint && npm test",
-    "config:check": "node scripts/check-config.cjs"
+    "config:check": "node scripts/check-config.cjs",
+    "test:capture": "node --test --test-concurrency=1 tests/capture/*.test.cjs"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

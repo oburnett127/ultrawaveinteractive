@@ -33,28 +33,7 @@ const SALESBOT_FLOW = [
 ];
 
 function hasValidValue(value) {
-  if (value === undefined || value === null) {
-    return false;
-  }
-
-  const cleaned = String(value).trim();
-
-  if (!cleaned) {
-    return false;
-  }
-
-  const invalidValues = [
-    "not specified",
-    "not provided",
-    "unknown",
-    "n/a",
-    "na",
-    "none",
-    "null",
-    "undefined",
-  ];
-
-  return !invalidValues.includes(cleaned.toLowerCase());
+  return typeof value === "string" && value.trim().length > 0;
 }
 
 function cleanLeadData(lead) {

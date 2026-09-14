@@ -25,11 +25,11 @@ async function main(){
     launch(id+'-redis',['--network',id,'--network-alias','redis','--mount',`type=bind,src=${redisDir},dst=/socket`,'redis:8.0.5-bookworm','redis-server','--unixsocket','/socket/redis.sock','--unixsocketperm','777','--save','','--appendonly','no']);
     await waitFor(()=>spawnSync('docker',['exec',id+'-mysql','mysqladmin','--socket=/socket/mysql.sock','-uroot','ping'],{stdio:'ignore'}).status===0);
     await waitFor(()=>spawnSync('docker',['exec',id+'-redis','redis-cli','ping'],{stdio:'ignore'}).status===0);
-    docker(['exec',id+'-mysql','mysql','--socket=/socket/mysql.sock','-uroot','-e','CREATE DATABASE account_security_test; CREATE DATABASE payment_integrity_test; CREATE DATABASE release_smoke_test;']);
+    docker(['exec',id+'-mysql','mysql','--socket=/socket/mysql.sock','-uroot','-e','CREATE DATABASE account_security_test; CREATE DATABASE payment_integrity_test; CREATE DATABASE release_smoke_test; CREATE DATABASE capture_integrity_test;']);
     const db=name=>`mysql://root@localhost/${name}?socket=${mysqlDir}/mysql.sock`;
-    const env={...process.env,SECURITY_TEST_REDIS_SOCKET:redisDir+'/redis.sock',ACCOUNT_TEST_DATABASE_URL:db('account_security_test'),PAYMENT_TEST_DATABASE_URL:db('payment_integrity_test'),RELEASE_TEST_DATABASE_URL:db('release_safeguards_test')};
+    const env={...process.env,SECURITY_TEST_REDIS_SOCKET:redisDir+'/redis.sock',ACCOUNT_TEST_DATABASE_URL:db('account_security_test'),PAYMENT_TEST_DATABASE_URL:db('payment_integrity_test'),RELEASE_TEST_DATABASE_URL:db('release_safeguards_test'),CAPTURE_TEST_DATABASE_URL:db('capture_integrity_test')};
     run('npm',['run','prisma:generate','--workspace','backend'],{env:{...env,DATABASE_URL:db('release_safeguards_test')}});
-    for(const name of ['account_security_test','payment_integrity_test'])run('npm',['run','prisma:migrate','--workspace','backend'],{env:{...env,NODE_ENV:'production',DATABASE_URL:db(name)}});
+    for(const name of ['account_security_test','payment_integrity_test','capture_integrity_test'])run('npm',['run','prisma:migrate','--workspace','backend'],{env:{...env,NODE_ENV:'production',DATABASE_URL:db(name)}});
     run('npm',['run','lint','--workspace','backend'],{env});
     run('npm',['run','lint','--workspace','frontend'],{env});
     run('npm',['test','--workspace','backend'],{env});

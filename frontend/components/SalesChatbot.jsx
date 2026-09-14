@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { solvePuzzle } from "../lib/solvePuzzle.js";
 import styles from "./SalesChatbot.module.css";
+import { makeSalesChatClient } from "../lib/salesChatClient.cjs";
 
 export default function SalesChatbot() {
   const [isOpen, setIsOpen] = useState(false);
@@ -31,167 +32,45 @@ export default function SalesChatbot() {
     };
   }, []);
 
-  const appendMessage = useCallback((role, content) => {
-    setMessages((prev) => [...prev, { role, content }]);
+  const clientRef = useRef(null);
+  useEffect(() => () => clientRef.current?.close(), []);
+
+  const getClient = useCallback(() => {
+    if (!clientRef.current) clientRef.current = makeSalesChatClient({
+      storage: sessionStorage, locks: navigator.locks,
+      uuid: () => crypto.randomUUID(), fetchImpl: (...args) => fetch(...args), solvePuzzle,
+    });
+    return clientRef.current;
   }, []);
 
-  const getSessionId = () => {
-    const key = "salesbotSessionId";
-
-    let sessionId = sessionStorage.getItem(key);
-
-    if (!sessionId) {
-      sessionId = crypto.randomUUID();
-      sessionStorage.setItem(key, sessionId);
-    }
-
-    return sessionId;
-  };
-
-  const clearSalesbotToken = () => {
-    sessionStorage.removeItem("salesbotToken");
-    sessionStorage.removeItem("salesbotTokenCreatedAt");
-  };
-
-  const getSalesbotToken = async (sessionId) => {
-    const tokenKey = "salesbotToken";
-    const tokenCreatedAtKey = "salesbotTokenCreatedAt";
-
-    const existingToken = sessionStorage.getItem(tokenKey);
-    const tokenCreatedAt = Number(sessionStorage.getItem(tokenCreatedAtKey));
-
-    const now = Date.now();
-
-    const tokenIsFresh =
-      existingToken &&
-      tokenCreatedAt &&
-      now - tokenCreatedAt < 9 * 60 * 1000;
-
-    if (tokenIsFresh) {
-      return existingToken;
-    }
-
-    clearSalesbotToken();
-
-    const nonce = await solvePuzzle(sessionId);
-
-    const initRes = await fetch("/api/salesbot/init", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Salesbot-Session": sessionId,
-      },
-      body: JSON.stringify({ nonce }),
-      credentials: "include",
-    });
-
-    const initData = await initRes.json().catch(() => null);
-
-    if (!initRes.ok || !initData?.token) {
-      throw new Error("Salesbot initialization failed");
-    }
-
-    sessionStorage.setItem(tokenKey, initData.token);
-    sessionStorage.setItem(tokenCreatedAtKey, String(Date.now()));
-
-    return initData.token;
-  };
-
-  const sendSalesbotRequest = async ({ sessionId, token, userMessage, signal }) => {
-    return fetch("/api/salesbot", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Salesbot-Session": sessionId,
-        "X-Salesbot-Token": token,
-      },
-      body: JSON.stringify({
-        message: userMessage,
-      }),
-      credentials: "include",
-      signal,
-    });
-  };
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    getClient().initialize().then(session => {
+      if (!active) return;
+      if (session.messages?.length) setMessages(session.messages);
+      if (session.pending) setInput(session.pending.message);
+    }).catch(() => { if (active) setErrorMsg("Chat unavailable. Please retry."); });
+    return () => { active = false; };
+  }, [isOpen, getClient]);
 
   const sendMessage = useCallback(async () => {
     if (!input.trim() || isLoading) return;
-
     const userMessage = input.trim();
-
-    appendMessage("user", userMessage);
-
-    setInput("");
     setIsLoading(true);
     setErrorMsg("");
-
-    abortControllerRef.current?.abort();
-
     const controller = new AbortController();
     abortControllerRef.current = controller;
-
     try {
-      const sessionId = getSessionId();
-
-      let token = await getSalesbotToken(sessionId);
-
-      let res = await sendSalesbotRequest({
-        sessionId,
-        token,
-        userMessage,
-        signal: controller.signal,
-      });
-
-      /*
-        If Redis forgot the token, create a fresh token and retry once.
-        This fixes the common localStorage/sessionStorage stale-token problem.
-      */
-      if (res.status === 403) {
-        clearSalesbotToken();
-
-        token = await getSalesbotToken(sessionId);
-
-        res = await sendSalesbotRequest({
-          sessionId,
-          token,
-          userMessage,
-          signal: controller.signal,
-        });
-      }
-
-      if (res.status === 429) {
-        appendMessage(
-          "assistant",
-          "⚠️ Too many requests. Please wait a moment before trying again."
-        );
-        return;
-      }
-
-      const data = await res.json().catch(() => null);
-
-      if (!res.ok) {
-        throw new Error(data?.error || `Server responded with ${res.status}`);
-      }
-
-      const reply =
-        typeof data?.reply === "string" ? data.reply.trim() : "";
-
-      appendMessage(
-        "assistant",
-        reply || "🤔 I'm not sure how to respond to that right now."
-      );
+      const data = await getClient().send(userMessage, controller.signal);
+      setMessages(data.messages);
+      setInput("");
     } catch (error) {
-      if (error.name === "AbortError") return;
-
-      setErrorMsg("Something went wrong. Please try again later.");
-
-      appendMessage(
-        "assistant",
-        "⚠️ I'm having trouble connecting right now. Please try again in a few seconds."
-      );
+      if (error.name !== "AbortError") setErrorMsg(error.message || "Please retry the same message.");
     } finally {
       setIsLoading(false);
     }
-  }, [input, appendMessage, isLoading]);
+  }, [input, isLoading, getClient]);
 
   const handleKeyDown = (e) => {
     if (e.key === "Enter") {
@@ -258,6 +137,7 @@ export default function SalesChatbot() {
             <input
               className={styles.chatbotInput}
               value={input}
+              maxLength={5000}
               onChange={(e) => setInput(e.target.value)}
               placeholder={isLoading ? "Please wait..." : "Ask me anything..."}
               onKeyDown={handleKeyDown}

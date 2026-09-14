@@ -1,64 +1,33 @@
-const express = require("express");
+const express = require('express');
 const router = express.Router();
-const crypto = require("crypto");
-
-const verifyPuzzle = require("../lib/verifyPuzzle.cjs");
-const { getRedis } = require("../lib/redis.cjs");
-const logger = require("../lib/logger.cjs");
-const asyncHandler = require("../lib/asyncHandler.cjs");
-
-router.post("/", asyncHandler(async (req, res) => {
-  const sessionId = req.get("X-Salesbot-Session");
-  const { nonce } = req.body || {};
-
-  if (!sessionId || typeof sessionId !== "string") {
-    return res.status(400).json({
-      ok: false,
-      error: "Missing salesbot session.",
-    });
-  }
-
-  if (!nonce || typeof nonce !== "string") {
-    return res.status(400).json({
-      ok: false,
-      error: "Missing puzzle nonce.",
-    });
-  }
-
-  if (!verifyPuzzle(sessionId, nonce)) {
-    return res.status(400).json({
-      ok: false,
-      error: "Salesbot verification failed.",
-    });
-  }
-
+const verifyPuzzle = require('../lib/verifyPuzzle.cjs');
+const {getRedis} = require('../lib/redis.cjs');
+const prisma = require('../lib/capturePrisma.cjs');
+const {authorize,issue} = require('../lib/salesbotIdentity.cjs');
+const {CaptureError,text,keys} = require('../lib/captureInput.cjs');
+const logger = require('../lib/logger.cjs');
+const asyncHandler = require('../lib/asyncHandler.cjs');
+router.post('/',asyncHandler(async (req,res) => {
+  res.setHeader('Cache-Control','private, no-store');
   try {
+    keys(req.body,["nonce"]);
     const redis = await getRedis();
-
-    const token = crypto.randomBytes(32).toString("hex");
-
-    await redis.setEx(
-      `salesbotToken:${token}`,
-      600,
-      sessionId
-    );
-
-    return res.json({
-      ok: true,
-      token,
-      sessionId,
-    });
-  } catch (err) {
-    logger.error("[Salesbot Init] error", {
-      message: err.message,
-      stack: err.stack,
-    });
-
-    return res.status(500).json({
-      ok: false,
-      error: "Server error",
-    });
+    if (req.get('X-Salesbot-Token')) {
+      const sessionId = await authorize(redis,req);
+      const conversation = await prisma.salesConversation.findUnique({where:{id:sessionId}});
+      if (!conversation) throw new CaptureError('Conversation unavailable.',403);
+      return res.json({ok:true,sessionId,token:req.get('X-Salesbot-Token'),revision:conversation.revision,messages:conversation.state.messages || []});
+    }
+    // The puzzle input is only proof of work. It never selects stored state.
+    const challenge = text(req.get('X-Salesbot-Session'),'challenge',128);
+    const nonce = text(req.body?.nonce,'nonce',128);
+    if (!verifyPuzzle(challenge,nonce)) throw new CaptureError('Salesbot verification failed.');
+    const identity = await issue(redis,prisma);
+    res.clearCookie('salesbot_session',{httpOnly:true,sameSite:'lax',secure:true});
+    return res.json({ok:true,...identity});
+  } catch (error) {
+    if (!(error instanceof CaptureError)) logger.error('Salesbot initialization unavailable');
+    return res.status(error instanceof CaptureError ? error.status : 503).json({ok:false,error:error instanceof CaptureError ? error.message : 'Salesbot unavailable.'});
   }
 }));
-
 module.exports = router;

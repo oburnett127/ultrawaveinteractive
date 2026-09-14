@@ -8,6 +8,7 @@ const { getAuthSession } = require('../lib/authSession.cjs');
 const { slidingWindowLimit } = require('../lib/slidingLimiter.cjs');
 const logger = require('../lib/logger.cjs');
 const POLICY = {
+  salesbotConversation: ['salesbot'], salesbot: ['ip'], salesbotInit: ['ip'], contact: ['ip'], leads: ['ip'],
   login: ['ip','email'], register: ['ip','emailText'],
   forgotPasswordEmail: ['email'], forgotPasswordIp: ['ip'],
   otpStatus: ['ip'],
@@ -29,7 +30,8 @@ function makeRateLimit({ name, limit, windowSeconds, redisProvider = getRedis, c
       };
       let ceremony;
       for (const identity of identities) {
-        if (identity === 'ip') add('ip',normalizeIp(clientIp(req)));
+        if (identity === 'salesbot') add('conversation',uuid(req.salesbotIdentity));
+        else if (identity === 'ip') add('ip',normalizeIp(clientIp(req)));
         else if (identity === 'email' || identity === 'emailText') add('account', email(req.body?.[identity]));
         else if (identity === 'ceremony' || identity === 'recipient') {
           const sid = uuid(req.cookies?.otp_session);

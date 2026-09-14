@@ -73,15 +73,19 @@ model BlogPost {
 }
 
 model Lead {
-  id              Int      @id @default(autoincrement())
+  conversationId  String?            @unique @db.VarChar(36)
+  conversation    SalesConversation? @relation(fields: [conversationId], references: [id], onDelete: Restrict)
+  requestId       String?            @unique @db.VarChar(36)
+  payloadHash     String?            @db.VarChar(64)
+  id              Int                @id @default(autoincrement())
   name            String?
   email           String?
   phone           String?
   company         String?
-  projectDetails  String?
+  projectDetails  String?            @db.Text
   estimatedBudget String?
   timeline        String?
-  createdAt       DateTime @default(now())
+  createdAt       DateTime           @default(now())
 
   @@index([createdAt])
   @@index([email])
@@ -164,4 +168,40 @@ model PaymentAttemptRecovery {
   createdAt       DateTime @default(now()) @db.DateTime(3)
 
   @@index([attemptId, createdAt])
+}
+
+// Durable conversation state; client revisions prevent stale answers advancing
+// a different question. Operation results survive lost responses and Redis loss.
+model SalesConversation {
+  id         String           @id @db.VarChar(36)
+  state      Json
+  revision   Int              @default(0)
+  createdAt  DateTime         @default(now()) @db.DateTime(3)
+  updatedAt  DateTime         @updatedAt @db.DateTime(3)
+  lead       Lead?
+  operations SalesOperation[]
+}
+
+model SalesOperation {
+  conversationId String            @db.VarChar(36)
+  conversation   SalesConversation @relation(fields: [conversationId], references: [id], onDelete: Restrict)
+  requestId      String            @db.VarChar(36)
+  payloadHash    String            @db.VarChar(64)
+  response       Json
+
+  @@id([conversationId, requestId])
+}
+
+// Immutable contact or sales notification payload. SENT is terminal. REVIEW
+// prohibits automatic resends after the provider's deduplication window.
+model CaptureNotification {
+  id          String    @id @db.VarChar(100)
+  payloadHash String    @db.VarChar(64)
+  payload     Json
+  state       String    @default("PENDING") @db.VarChar(16)
+  firstSendAt DateTime? @db.DateTime(3)
+  leaseToken  String?   @db.VarChar(36)
+  leaseUntil  DateTime? @db.DateTime(3)
+  providerId  String?   @db.VarChar(191)
+  createdAt   DateTime  @default(now()) @db.DateTime(3)
 }

@@ -4,7 +4,6 @@ const cookieParser = require("cookie-parser");
 const bodyParser = require("body-parser");
 const cors = require("cors");
 const { getRedis } = require("./lib/redis.cjs");
-const { makeAiCostLimiter } = require("./middleware/aiCostLimiter.cjs");
 const { makeRateLimit } = require("./middleware/securityRateLimit.cjs");
 const logger = require("./lib/logger.cjs");
 const { getClientIp } = require("./utils/client-ip.cjs");
@@ -96,6 +95,8 @@ app.use(
 );
 
 app.use(cookieParser());
+// Resolve the configured policy on request, after module initialization.
+app.use(require("./middleware/captureIngress.cjs").makeCaptureIngress(name => rateLimit(name)));
 app.use(express.json());
 
 // --------------------------------------------------
@@ -256,8 +257,6 @@ const metrics = {
   rateLimitBlocks: 0,
 };
 
-const aiCostLimiter = makeAiCostLimiter({ getRedis, isProd });
-
 // --------------------------------------------------
 // 🚏 Routes (scoped + safe)
 // --------------------------------------------------
@@ -273,10 +272,10 @@ app.use("/", sitemapRoute);
 
 app.use("/api/register", rateLimit("register"), registerRoute);
 
-app.use("/api/salesbot/init", rateLimit("salesbotInit"), salesbotInitRoute); // must be before salesbot
-app.use("/api/salesbot", aiCostLimiter, rateLimit("salesbot"), salesbotRoute);
+app.use("/api/salesbot/init", salesbotInitRoute); // must be before salesbot
+app.use("/api/salesbot", salesbotRoute);
 
-app.use("/api/leads", rateLimit("leads"), leadsRoute);
+app.use("/api/leads", leadsRoute);
 
 app.use("/api/blog/create", rateLimit("blogCreate"), blogCreateRoute);
 
@@ -284,7 +283,7 @@ app.use("/api/blog", rateLimit("blogCreate"), blogAdminRoute);
 
 app.use("/api/change-password", rateLimit("changePassword"), changePasswordRoute);
 
-app.use("/api/contact", rateLimit("contact"), contactRoute);
+app.use("/api/contact", contactRoute);
 
 app.use("/api/payment", rateLimit("payment"), paymentRoute);
 

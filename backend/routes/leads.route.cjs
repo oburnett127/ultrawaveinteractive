@@ -1,149 +1,24 @@
-const express = require("express");
-const prisma = require("../lib/prisma.cjs");
-const crypto = require("crypto");
-const {
-  sanitizeEmail,
-  sanitizeNumberString,
-  sanitizeBasicText,
-  sanitizeSalesbotMessage,
-} = require("../lib/sanitizers.cjs");
-const logger = require("../lib/logger.cjs");
-const asyncHandler = require("../lib/asyncHandler.cjs");
-
+const express = require('express');
+const crypto = require('node:crypto');
+const prisma = require('../lib/capturePrisma.cjs');
+const {leadInput,uuid,CaptureError} = require('../lib/captureInput.cjs');
+const {acceptDirectLead} = require('../lib/captureStore.cjs');
+const logger = require('../lib/logger.cjs');
+const asyncHandler = require('../lib/asyncHandler.cjs');
 const router = express.Router();
-
-const SECRET_TOKEN = process.env.LEADS_API_TOKEN;
-
-// --- Limit payload size ---
-router.use(express.json({ limit: "100kb" }));
-
-// --- POST /api/leads ---
-router.post("/", asyncHandler(async (req, res) => {
-  const startTime = Date.now();
-
+router.post('/',asyncHandler(async(req,res) => {
   try {
-    // --- 1️⃣ Enforce method (redundant but defensive) ---
-    if (req.method !== "POST") {
-      return res.status(405).json({ success: false, message: "Method Not Allowed" });
+    if (process.env.NODE_ENV === 'production') {
+      const provided = req.get('X-Leads-Api-Key'),expected = process.env.LEADS_API_TOKEN;
+      if (typeof provided !== 'string' || !expected || !crypto.timingSafeEqual(crypto.createHash('sha256').update(provided).digest(),crypto.createHash('sha256').update(expected).digest())) throw new CaptureError('Forbidden.',403);
     }
-
-    // --- 2️⃣ Verify API Key in production ---
-    if (process.env.NODE_ENV === "production") {
-      const providedToken = req.headers["x-leads-api-key"];
-      const expectedToken = SECRET_TOKEN;
-
-      if (!providedToken || !expectedToken) {
-        return res.status(403).json({ success: false, message: "Forbidden: Missing API Key" });
-      }
-
-      // Constant-time comparison to avoid timing attacks
-      const tokensMatch =
-        providedToken.length === expectedToken.length &&
-        crypto.timingSafeEqual(
-          Buffer.from(providedToken, "utf8"),
-          Buffer.from(expectedToken, "utf8")
-        );
-
-      if (!tokensMatch) {
-        logger.warn("[LeadsRoute] ⚠️ Invalid API key attempt.");
-        return res.status(403).json({ success: false, message: "Forbidden: Invalid API Key" });
-      }
-    }
-
-    // --- 3️⃣ Extract and sanitize body ---
-    const {
-      email,
-      phone,
-      name,
-      company,
-      projectDetails,
-      estimatedBudget,
-      timeline,
-    } = req.body || {};
-
-    // --- Basic required fields ---
-    if (!email && !phone && !name) {
-      return res.status(400).json({
-        success: false,
-        message: "At least one of name, email, or phone is required.",
-      });
-    }
-
-    // ---------------------------
-    // SANITIZATION
-    // ---------------------------
-
-    // Email (sanitize + validate)
-    const safeEmail = email ? sanitizeEmail(String(email)) : null;
-    if (email && !safeEmail) {
-      return res.status(400).json({ success: false, message: "Invalid email format." });
-    }
-
-    // Phone number (sanitize + optional validation)
-    const safePhone = phone ? sanitizeNumberString(String(phone)) : null;
-
-    // Name, company, timeline → basic text only
-    const safeName = name ? sanitizeBasicText(String(name)) : null;
-    const safeCompany = company ? sanitizeBasicText(String(company)) : null;
-    const safeTimeline = timeline ? sanitizeBasicText(String(timeline)) : null;
-
-    // Long-form project details: allow punctuation, remove HTML
-    const safeProject = projectDetails
-      ? sanitizeSalesbotMessage(String(projectDetails))
-      : null;
-
-    // Budget → numeric only
-    const budgetNum = sanitizeNumberString(String(estimatedBudget || ""));
-    const safeBudget =
-      budgetNum && !isNaN(parseInt(budgetNum, 10)) && parseInt(budgetNum, 10) > 0
-        ? parseInt(budgetNum, 10)
-        : null;
-
-    // --- 4️⃣ Insert sanitized lead into database ---
-    const lead = await prisma.lead.create({
-      data: {
-        email: safeEmail,
-        phone: safePhone,
-        name: safeName,
-        company: safeCompany,
-        projectDetails: safeProject,
-        estimatedBudget: safeBudget,
-        timeline: safeTimeline,
-      },
-    });
-
-    logger.info(
-      `[LeadsRoute] ✅ New lead stored (ID: ${lead.id}) in ${Date.now() - startTime}ms`
-    );
-
-    return res.status(201).json({
-      success: true,
-      message: "Lead created successfully.",
-      lead: {
-        id: lead.id,
-        name: lead.name,
-        email: lead.email,
-        company: lead.company,
-        createdAt: lead.createdAt,
-      },
-    });
-  } catch (err) {
-    logger.error("[LeadsRoute] ❌ Lead creation error:", err.message, err.stack);
-
-    // Prisma unique constraint or validation errors
-    if (err.code === "P2002") {
-      return res.status(409).json({
-        success: false,
-        message: "Duplicate entry detected.",
-      });
-    }
-
-    return res.status(500).json({
-      success: false,
-      message: "Internal server error.",
-      error: process.env.NODE_ENV === "development" ? err.message : undefined,
-    });
+    const data = leadInput(req.body);
+    const requestId = uuid(req.body.requestId);
+    const lead = await acceptDirectLead(prisma,requestId,data);
+    return res.status(201).json({success:true,message:'Lead captured.',lead:{id:lead.id}});
+  } catch (error) {
+    if (!(error instanceof CaptureError)) logger.error('Lead capture unavailable');
+    return res.status(error instanceof CaptureError ? error.status : 503).json({success:false,message:error instanceof CaptureError ? error.message : 'Submission unavailable. Retry the same submission.'});
   }
 }));
-
 module.exports = router;

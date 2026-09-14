@@ -1,106 +1,52 @@
-const { dayKeyUTC, reserveCents, refundCents } = require("../lib/aiBudget.cjs");
-const { estimateReserveCents } = require("../lib/aiCost.cjs");
-const logger = require("../lib/cloudflareNormalize.cjs");
-const { normalizeIp } = require("../utils/security.cjs");
-const { getClientIp } = require("../utils/client-ip.cjs");
-
-function makeAiCostLimiter({ getRedis, isProd }) {
-  return async (req, res, next) => {
-    if (!isProd) return next();
-
-    try {
-      const redis = await getRedis();
-      if (!redis?.isOpen) return res.status(503).json({ error: "Service not ready" });
-
-      const day = dayKeyUTC();
-      const ttl = Number(process.env.AI_COST_TTL_SECONDS || 90000);
-
-      const globalCap = Number(process.env.AI_DAILY_BUDGET_CENTS || 0);
-      const ipCap = Number(process.env.AI_IP_DAILY_BUDGET_CENTS || 0);
-      const userCap = Number(process.env.AI_USER_DAILY_BUDGET_CENTS || 0);
-
-      // If you didn't set a cap, don't enforce it.
-      const enforceGlobal = globalCap > 0;
-      const enforceIp = ipCap > 0;
-      const enforceUser = userCap > 0;
-
-      const ip = normalizeIp(getClientIp(req));
-
-      // Optional: if you have auth, set req.user.id earlier in your pipeline.
-      const userId = req.user?.id ? String(req.user.id) : null;
-
-      // Estimate a reservation for this request:
-      // You can tune maxOutputTokens to your chat settings.
-      const model = process.env.OPENAI_MODEL || "YOUR_MODEL_NAME";
-
-      const message = typeof req.body?.message === "string" ? req.body.message : "";
-      const promptChars = Math.min(message.length, 20_000);
-
-      const reserve = estimateReserveCents({
-        model,
-        maxOutputTokens: 400,
-        promptChars,
-      });
-
-      // If we can't estimate cost (unknown model pricing), choose behavior:
-      // I recommend fail-closed for wallet safety in prod.
-      if (reserve == null) {
-        return res.status(500).json({ error: "AI pricing not configured" });
-      }
-
-      const keys = {
-        global: `ai:cost:global:${day}`,
-        ip: `ai:cost:ip:${day}:${ip}`,
-        user: userId ? `ai:cost:user:${day}:${userId}` : null,
-      };
-
-      // Reserve in each bucket; if any bucket exceeds, refund what we reserved.
-      // Note: this is sequential; if you want, you can pipeline it.
-      let newGlobal = 0, newIp = 0, newUser = 0;
-
-      if (enforceGlobal) newGlobal = await reserveCents(redis, keys.global, reserve, ttl);
-      if (enforceIp) newIp = await reserveCents(redis, keys.ip, reserve, ttl);
-      if (enforceUser && keys.user) newUser = await reserveCents(redis, keys.user, reserve, ttl);
-
-      const overGlobal = enforceGlobal && newGlobal > globalCap;
-      const overIp = enforceIp && newIp > ipCap;
-      const overUser = enforceUser && keys.user && newUser > userCap;
-
-      if (overGlobal || overIp || overUser) {
-        // Refund whatever we reserved
-        if (enforceGlobal) await refundCents(redis, keys.global, reserve);
-        if (enforceIp) await refundCents(redis, keys.ip, reserve);
-        if (enforceUser && keys.user) await refundCents(redis, keys.user, reserve);
-
-        res.setHeader("Retry-After", "3600"); // tell them to try later
-        return res.status(429).json({
-          error: "AI usage limit reached. Please try again later.",
-          limit: {
-            global: enforceGlobal ? globalCap : undefined,
-            ip: enforceIp ? ipCap : undefined,
-            user: enforceUser ? userCap : undefined,
-          },
-        });
-      }
-
-      // Store reservation info so the route can reconcile later.
-      req.aiBudget = {
-        reserveCents: reserve,
-        keys,
-        ip,
-        userId,
-        day,
-        model,
-      };
-
-      return next();
-    } catch (err) {
-      logger.error("[AiCostLimiter] fail-open:", err.message, err.stack);
-      // You can choose fail-open or fail-closed here.
-      // For cost control, many teams choose fail-closed in prod.
-      return next();
-    }
-  };
+const {createHash} = require('node:crypto');
+const {dayKeyUTC,reserve,settle} = require('../lib/aiBudget.cjs');
+const {UNITS_PER_CENT,costUnits,reserveUnits} = require('../lib/aiCost.cjs');
+const {CaptureError} = require('../lib/captureInput.cjs');
+const {getClientIp} = require('../utils/client-ip.cjs');
+const {normalizeIp} = require('../utils/security.cjs');
+const {slidingWindowLimit} = require('../lib/slidingLimiter.cjs');
+const logger = require('../lib/logger.cjs');
+function integer(env,name,fallback,max) {
+  const raw = env[name] ?? String(fallback);
+  if (!/^\d+$/.test(raw) || !Number.isSafeInteger(Number(raw)) || Number(raw)>max) throw new Error('Invalid AI budget configuration');
+  return Number(raw);
 }
-
-module.exports = { makeAiCostLimiter };
+function makeBudgetedOpenAI({client,redis,req,conversationId,env=process.env}) {
+  return {chat:{completions:{create:async request => {
+    let reservation;
+    try {
+      if (!conversationId || req.salesbotIdentity!==conversationId) throw new CaptureError('Invalid salesbot authorization.',403);
+      const units = reserveUnits(request);
+      const ttl = integer(env,'AI_COST_TTL_SECONDS',90000,604800);
+      if (ttl<86400) throw new Error('Invalid AI budget TTL');
+      const day = dayKeyUTC();
+      const digest = value => createHash('sha256').update(value).digest('hex');
+      const identities = {global:'global',ip:digest(normalizeIp(getClientIp(req))),user:conversationId};
+      const names = {global:'AI_DAILY_BUDGET_CENTS',ip:'AI_IP_DAILY_BUDGET_CENTS',user:'AI_USER_DAILY_BUDGET_CENTS'};
+      const buckets = Object.keys(names).map(kind=>({key:`ai:cost:v3:${kind}:${day}:${identities[kind]}`,cap:integer(env,names[kind],0,100000000)*UNITS_PER_CENT})).filter(b=>b.cap>0);
+      // Existing per-conversation AI count protection, now only for real calls.
+      const limit = await slidingWindowLimit({redis,buckets:[{key:`salesbot:ai:${conversationId}`,limit:11,windowSeconds:60}]});
+      if (!limit.allowed) throw new CaptureError('AI request limit reached. Please try again later.',429);
+      if (buckets.length) reservation = await reserve(redis,buckets,units,ttl);
+      let result;
+      try { result = await client.chat.completions.create(request,{maxRetries:0,timeout:10000}); }
+      catch (error) {
+        // Explicit provider rejection before generation: no billable completion.
+        // Network errors/timeouts/5xx are uncertain and retain the reservation.
+        if (reservation && [400,401,403,404,422,429].includes(error.status)) await settle(redis,reservation,0);
+        throw new CaptureError('AI service unavailable. Please retry.',503);
+      }
+      if (reservation && result.usage) {
+        const actual = costUnits({model:request.model,inputTokens:result.usage.prompt_tokens,outputTokens:result.usage.completion_tokens});
+        await settle(redis,reservation,actual);
+        if (actual>units) throw new Error('AI usage exceeded reserved bounds');
+      }
+      return result;
+    } catch (error) {
+      if (error instanceof CaptureError) throw error;
+      logger.error('AI accounting unavailable');
+      throw new CaptureError('AI accounting unavailable. Please retry later.',503);
+    }
+  }}}};
+}
+module.exports = {makeBudgetedOpenAI};

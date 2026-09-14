@@ -1,10 +1,12 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Script from "next/script";
 import styles from "./ContactForm.module.css";
 
 const ContactForm = () => {
+
+  const submissionRef = useRef(null);
 
   const SITE_KEY = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
 
@@ -107,6 +109,16 @@ const ContactForm = () => {
       recaptchaToken, // 👈 v3 token
     };
 
+    const fingerprint = JSON.stringify({name:payload.name,email:payload.email,phone:payload.phone,message:payload.message});
+    if (!submissionRef.current) {
+      try { submissionRef.current = JSON.parse(sessionStorage.getItem("contact.submission")); } catch { /* Storage may be unavailable. */ }
+    }
+    if (!submissionRef.current || submissionRef.current.fingerprint !== fingerprint) {
+      submissionRef.current = {fingerprint,id:crypto.randomUUID()};
+    }
+    payload.requestId = submissionRef.current.id;
+    try { sessionStorage.setItem("contact.submission",JSON.stringify(submissionRef.current)); } catch { /* In-memory retries remain stable. */ }
+
     let res;
     try {
       for (let attempt = 1; attempt <= 2; attempt++) {
@@ -135,7 +147,7 @@ const ContactForm = () => {
         return;
       }
 
-      if (!res.ok) {
+      if (!res.ok || data?.ok !== true) {
         const errText =
           data?.error ||
           (res.status >= 500
@@ -145,7 +157,9 @@ const ContactForm = () => {
         return;
       }
 
-      setStatus({ sending: false, msg: "Message sent successfully!", err: "" });
+      submissionRef.current = null;
+      try { sessionStorage.removeItem("contact.submission"); } catch { /* No persistent storage. */ }
+      setStatus({ sending: false, msg: "Message accepted for delivery!", err: "" });
       setFormData({ name: "", email: "", phone: "", message: "" });
     } catch (error) {
       setStatus({
@@ -180,6 +194,7 @@ const ContactForm = () => {
               type="text"
               id="name"
               name="name"
+              maxLength={191}
               value={formData.name}
               onChange={handleChange}
               required
@@ -195,6 +210,7 @@ const ContactForm = () => {
               type="email"
               id="email"
               name="email"
+              maxLength={191}
               value={formData.email}
               onChange={handleChange}
               required
@@ -208,6 +224,7 @@ const ContactForm = () => {
               type="tel"
               id="phone"
               name="phone"
+              maxLength={64}
               value={formData.phone}
               onChange={handleChange}
               disabled={status.sending}
@@ -221,6 +238,7 @@ const ContactForm = () => {
             <textarea
               id="message"
               name="message"
+              maxLength={5000}
               rows={6}
               value={formData.message}
               onChange={handleChange}
