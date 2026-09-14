@@ -1,16 +1,26 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import Protected from "@/components/Protected.jsx";
 import "./CreatePost.module.css";
 
+const subscribeHydration = () => () => {};
 export default function CreatePostClient() {
+  const hydrated = useSyncExternalStore(subscribeHydration, () => true, () => false);
+  return hydrated ? <CreatePostForm /> : null;
+}
+function CreatePostForm() {
   const router = useRouter();
+  const [restored] = useState(() => {
+    try { return JSON.parse(sessionStorage.getItem('blog.create.intent') || 'null'); }
+    catch { return { invalid: true }; }
+  });
+  const intent = useRef(restored?.invalid ? null : restored);
 
-  const [title, setTitle] = useState("");
-  const [content, setContent] = useState("");
-  const [error, setError] = useState("");
+  const [title, setTitle] = useState(restored?.title || "");
+  const [content, setContent] = useState(restored?.content || "");
+  const [error, setError] = useState(restored?.invalid ? "Unable to restore the pending publication. Check existing posts before publishing again." : "");
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e) => {
@@ -26,16 +36,22 @@ export default function CreatePostClient() {
     }
 
     try {
+      // Retain the immutable intent across ambiguous responses and page reloads.
+      intent.current ||= JSON.parse(sessionStorage.getItem('blog.create.intent') || 'null');
+      intent.current ||= { requestId: crypto.randomUUID(), title, content };
+      sessionStorage.setItem('blog.create.intent', JSON.stringify(intent.current));
+      if (intent.current.title !== title || intent.current.content !== content) {
+        setError('Retry the original title and content to confirm the pending publication first.');
+        return;
+      }
       const res = await fetch("/api/blog/create", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
         credentials: "include",
-        body: JSON.stringify({
-          title,
-          content,
-        }),
+        body: JSON.stringify(intent.current),
+        signal: AbortSignal.timeout(15000),
       });
 
       if (res.status === 429) {
@@ -60,6 +76,7 @@ export default function CreatePostClient() {
       }
 
       if (!res.ok) {
+        if (res.status === 400) { sessionStorage.removeItem('blog.create.intent'); intent.current = null; }
         let message = `Request failed (${res.status})`;
 
         if (data?.message) {
@@ -89,6 +106,8 @@ export default function CreatePostClient() {
         return;
       }
 
+      sessionStorage.removeItem('blog.create.intent');
+      intent.current = null;
       router.push(`/blog/${createdSlug}`);
     } catch (err) {
       console.error("Create post request failed:", err);

@@ -13,6 +13,8 @@ function runtime(key, tick = async () => {}) {
     setInterval() { context.timers++; return { unref() {} }; }, clearInterval() { context.cleared++; },
     require(name) {
       if (name === './paymentSecrets.cjs') return { validatePaymentDataKey() { context.checks++; process.env.PAYMENT_DATA_KEY = context.key; return secrets.validatePaymentDataKey(); } };
+      if (name === './operations.cjs') return { trackOperation: work => work() };
+      if (name === './providerFetch.cjs') return { providerFetch: () => () => { throw new Error('Network forbidden in worker lifecycle tests'); } };
       if (name === 'square') return { SquareClient: class {} };
       if (name === './prisma.cjs') return {};
       if (name === './sendReceiptEmail.cjs') return {};

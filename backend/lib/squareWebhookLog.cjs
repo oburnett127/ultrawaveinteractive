@@ -39,8 +39,7 @@ function operationalFields({ eventId, eventType, paymentId, localPaymentId, erro
 }
 
 function logSquareWebhook(level, message, context) {
-  // Serialize into the message because the current formatter drops metadata.
-  logger[level](`[SquareWebhook] ${message} ${JSON.stringify(operationalFields(context))}`);
+  logger[level](`[SquareWebhook] ${message}`, operationalFields(context));
 }
 
 module.exports = { logSquareWebhook, operationalFields };

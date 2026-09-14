@@ -43,19 +43,13 @@ export default async function BlogListPage() {
   } else {
     try {
       const res = await fetch(`${backendUrl}/api/blog/list`, {
+        signal: AbortSignal.timeout(6000),
         next: {
           revalidate: 60,
         },
       });
 
       if (!res.ok) {
-        const responseText = await res.text();
-
-        console.error("Blog list request failed:", {
-          status: res.status,
-          response: responseText,
-        });
-
         throw new Error(`Blog API returned HTTP ${res.status}.`);
       }
 
@@ -63,14 +57,8 @@ export default async function BlogListPage() {
 
       posts = Array.isArray(data.posts) ? data.posts : [];
 
-      if (!Array.isArray(data.posts)) {
-        console.error(
-          "Blog API response did not contain a posts array:",
-          data
-        );
-      }
     } catch (err) {
-      console.error("Failed to load blog posts:", err);
+
 
       error = "The blog is temporarily unavailable.";
     }

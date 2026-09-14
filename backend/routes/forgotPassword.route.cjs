@@ -26,7 +26,7 @@ router.post('/forgot-password', securityHandler(async (req, res) => {
         text: `Reset your password using this link: ${resetUrl}\n\nThis link expires in 30 minutes. If you did not request this, ignore this email.`,
         // Disable provider click tracking for this transactional bearer link in
         // the sending domain configuration; do not wrap it in an analytics URL.
-      });
+      }, { signal: AbortSignal.timeout(10000) });
       if (result?.error || !result?.data?.id) throw new Error('Recovery delivery unconfirmed');
       // Explicit rejection (or ambiguous provider failure) creates no authority.
       await storeResetToken(await getRedis(), token, user);

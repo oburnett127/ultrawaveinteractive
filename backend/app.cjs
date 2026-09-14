@@ -37,6 +37,15 @@ const sitemapRoute = require("./routes/sitemap.route.cjs");
 const slowRequestLogger = require("./middleware/slowRequestLogger.cjs");
 
 const app = express();
+app.use(slowRequestLogger);
+const { state, makeReadiness } = require("./lib/operations.cjs");
+const readiness = makeReadiness({ state, mysql: () => require("./lib/prisma.cjs").$queryRaw`SELECT 1`, redis: getRedis });
+app.get("/health", (req, res) => res.set("Cache-Control", "no-store").json({ ok: true }));
+app.get("/ready", async (req, res) => {
+  const result = await readiness();
+  res.set("Cache-Control", "no-store").status(result.status === "ready" ? 200 : 503).json(result);
+});
+app.use((req, res, next) => state.draining ? res.status(503).json({ error: "draining" }) : next());
 const isProd = process.env.NODE_ENV === "production";
 
 // --------------------------------------------------
@@ -167,30 +176,6 @@ const LIMIT_CONFIG = {
 };
 
 // --------------------------------------------------
-// Health & readiness
-// --------------------------------------------------
-app.get("/health", (req, res) => res.json({ ok: true }));
-
-app.get("/ready", async (req, res) => {
-  try {
-    if (global.__SHUTTING_DOWN__) {
-      return res.status(503).json({ status: "shutting_down" });
-    }
-
-    const redis = await getRedis();
-
-    if (!redis.isOpen) {
-      return res.status(503).json({ status: "redis_not_ready" });
-    }
-
-    res.json({ status: "ready" });
-  } catch (err) {
-    logger.error("Readiness error", err.message, err.stack);
-    res.status(503).json({ status: "redis_error" });
-  }
-});
-
-// --------------------------------------------------
 // Square webhook
 // --------------------------------------------------
 app.use(
@@ -212,7 +197,7 @@ const waitForRedis = async (req, res, next) => {
   try {
     const redis = await withRedis(req);
 
-    if (!redis.isOpen) {
+    if (!redis.isReady) {
       return res.status(503).json({ error: "redis_not_ready" });
     }
 
@@ -266,6 +251,13 @@ app.use(["/api/auth", "/api/otp", "/api/change-password", "/api/register"], (req
   next();
 });
 
+// Retain the established public-read limits; their existing non-security policy
+// allows MySQL fallback when Redis is unavailable. Writes keep the required gate.
+const publicBlogLimit = rateLimit("blogCreate");
+const publicListLimit = rateLimit("list");
+app.use("/api/blog", (req, res, next) => req.method === "GET" && !req.path.startsWith("/id/") ? publicBlogLimit(req, res, next) : next());
+app.use("/api/blog/list", (req, res, next) => req.method === "GET" ? publicListLimit(req, res, () => listRoute(req, res, next)) : next());
+app.use("/api/blog", (req, res, next) => req.method === "GET" && !req.path.startsWith("/id/") ? blogRoute(req, res, next) : next());
 app.use("/api", waitForRedis);
 
 app.use("/", sitemapRoute);
@@ -287,11 +279,7 @@ app.use("/api/contact", contactRoute);
 
 app.use("/api/payment", rateLimit("payment"), paymentRoute);
 
-app.use("/api/blog/list", rateLimit("list"), listRoute);
-
 app.use("/api/blog", blogGetByIdRoute);
-
-app.use("/api/blog", blogRoute);
 
 app.use("/api/auth/status", rateLimit("authStatus"), authStatusRoute);
 
@@ -316,16 +304,14 @@ app.use("/api/auth/reset-password", rateLimit("resetPasswordIp"), resetPasswordR
 
 app.use("/api/otp/status", rateLimit("otpStatus"), otpStatusRoute);
 
-app.use(slowRequestLogger);
-
 // LAST middleware
 app.use((err, req, res, next) => {
   logger.error("Unhandled Express error", {
-    error: err.message,
-    stack: err.stack,
-    path: req.originalUrl,
+    category: "request_failed",
+    requestId: req.id,
+    path: req.route?.path || "unmatched",
     method: req.method,
-    ip: req.ip
+    statusCode: err.status || 500
   });
 
   res.status(err.status || 500).json({

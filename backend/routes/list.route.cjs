@@ -8,8 +8,6 @@ const router = express.Router();
 
 // --- GET /api/blog/list ---
 router.get("/", asyncHandler(async (req, res) => {
-  const start = Date.now();
-
   const limit = 200;
   const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
 
@@ -19,7 +17,7 @@ router.get("/", asyncHandler(async (req, res) => {
     let cacheKey;
     let cachedData;
 
-    try {
+    if (offset === 0) try {
       redis = await getRedis();
 
       cacheKey = `blog:list:${limit}:${offset}`;
@@ -31,7 +29,7 @@ router.get("/", asyncHandler(async (req, res) => {
       }
     } catch (cacheErr) {
       // Cache failures should NEVER break the request
-      logger.warn("[BlogList] Redis cache miss/error:", cacheErr.message, cacheErr.stack);
+      logger.warn("Public blog cache unavailable", { category: "cache_unavailable" });
     }
 
     // --- 2️⃣ DB query ---
@@ -56,7 +54,7 @@ router.get("/", asyncHandler(async (req, res) => {
           EX: 60, // cache TTL (seconds) — adjust as desired
         });
       } catch (cacheWriteErr) {
-        //logger.warn("[BlogList] Redis cache write failed:", cacheWriteErr.message);
+        logger.warn("Public blog cache write unavailable", { category: "cache_unavailable" });
       }
     }
 

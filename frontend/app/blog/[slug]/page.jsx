@@ -61,6 +61,7 @@ export async function generateStaticParams() {
   try {
     const res = await fetch(`${BACKEND_INTERNAL_URL}/api/blog/list`, {
       next: { revalidate: 60 },
+      signal: AbortSignal.timeout(6000),
     });
 
     if (!res.ok) return [];

@@ -2,13 +2,18 @@
 // duplicated tabs: the second tab starts a separately authorized conversation.
 function makeSalesChatClient({storage,locks,uuid,fetchImpl,solvePuzzle}) {
   const key = 'salesbot.v2';
+  const lifetime = new AbortController();
+  const network = fetchImpl;
+  fetchImpl = (url, options) => network(url, { ...options, signal: AbortSignal.any([lifetime.signal, AbortSignal.timeout(15000), ...(options.signal ? [options.signal] : [])]) });
   let current,ready,release,ownedId;
   const save = () => storage.setItem(key,JSON.stringify(current));
   async function own(id) {
+    if (lifetime.signal.aborted) throw new Error("Chat initialization cancelled.");
     if (ownedId === id) return true;
     if (!locks) return true; // Server authorization and revision checks still protect reloads.
     return new Promise((resolve,reject) => {
       locks.request('salesbot:'+id,{ifAvailable:true},lock => {
+        if (lifetime.signal.aborted) { resolve(false); return; }
         if (!lock) {resolve(false);return;}
         return new Promise(done => {ownedId=id;release=()=>{ownedId=null;done();};resolve(true);});
       }).catch(reject);
@@ -29,7 +34,7 @@ function makeSalesChatClient({storage,locks,uuid,fetchImpl,solvePuzzle}) {
         if (current.pending) throw new Error('Conversation authorization expired with an unconfirmed message. Contact our team before starting another submission.');
         release?.();current=null;storage.removeItem(key);
       }
-      const challenge=uuid(),nonce=await solvePuzzle(challenge);
+      const challenge=uuid(),nonce=await solvePuzzle(challenge, { signal: lifetime.signal });
       const response=await fetchImpl('/api/salesbot/init',{method:'POST',headers:{'Content-Type':'application/json','X-Salesbot-Session':challenge},credentials:'include',body:JSON.stringify({nonce})});
       const data=await response.json();
       if (!response.ok || !data.ok || !data.token || !data.sessionId) throw new Error('Chat initialization failed.');
@@ -54,6 +59,6 @@ function makeSalesChatClient({storage,locks,uuid,fetchImpl,solvePuzzle}) {
     current.messages=data.messages;
     delete current.pending;save();return data;
   }
-  return {initialize,send,close:()=>{release?.();ready=null;}};
+  return {initialize,send,close:()=>{lifetime.abort();release?.();ready=null;}};
 }
 module.exports={makeSalesChatClient};

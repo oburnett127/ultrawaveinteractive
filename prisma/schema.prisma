@@ -60,7 +60,16 @@ model Payment {
   @@index([createdAt])
 }
 
+model BlogCreateOperation {
+  authorId String @db.VarChar(191)
+  requestId String @db.VarChar(36)
+  payloadHash String @db.VarChar(64)
+  response Json
+  @@id([authorId, requestId])
+}
+
 model BlogPost {
+  version Int @default(0)
   id        String   @id @default(cuid())
   title     String
   slug      String   @unique

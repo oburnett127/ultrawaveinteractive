@@ -50,7 +50,7 @@ const SALESBOT_ALLOWED_TOPICS = [
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
 const OPENAI_MODEL = process.env.OPENAI_MODEL || "gpt-4o-mini";
 
-const openai = new OpenAI({ apiKey: OPENAI_API_KEY, maxRetries: 0, timeout: 10000 });
+const openai = new OpenAI({ apiKey: OPENAI_API_KEY, maxRetries: 0, timeout: 10000, fetch: require("../lib/providerFetch.cjs").providerFetch(10000) });
 
 function looksLikeBotOrSpam(message) {
   const text = String(message || "").trim();

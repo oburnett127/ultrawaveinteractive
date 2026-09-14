@@ -3,11 +3,13 @@ const express = require("express");
 const sanitizeHtml = require("sanitize-html");
 const prisma = require("../lib/prisma.cjs");
 const logger = require("../lib/logger.cjs");
-const { getRedis } = require("../lib/redis.cjs");
+const { invalidateBlog } = require("../lib/blogCache.cjs");
 const { requireAuth } = require("../guards/requireOtpVerified.cjs");
 const asyncHandler = require("../lib/asyncHandler.cjs");
 
 const router = express.Router();
+const { makeBlogWrites, BlogConflict } = require("../lib/blogWrites.cjs");
+const writes = makeBlogWrites(prisma);
 
 function makeSlug(title) {
   return title
@@ -44,7 +46,8 @@ router.put("/:id", requireAuth, asyncHandler(async(req, res) => {
     }
 
     const { id } = req.params;
-    const { title, content } = req.body;
+    const { title, content, version } = req.body;
+    if (!Number.isSafeInteger(version) || version < 0) return res.status(400).json({ message: "A current post version is required." });
 
     if (!id) {
       return res.status(400).json({ message: "Missing blog post id." });
@@ -84,24 +87,16 @@ router.put("/:id", requireAuth, asyncHandler(async(req, res) => {
       });
     }
 
-    const updatedPost = await prisma.blogPost.update({
-      where: { id },
-      data: {
-        title,
-        slug: newSlug,
-        content: sanitizedContent,
-      },
-    });
+    const updatedPost = await writes.update(id, version, { title, slug: newSlug, content: sanitizedContent });
 
-    const redis = await getRedis();
-
-    await redis.del("sitemap:xml");
+    await invalidateBlog();
 
     return res.status(200).json({
       message: "Blog post updated successfully.",
       post: updatedPost,
     });
   } catch (error) {
+    if (error instanceof BlogConflict || error.code === "P2002") return res.status(409).json({ message: "This post changed or the slug is in use. Reload before saving." });
     logger.error("Blog post update failed", {
       message: error.message,
       stack: error.stack,
@@ -135,9 +130,7 @@ router.delete("/:id", requireAuth, asyncHandler(async(req, res) => {
       where: { id },
     });
 
-    const redis = await getRedis();
-
-    await redis.del("sitemap:xml");
+    await invalidateBlog();
 
     return res.status(200).json({
       message: "Blog post deleted successfully.",

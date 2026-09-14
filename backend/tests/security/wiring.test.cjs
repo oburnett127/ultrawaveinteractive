@@ -27,6 +27,7 @@ function wiring(){
  const full=path.resolve(__dirname,'../../app.cjs'),module={exports:{}};
  vm.runInNewContext(fs.readFileSync(full,'utf8'),{module,process,require(name){
   if(name==='express')return fakeExpress;
+  if(name==='./lib/operations.cjs')return require('../../lib/operations.cjs');
   if(name==='cors'||name==='cookie-parser')return ()=>()=>{};
   if(name==='body-parser')return {raw:()=>()=>{}};
   if(name==='./middleware/securityRateLimit.cjs')return {makeRateLimit:cfg=>{limits.push(cfg);return {policy:cfg.name};}};

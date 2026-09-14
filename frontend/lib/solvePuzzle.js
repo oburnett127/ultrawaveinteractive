@@ -1,16 +1,23 @@
-function solvePuzzle(seed) {
-  return new Promise((resolve) => {
-    const worker = new Worker("/puzzleWorker.js");
-
-    worker.postMessage({ seed });
-
-    worker.onmessage = (e) => {
-      resolve(e.data);
+function solvePuzzle(seed, { signal, timeoutMs = 10000, WorkerImpl = Worker } = {}) {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) { reject(new Error('Chat initialization cancelled.')); return; }
+    const worker = new WorkerImpl('/puzzleWorker.js');
+    let settled = false;
+    const done = (error, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', abort);
+      worker.onmessage = worker.onerror = worker.onmessageerror = null;
       worker.terminate();
+      if (error) reject(error); else resolve(value);
     };
+    const abort = () => done(new Error('Chat initialization cancelled.'));
+    const timer = setTimeout(() => done(new Error('Chat initialization timed out. Please retry.')), timeoutMs);
+    signal?.addEventListener('abort', abort, { once: true });
+    worker.onmessage = event => done(null, event.data);
+    worker.onerror = worker.onmessageerror = () => done(new Error('Chat initialization failed. Please retry.'));
+    try { worker.postMessage({ seed }); } catch { done(new Error('Chat initialization failed. Please retry.')); }
   });
 }
-
-module.exports = {
-  solvePuzzle
-};
+module.exports = { solvePuzzle };

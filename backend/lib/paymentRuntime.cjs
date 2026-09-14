@@ -5,7 +5,14 @@ const prisma = require('./prisma.cjs');
 const { sendReceiptEmail } = require('./sendReceiptEmail.cjs');
 const { makePaymentIntegrity } = require('./paymentIntegrity.cjs');
 const { logSquareWebhook } = require('./squareWebhookLog.cjs');
-const service = makePaymentIntegrity({ prisma, square: new SquareClient({ token: process.env.SQUARE_ACCESS_TOKEN }), sendReceiptEmail });
+const integrity = makePaymentIntegrity({ prisma, square: new SquareClient({ token: process.env.SQUARE_ACCESS_TOKEN, fetch: require('./providerFetch.cjs').providerFetch(30000) }), sendReceiptEmail });
+// HTTP disconnect is not operation completion. Retain in-flight payment work
+// through persistence, and reject new service calls once draining starts.
+const { trackOperation } = require('./operations.cjs');
+const service = new Proxy(integrity, { get(target, key) {
+  const value = target[key];
+  return typeof value === 'function' ? (...args) => trackOperation(() => value(...args)) : value;
+} });
 let stopWorker = null;
 function startPaymentWorker() {
   validatePaymentDataKey();

@@ -6,6 +6,10 @@ const withBundleAnalyzer = require("@next/bundle-analyzer")({
 
 const nextConfig = {
   reactStrictMode: true,
+  poweredByHeader: false,
+  async headers() {
+    return [{ source: '/:path*', headers: require('./lib/securityHeaders.cjs').securityHeaders() }];
+  },
 
   images: {
     unoptimized: true,

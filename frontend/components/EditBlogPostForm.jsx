@@ -11,6 +11,7 @@ export default function EditBlogPostForm({ id }) {
 function PostEditor({ id }) {
   const router = useRouter();
 
+  const [version, setVersion] = useState(null);
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [message, setMessage] = useState("");
@@ -54,6 +55,7 @@ function PostEditor({ id }) {
           return;
         }
 
+        setVersion(post.version);
         setTitle(post.title);
         setContent(post.content);
       } catch (err) {
@@ -87,6 +89,7 @@ function PostEditor({ id }) {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
+          version,
           title: title.trim(),
           content: content.trim(),
         }),

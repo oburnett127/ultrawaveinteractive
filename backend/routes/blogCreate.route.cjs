@@ -6,18 +6,13 @@ const { generateSlug } = require("../utils/generateSlug");
 const { requireAuth } = require("../guards/requireOtpVerified.cjs");
 const { sanitizeBlogTitle, sanitizeMarkdownContent } = require("../lib/sanitizers.cjs");
 const logger = require("../lib/logger.cjs");
-const verifyRecaptchaToken = require("../lib/verifyRecaptchaToken.cjs");
 const { hash } = require('../lib/safeLog.cjs');
 const asyncHandler = require("../lib/asyncHandler.cjs");
-const { getRedis } = require("../lib/redis.cjs");
-
-// Markdown → HTML converter
-let marked;
-(async () => {
-  marked = (await import("marked")).marked;
-})();
+const { invalidateBlog } = require("../lib/blogCache.cjs");
 
 const router = express.Router();
+const { makeBlogWrites, BlogConflict } = require("../lib/blogWrites.cjs");
+const writes = makeBlogWrites(prisma);
 
 // -----------------------------------------
 // JSON body limit (protects DB + server)
@@ -59,7 +54,8 @@ router.post("/", requireAuth, asyncHandler(async (req, res) => {
     // -------------------------------------
     // 2) Validate body
     // -------------------------------------
-    let { title, content } = req.body || {};
+    let { title, content, requestId } = req.body || {};
+    if (typeof requestId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)) return res.status(400).json({ error: "A UUID publication requestId is required." });
 
     if (typeof title !== "string" || !title.trim()) {
       return res.status(400).json({ error: "Title is required." });
@@ -91,6 +87,7 @@ router.post("/", requireAuth, asyncHandler(async (req, res) => {
     // -------------------------------------
     // 3) Convert Markdown → HTML THEN sanitize HTML
     // -------------------------------------
+    const { marked } = await import("marked");
     const htmlConverted = marked(markdownSanitized);
 
     const cleanContent = sanitizeHtml(htmlConverted, {
@@ -121,6 +118,10 @@ router.post("/", requireAuth, asyncHandler(async (req, res) => {
     // -------------------------------------
     // 4) Generate safe slug
     // -------------------------------------
+    // Replay before slug allocation: later publications/deletion cannot make an
+    // already committed intent fail or allocate another article.
+    const previous = await writes.replay({ authorId: String(req.auth.userId), requestId, title, content: cleanContent });
+    if (previous) return res.status(201).json({ message: "Blog post created successfully.", post: previous });
     const baseSlug = generateSlug(title);
     let slug = baseSlug;
     let attempt = 1;
@@ -143,29 +144,10 @@ router.post("/", requireAuth, asyncHandler(async (req, res) => {
     // -------------------------------------
     // 5) Create post safely
     // -------------------------------------
-    const newPost = await prisma.blogPost.create({
-      data: {
-        title,
-        slug,
-        content: cleanContent,
-        authorId: String(req.auth.userId),
-      },
-      select: {
-        id: true,
-        title: true,
-        slug: true,
-        createdAt: true,
-        authorId: true,
-      },
-    });
+    const newPost = await writes.create({ title, slug, content: cleanContent,
+      authorId: String(req.auth.userId), requestId });
 
-    const redis = await getRedis();
-
-    await redis.del("sitemap:xml");
-
-    // logger.info(
-    //   `[BlogCreate] ✅ Blog post created by admin (${user.email}): ${slug}`
-    // );
+    await invalidateBlog();
 
     // -------------------------------------
     // 6) Return response
@@ -175,9 +157,9 @@ router.post("/", requireAuth, asyncHandler(async (req, res) => {
       post: newPost,
     });
   } catch (error) {
-    logger.error("[BlogCreate] ❌ Error creating blog post:", error.message, error.stack);
-    console.log("[BlogCreate] ❌ Error creating blog post:", error.message, error.stack);
+    logger.error("Blog create failed", { operation: "blog_create", errorCode: error.code });
 
+    if (error instanceof BlogConflict) return res.status(409).json({ error: error.message });
     // Prisma: Unique constraint
     if (error.code === "P2002") {
       return res.status(409).json({ error: "A post with this slug already exists." });

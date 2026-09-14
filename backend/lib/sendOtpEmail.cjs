@@ -17,7 +17,7 @@ async function sendOtpEmail(toEmail, otp) {
           <p>This code expires in 5 minutes.</p>
         </div>
       `,
-    });
+    }, { signal: AbortSignal.timeout(10000) });
 
     return response;
   } catch (err) {
