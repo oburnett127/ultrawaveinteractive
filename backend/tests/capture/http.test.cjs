@@ -29,7 +29,7 @@ else {
       '../lib/captureStore.cjs':{...store,deliverNotification:(db,id)=>store.deliverNotification(db,id,(payload,key)=>sendCaptureEmail(payload,key,{emails:{send:mail}})),deliverSalesNotifications:(db,id)=>store.deliverSalesNotifications(db,id,(payload,key)=>sendCaptureEmail(payload,key,{emails:{send:mail}}))},
       '../lib/verifyRecaptchaToken.cjs':async(token,action)=>({success:token==='synthetic'&&action==='contact_form'}),
     };
-    for(const [route,file] of [['/api/salesbot/init','salesbotInit','salesbotInit'],['/api/salesbot','salesbot','salesbot'],['/api/contact','contact','contact'],['/api/leads','leads','leads']]) app.use(route,load(`routes/${file}.route.cjs`,deps));
+    for(const [route,file] of [['/api/salesbot/challenge','salesbotChallenge'],['/api/salesbot/init','salesbotInit','salesbotInit'],['/api/salesbot','salesbot','salesbot'],['/api/contact','contact','contact'],['/api/leads','leads','leads']]) app.use(route,load(`routes/${file}.route.cjs`,deps));
     const server=await new Promise(resolve=>{const s=app.listen(0,'127.0.0.1',()=>resolve(s));});t.after(()=>new Promise(r=>server.close(r)));
     const address='2001:db8:'+randomUUID().replaceAll('-','').slice(0,24).match(/.{4}/g).join(':');
     return async(route,body,identity={},extra={})=>{const res=await fetch(`http://127.0.0.1:${server.address().port}${route}`,{method:'POST',headers:{'Content-Type':'application/json','X-Forwarded-For':address,'X-Leads-Api-Key':'synthetic-leads',...(identity.sessionId?{'X-Salesbot-Session':identity.sessionId}:{}),...(identity.token?{'X-Salesbot-Token':identity.token}:{}),...extra},body:typeof body==='string'?body:JSON.stringify(body)});return {status:res.status,body:await res.json()};};
@@ -41,9 +41,19 @@ else {
     assert.equal(first.status,400);assert.equal(first.body.error,'Invalid request body.');
     assert.equal((await post('/api/salesbot',{})).status,429);assert.equal(calls,0);
   });
-  test('actual HTTP init issues a new authority; puzzle seed cannot select another conversation',async t=>{
-    const post=await appFor(t),other=await issue(redis,db);let nonce=0;while(!verifyPuzzle(other.sessionId,String(nonce)))nonce++;
-    const result=await post('/api/salesbot/init',{nonce:String(nonce)},{sessionId:other.sessionId});
+  test('concurrent HTTP challenge redemption creates exactly one MySQL conversation and cannot select another',async t=>{
+    const post=await appFor(t),other=await issue(redis,db);
+    const challenge=(await post('/api/salesbot/challenge',{})).body;
+    let nonce=0;while(!verifyPuzzle(challenge.seed,String(nonce)))nonce++;
+    const proof={challengeId:challenge.challengeId,solution:String(nonce)};
+    const before=await db.salesConversation.count();
+    const results=await Promise.all(Array.from({length:16},()=>post('/api/salesbot/init',proof,{sessionId:other.sessionId})));
+    assert.equal(results.filter(r=>r.status===200).length,1);
+    assert.equal(results.filter(r=>r.status===400).length,15);
+    const result=results.find(r=>r.status===200);
+    assert.equal(await db.salesConversation.count(),before+1);
+    assert.equal((await post('/api/salesbot/init',proof)).status,400);
+    assert.equal(await db.salesConversation.count(),before+1);
     assert.equal(result.status,200);assert.notEqual(result.body.sessionId,other.sessionId);
     assert.equal((await post('/api/salesbot',op('hi'),{sessionId:other.sessionId,token:result.body.token})).status,403);
     const resumed=await post('/api/salesbot/init',{},result.body);assert.equal(resumed.status,200);assert.equal(resumed.body.sessionId,result.body.sessionId);

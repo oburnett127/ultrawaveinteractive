@@ -8,7 +8,7 @@ const { getAuthSession } = require('../lib/authSession.cjs');
 const { slidingWindowLimit } = require('../lib/slidingLimiter.cjs');
 const logger = require('../lib/logger.cjs');
 const POLICY = {
-  salesbotConversation: ['salesbot'], salesbot: ['ip'], salesbotInit: ['ip'], contact: ['ip'], leads: ['ip'],
+  salesbotConversation: ['salesbot'], salesbot: ['ip'], salesbotInit: ['ip'], salesbotChallenge: ['ip'], contact: ['ip'], leads: ['ip'],
   login: ['ip','email'], register: ['ip','emailText'],
   forgotPasswordEmail: ['email'], forgotPasswordIp: ['ip'],
   otpStatus: ['ip'],

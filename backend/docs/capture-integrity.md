@@ -11,7 +11,7 @@ historical migration or payment/authentication model changes are needed.
 
 New chat authorization is a server-generated UUID plus a random 256-bit bearer
 token. Redis stores a SHA-256 token key mapped to that UUID for 600 seconds,
-refreshed on authorized access. A client puzzle seed never selects conversation
+refreshed on authorized access. A puzzle challenge never selects conversation
 state. Legacy token keys and unsigned cookie conversations cannot resume under
 this contract. Initialization clears the obsolete cookie; any cookie supplied
 alongside authorization must match. Tokens are credentials and must not be logged.
@@ -19,7 +19,77 @@ There is no recovery by an unsigned conversation ID if the token expires or Redi
 loses it. Unconfirmed operations remain stored and block silent replacement with
 a new conversation; contact the team to resolve that outcome. Expired sessions
 without pending work can initialize afresh; old lead associations remain durable.
-The replayable proof-of-work challenge itself has not been redesigned.
+
+## Salesbot challenge protocol (M08)
+
+Proof of work is public anti-abuse friction, **not authentication**. New clients
+POST an empty JSON object to `/api/salesbot/challenge`. The server independently
+creates a 32-byte cryptographically random ID and 32-byte seed, each encoded as
+64 lowercase hexadecimal characters. It returns `{ok, challengeId, version: 1,
+seed, difficulty: 12, expiresIn: 60}`. Version 1 preserves SHA-256 of the UTF-8
+seed concatenated with the canonical decimal solution, requiring 12 leading zero
+bits (`hash[0] === 0 && hash[1] < 16`). Difficulty is a source constant, not a
+request/configuration knob. The browser cannot select or override it.
+
+Redis stores only `{version, seed, difficulty}` (under 128 bytes) at
+`salesbot:challenge:v1:<id>` using SET NX EX 60. Redis expiry is authoritative;
+no in-memory fallback, timestamp-only identity, or persistent challenge table
+exists. Issuance never overwrites existing state. The browser solves the returned
+puzzle in the existing worker and POSTs only `{challengeId, solution}` to
+`/api/salesbot/init`. The ID must have the exact encoding above; the solution is
+a canonical decimal string in 0–4294967295 (at most ten characters). Extra fields,
+non-string scalars, arrays, signs, leading zeroes, whitespace and exponent notation
+are rejected before challenge-store access or hashing. Ingress rate accounting
+still occurs before parsing/validation, including for malformed JSON.
+
+The server loads and validates the immutable version-1 state and hashes **one**
+candidate. It then runs Lua comparing the exact stored bytes and deleting the
+key only if they still match. Only the winning consumer creates the existing
+server-controlled conversation and token. Redis expiry, concurrent redemption,
+and sequential replay cannot produce another identity from the consumed key.
+Unknown, expired, consumed, invalid proofs and unsupported stored versions return
+the same bounded 400 challenge error. Bad JSON/schema returns bounded 400/413;
+rate limits return 429; required store/session failures return bounded 503.
+A failed or uncertain consume/session write never restores the challenge, and no
+token is returned on failure. A lost successful response can leave an unused
+conversation/token until normal token expiry; it cannot reopen the proof.
+
+Challenge issuance has its own canonical-IP bucket, default 10/minute;
+initialization/redemption (including existing-token resume) has a separate bucket,
+default 20/minute. Both use the existing atomic distributed limiter and trusted
+Express IP path, before parsing. `RL_SALESBOTCHALLENGE_LIMIT/WINDOW` and
+`RL_SALESBOTINIT_LIMIT/WINDOW` use the existing startup-validated positive integer
+bounds (limit <=10000, window <=604800 seconds). Neither bucket uses arbitrary
+client challenge strings: IPs are normalized and hashed. Challenges are not bound
+to IP; legitimate independent tabs share abuse capacity but receive separate
+challenges and identities. At defaults, one canonical IP can make at most ten
+accepted issuance requests per rolling 60-second window; each record expires
+60 seconds after storage and each key and value has fixed bounded size. This
+limits per-IP storage, not the number of distinct Internet clients. Deploy with the existing trusted-proxy contract and security
+Redis no-eviction policy.
+
+Both endpoints, including ingress errors, return `Cache-Control: private,
+no-store`. Required Redis operations retain the authoritative two-second command
+and connection deadlines and fail closed without automatic command replay.
+Challenges, solutions, seeds, tokens and raw store errors are never logged.
+Issuance, verification, rejected/rate-limited requests and session creation make
+no AI calls or reservations. Lead idempotency and identity/token binding are
+unchanged; challenge IDs are not conversation credentials.
+
+The browser uses 15-second fetch deadlines for both steps and the existing
+10-second worker deadline. Workers terminate and handlers/timers are cleaned up
+on success, error, timeout or cancellation. Disposal aborts outstanding fetches
+and worker work. Failed/expired initialization leaves a recoverable error; an
+explicit retry requests a fresh challenge, with no automatic retry loop. Reload
+with valid stored credentials still resumes the same authorized conversation.
+
+`npm run test:challenge` includes protocol, HTTP, real Redis atomicity/concurrency,
+and frontend lifecycle regressions. Set the existing disposable
+`SECURITY_TEST_REDIS_SOCKET` to run real-store tests; mocks alone do not establish
+one-time consumption. The full backend and frontend suites include their
+respective challenge tests.
+
+## Conversation continuity
 
 The frontend stores the token, conversation ID, revision and pending operation
 in per-tab sessionStorage. Reloads resume through token validation. Web Locks

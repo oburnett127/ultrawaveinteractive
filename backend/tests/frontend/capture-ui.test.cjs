@@ -1,7 +1,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
-const {randomUUID}=require('node:crypto');
+const {randomUUID,randomBytes}=require('node:crypto');
 const {JSDOM}=require('jsdom');
 const {makeSalesChatClient}=require('../../../frontend/lib/salesChatClient.cjs');
 const response=(body,status=200)=>({ok:status>=200&&status<300,status,json:async()=>body});
@@ -9,6 +9,7 @@ function memory(initial={}){const data=new Map(Object.entries(initial));return {
 function locks(){const active=new Set();return {request:async(name,_options,fn)=>{if(active.has(name))return fn(null);active.add(name);try{return await fn({name});}finally{active.delete(name);}}};}
 function server(){const identities=new Map(),requests=[];return {requests,fetch:async(url,options)=>{
   const body=JSON.parse(options.body);requests.push({url,options,body});
+  if(url.endsWith('/challenge'))return response({ok:true,challengeId:randomBytes(32).toString('hex'),seed:randomBytes(32).toString('hex'),version:1,difficulty:12,expiresIn:60});
   if(url.endsWith('/init')){
     const token=options.headers['X-Salesbot-Token'];
     if(token){const existing=identities.get(token);return response({ok:true,...existing});}

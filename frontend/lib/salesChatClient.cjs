@@ -19,13 +19,15 @@ function makeSalesChatClient({storage,locks,uuid,fetchImpl,solvePuzzle}) {
       }).catch(reject);
     });
   }
-  async function initialize() {
+  async function initialize(signal) {
+    const initializationSignal = signal ? AbortSignal.any([lifetime.signal, signal]) : lifetime.signal;
     if (ready) return ready;
     ready = (async () => {
+      initializationSignal.throwIfAborted();
       try {current=JSON.parse(storage.getItem(key));} catch {current=null;}
       if (current && !await own(current.sessionId)) current=null;
       if (current) {
-        const response=await fetchImpl('/api/salesbot/init',{method:'POST',headers:{'Content-Type':'application/json','X-Salesbot-Session':current.sessionId,'X-Salesbot-Token':current.token},credentials:'include',body:'{}'});
+        const response=await fetchImpl('/api/salesbot/init',{method:'POST',headers:{'Content-Type':'application/json','X-Salesbot-Session':current.sessionId,'X-Salesbot-Token':current.token},credentials:'include',body:'{}',signal:initializationSignal});
         const data=await response.json();
         if (response.ok && data.ok===true) {
           current.revision=data.revision;current.messages=data.messages;save();return current;
@@ -34,10 +36,13 @@ function makeSalesChatClient({storage,locks,uuid,fetchImpl,solvePuzzle}) {
         if (current.pending) throw new Error('Conversation authorization expired with an unconfirmed message. Contact our team before starting another submission.');
         release?.();current=null;storage.removeItem(key);
       }
-      const challenge=uuid(),nonce=await solvePuzzle(challenge, { signal: lifetime.signal });
-      const response=await fetchImpl('/api/salesbot/init',{method:'POST',headers:{'Content-Type':'application/json','X-Salesbot-Session':challenge},credentials:'include',body:JSON.stringify({nonce})});
+      const issued=await fetchImpl('/api/salesbot/challenge',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',cache:'no-store',body:'{}',signal:initializationSignal});
+      const challenge=await issued.json();
+      if (!issued.ok || challenge.ok!==true) throw new Error('Chat unavailable. Please retry.');
+      const solution=await solvePuzzle(challenge, { signal: initializationSignal });
+      const response=await fetchImpl('/api/salesbot/init',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',cache:'no-store',body:JSON.stringify({challengeId:challenge.challengeId,solution}),signal:initializationSignal});
       const data=await response.json();
-      if (!response.ok || !data.ok || !data.token || !data.sessionId) throw new Error('Chat initialization failed.');
+      if (!response.ok || !data.ok || !data.token || !data.sessionId) throw new Error('Chat initialization failed. Please retry for a fresh challenge.');
       current={sessionId:data.sessionId,token:data.token,revision:data.revision,messages:[]};
       if (locks && !await own(current.sessionId)) throw new Error('Conversation already open.');
       save();return current;
@@ -45,7 +50,7 @@ function makeSalesChatClient({storage,locks,uuid,fetchImpl,solvePuzzle}) {
     return ready;
   }
   async function send(message,signal) {
-    await initialize();
+    await initialize(signal);
     if (current.pending && current.pending.message!==message) throw new Error('Retry your previous message before sending a different answer.');
     current.pending ||= {message,requestId:uuid(),revision:current.revision};
     save();

@@ -22,6 +22,7 @@ function route(file,deps){
 }
 // Inspect actual app registrations without connecting a provider or listening.
 function wiring(){
+ let ingress;
  const calls=[],limits=[];const fakeApp={set(){},use(...args){calls.push(args);},get(){},post(...args){calls.push(args);}};
  const fakeExpress=()=>fakeApp;fakeExpress.raw=()=>()=>{};fakeExpress.json=()=>()=>{};fakeExpress.urlencoded=()=>()=>{};
  const full=path.resolve(__dirname,'../../app.cjs'),module={exports:{}};
@@ -32,12 +33,12 @@ function wiring(){
   if(name==='./middleware/securityRateLimit.cjs')return {makeRateLimit:cfg=>{limits.push(cfg);return {policy:cfg.name};}};
   if(name==='./utils/client-ip.cjs')return require('../../utils/client-ip.cjs');
   if(name==='./lib/redis.cjs')return {getRedis:async()=>{throw new Error('No network allowed');}};
-  if(name==='./middleware/captureIngress.cjs')return require('../../middleware/captureIngress.cjs');
+  if(name==='./middleware/captureIngress.cjs')return {makeCaptureIngress:fn=>{ingress=require('../../middleware/captureIngress.cjs').makeCaptureIngress(fn);return ingress;}};
   if(name==='./lib/cloudflareNormalize.cjs'||name==='./lib/csp.cjs')return ()=>{};
   if(name.startsWith('./routes/'))return name;
   return {};
  }});
- return {calls,limits};
+ return {calls,limits,ingress};
 }
 test('actual app mounts only active hardened OTP routes and correctly scoped recovery limiters',()=>{
  const {calls,limits}=wiring();
@@ -72,4 +73,19 @@ test('login rejects non-string credentials before provider or database access',a
 test('registration rejects malformed account inputs without creating a user',async()=>{
  const run=route('routes/register.route.cjs',{'../lib/prisma.cjs':{},'../lib/verifyRecaptchaToken.cjs':async()=>({success:true})});
  for(const emailText of [null,{},[],42]){const res=response();await run({body:{emailText,password:'abc12345!',recaptchaToken:'synthetic'}},res);assert.equal(res.statusCode,400);}
+});
+test('actual app separates challenge issuance and redemption before the chat route with canonical IP policies',async()=>{
+ const {calls,limits,ingress}=wiring();
+ const challenge=calls.findIndex(c=>c[0]==='/api/salesbot/challenge');
+ const init=calls.findIndex(c=>c[0]==='/api/salesbot/init');
+ const chat=calls.findIndex(c=>c[0]==='/api/salesbot');
+ assert.ok(challenge>=0 && challenge<chat && init<chat);
+ // Find and invoke the actual early ingress function without parsing a body.
+ // The fake limiter records its configuration; invocation then throws because
+ // this wiring-only limiter is deliberately an object rather than middleware.
+ for(const [url,name,limit] of [['/api/salesbot/challenge','salesbotChallenge',10],['/api/salesbot/init','salesbotInit',20]]){
+  assert.throws(()=>ingress({path:url},response(),()=>{}),TypeError);
+  const policy=limits.find(p=>p.name===name);assert.ok(policy);assert.equal(policy.limit,limit);assert.equal(policy.windowSeconds,60);
+  assert.equal(policy.clientIp,require('../../utils/client-ip.cjs').getClientIp);
+ }
 });

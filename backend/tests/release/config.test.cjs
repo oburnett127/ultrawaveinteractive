@@ -29,7 +29,7 @@ for (const [name, values] of Object.entries({
   RECAPTCHA_MIN_SCORE:['','0.49','1.1','Infinity','0x1'], EMAIL_FROM:['Name <sender@example.test>','bad','sender@example.test\nBcc:x@y.test'],
   SALES_TEAM_EMAIL:['bad'], RESEND_FROM_EMAIL:['bad','Name\r\n <sender@example.test>'],
   FRONTEND_URL:['http://localhost:3000','https://127.0.0.1','https://ultrawaveinteractive.com/path','https://user:private@ultrawaveinteractive.com','https://wrong.example.com'],
-  RL_LOGIN_LIMIT:['0','Infinity','3x','10001'], RL_OTPSEND_WINDOW:['','1.2','604801'],
+  RL_LOGIN_LIMIT:['0','Infinity','3x','10001'], RL_SALESBOTCHALLENGE_LIMIT:['0','Infinity','10001'], RL_SALESBOTCHALLENGE_WINDOW:['0','1.5','604801'], RL_OTPSEND_WINDOW:['','1.2','604801'],
   AI_DAILY_BUDGET_CENTS:['-1','1.5',''], SLOW_REQUEST_MS:['0','oops'],
   CSP_REPORT_ONLY:['yes'], LOG_LEVEL:['unknown'], TRUST_PROXY:['true'], CORS_ORIGIN:['https://example.test'],
 })) for (const [index,value] of values.entries()) test(`invalid ${name} case ${index+1} fails sanitized`, () => {

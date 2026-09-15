@@ -21,6 +21,7 @@ const blogGetByIdRoute = require("./routes/blogGetById.route..cjs");
 const changePasswordRoute = require("./routes/changePassword.route.cjs");
 const authStatusRoute = require("./routes/authStatus.route.cjs");
 const otpSendRoute = require("./routes/otpSend.route.cjs");
+const salesbotChallengeRoute = require("./routes/salesbotChallenge.route.cjs");
 const salesbotInitRoute = require("./routes/salesbotInit.route.cjs");
 const authLoginRoute = require("./routes/authLogin.route.cjs");
 const authVerifyOtpRoute = require("./routes/authVerifyOtp.route.cjs");
@@ -140,7 +141,8 @@ const LIMIT_CONFIG = {
   leads: { prefix: "rl:leads", limit: 5, window: 3600 },
 
   salesbot: { prefix: "rl:salesbot", limit: 20, window: 60 },
-  salesbotInit: { prefix: "rl:salesbotInit", limit: 5, window: 60 },
+  salesbotInit: { prefix: "rl:salesbotInit", limit: 20, window: 60 },
+  salesbotChallenge: { prefix: "rl:salesbotChallenge", limit: 10, window: 60 },
 
   blogCreate: { prefix: "rl:blogCreate", limit: 100, window: 3600 },
   payment: { prefix: "rl:payment", limit: 10, window: 60 },
@@ -254,6 +256,7 @@ app.use("/", sitemapRoute);
 
 app.use("/api/register", rateLimit("register"), registerRoute);
 
+app.use("/api/salesbot/challenge", salesbotChallengeRoute);
 app.use("/api/salesbot/init", salesbotInitRoute); // must be before salesbot
 app.use("/api/salesbot", salesbotRoute);
 
