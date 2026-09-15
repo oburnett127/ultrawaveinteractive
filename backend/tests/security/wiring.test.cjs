@@ -29,7 +29,6 @@ function wiring(){
   if(name==='express')return fakeExpress;
   if(name==='./lib/operations.cjs')return require('../../lib/operations.cjs');
   if(name==='cors'||name==='cookie-parser')return ()=>()=>{};
-  if(name==='body-parser')return {raw:()=>()=>{}};
   if(name==='./middleware/securityRateLimit.cjs')return {makeRateLimit:cfg=>{limits.push(cfg);return {policy:cfg.name};}};
   if(name==='./utils/client-ip.cjs')return require('../../utils/client-ip.cjs');
   if(name==='./lib/redis.cjs')return {getRedis:async()=>{throw new Error('No network allowed');}};

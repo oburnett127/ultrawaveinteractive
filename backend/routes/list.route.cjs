@@ -3,24 +3,24 @@ const prisma = require("../lib/prisma.cjs");
 const { getRedis } = require("../lib/redis.cjs");
 const logger = require("../lib/logger.cjs");
 const asyncHandler = require("../lib/asyncHandler.cjs");
+const { parsePagination, cacheKey: paginationCacheKey } = require("../lib/blogPagination.cjs");
 
 const router = express.Router();
 
 // --- GET /api/blog/list ---
 router.get("/", asyncHandler(async (req, res) => {
-  const limit = 200;
-  const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
+  const pagination = parsePagination(req.query);
+  if (!pagination) return res.status(400).json({ error: "Invalid blog pagination." });
+  const { limit, offset } = pagination;
 
   try {
     // --- 1️⃣ Optional caching layer ---
     let redis;
-    let cacheKey;
+    const cacheKey = paginationCacheKey(pagination);
     let cachedData;
 
-    if (offset === 0) try {
+    if (cacheKey) try {
       redis = await getRedis();
-
-      cacheKey = `blog:list:${limit}:${offset}`;
 
       cachedData = await redis.get(cacheKey);
 
@@ -40,7 +40,7 @@ router.get("/", asyncHandler(async (req, res) => {
         slug: true,
         createdAt: true,
       },
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: limit,
       skip: offset,
     });

@@ -42,7 +42,7 @@ export default async function BlogListPage() {
     error = "The blog is temporarily unavailable.";
   } else {
     try {
-      const res = await fetch(`${backendUrl}/api/blog/list`, {
+      const res = await fetch(`${backendUrl}/api/blog/list?limit=200`, {
         signal: AbortSignal.timeout(6000),
         next: {
           revalidate: 60,

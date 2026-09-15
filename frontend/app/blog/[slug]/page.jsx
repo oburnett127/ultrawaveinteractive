@@ -2,6 +2,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { serializeJsonLd } from "@/lib/serializeJsonLd.cjs";
+import { validateFrontendConfig } from "@/lib/productionConfig.cjs";
 import "./blogPost.css";
 
 // ---------------------------------------------
@@ -21,8 +22,8 @@ function buildDescriptionFromHtml(html, maxLength = 160) {
     : text.slice(0, maxLength).trimEnd() + "…";
 }
 
-const BACKEND_INTERNAL_URL = (process.env.BACKEND_INTERNAL_URL || "").replace(/\/+$/, "");
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\/+$/, "");
+const { backendOrigin: BACKEND_INTERNAL_URL, siteOrigin: SITE_URL } = validateFrontendConfig(process.env);
+const blogUrl = slug => new URL(`/blog/${encodeURIComponent(slug)}`, SITE_URL).href;
 
 async function fetchJson(url, { revalidateSeconds = 60, timeoutMs = 6000 } = {}) {
   const controller = new AbortController();
@@ -59,7 +60,7 @@ export async function generateStaticParams() {
   if (!BACKEND_INTERNAL_URL) return [];
 
   try {
-    const res = await fetch(`${BACKEND_INTERNAL_URL}/api/blog/list`, {
+    const res = await fetch(`${BACKEND_INTERNAL_URL}/api/blog/list?limit=200`, {
       next: { revalidate: 60 },
       signal: AbortSignal.timeout(6000),
     });
@@ -86,14 +87,14 @@ export async function generateMetadata({ params }) {
     description:
       "Read web design tips, performance insights, and digital strategy articles from Ultrawave Interactive.",
     alternates: {
-      canonical: `${SITE_URL}/blog/slug}`,
+      canonical: blogUrl(slug),
     },
     openGraph: {
       type: "article",
       title: "Blog | Ultrawave Interactive",
       description:
         "Read web design tips, performance insights, and digital strategy articles from Ultrawave Interactive.",
-      url: `${SITE_URL}/blog/${slug}`,
+      url: blogUrl(slug),
       siteName: "Ultrawave Interactive",
       images: [`${SITE_URL}/images/revchart.webp`],
     },
@@ -104,14 +105,13 @@ export async function generateMetadata({ params }) {
   const result = await fetchJson(`${BACKEND_INTERNAL_URL}/api/blog/${encodeURIComponent(slug)}`);
 
   if (!result.ok || !result.data) {
-      return fallback;
+    if (result.status === 404 || (result.ok && !result.data)) notFound();
+    return fallback;
   }
 
   const post = result.data;
 
-  if (!result.ok || !post) return fallback;
-
-  const url = `${SITE_URL}/blog/${post.slug}`;
+  const url = blogUrl(post.slug);
   const title = `${post.title} | Ultrawave Interactive`;
   const description = buildDescriptionFromHtml(post.content || "");
 
@@ -173,7 +173,7 @@ export default async function BlogPostPage({ params }) {
     dateModified: post.updatedAt || post.createdAt,
     mainEntityOfPage: {
       "@type": "WebPage",
-      "@id": `${SITE_URL}/blog/${post.slug}`,
+      "@id": blogUrl(post.slug),
     },
     author: {
       "@type": "Organization",

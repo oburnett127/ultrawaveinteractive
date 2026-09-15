@@ -1,7 +1,6 @@
 // backend/app.cjs
 const express = require("express");
 const cookieParser = require("cookie-parser");
-const bodyParser = require("body-parser");
 const cors = require("cors");
 const { getRedis } = require("./lib/redis.cjs");
 const { makeRateLimit } = require("./middleware/securityRateLimit.cjs");
@@ -174,15 +173,6 @@ const LIMIT_CONFIG = {
     keyType: "ip",
   },
 };
-
-// --------------------------------------------------
-// Square webhook
-// --------------------------------------------------
-app.use(
-  "/api/webhooks/square",
-  bodyParser.raw({ type: "*/*" }),
-  squareWebhookRoute
-);
 
 // --------------------------------------------------
 // Body parsing

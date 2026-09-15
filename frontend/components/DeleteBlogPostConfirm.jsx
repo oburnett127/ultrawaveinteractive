@@ -58,7 +58,7 @@ export default function DeleteBlogPostConfirm(params) {
 
       alert("Blog post deleted successfully.");
 
-      router.push("/admin/blog");
+      router.push("/blog");
     } catch (err) {
       setError(err.message);
       setDeleting(false);

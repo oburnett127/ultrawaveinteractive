@@ -69,7 +69,7 @@ else test('real MySQL publishing, optional cache outage, sitemap freshness and r
 
   await t.test('real list cache invalidation and expiry bound stale committed create/edit/delete state', async () => {
     cacheMode = 'online';
-    const key = 'blog:list:200:0';
+    const key = 'blog:list:20:0';
     await redis.del(key);
     t.after(() => redis.isOpen ? redis.del(key) : undefined);
     const listPosts = async () => (await (await fetch(base+'/api/blog/list')).json()).posts;
