@@ -9,15 +9,15 @@ const { slidingWindowLimit } = require('../lib/slidingLimiter.cjs');
 const logger = require('../lib/logger.cjs');
 const POLICY = {
   salesbotConversation: ['salesbot'], salesbot: ['ip'], salesbotInit: ['ip'], salesbotChallenge: ['ip'], contact: ['ip'], leads: ['ip'],
-  login: ['ip','email'], register: ['ip','emailText'],
+  login: ['ip','email'], register: ['ip','emailText'], registrationVerify: ['ip','emailText'],
   forgotPasswordEmail: ['email'], forgotPasswordIp: ['ip'],
   otpStatus: ['ip'],
   otpInit: ['ip','ceremony','recipient'], otpSend: ['ip','ceremony','recipient'], otpVerify: ['ip','ceremony'],
   logout: ['ip','user'], authMe: ['ip','user'], authStatus: ['ip','user'],
   changePassword: ['ip','user'], payment: ['ip','user'], resetPasswordIp: ['ip'],
 };
-function makeRateLimit({ name, limit, windowSeconds, redisProvider = getRedis, clientIp = getClientIp, production = process.env.NODE_ENV === 'production' }) {
-  const identities = POLICY[name] || ['ip'];
+function makeRateLimit({ name, limit, windowSeconds, redisProvider = getRedis, clientIp = getClientIp, scope = 'all', production = process.env.NODE_ENV === 'production' }) {
+  const identities = (POLICY[name] || ['ip']).filter(identity => scope === 'all' || (scope === 'ip' ? identity === 'ip' : identity !== 'ip'));
   return async (req,res,next) => {
     if (req.method === 'OPTIONS' || (!POLICY[name] && !production)) return next();
     try {

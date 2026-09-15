@@ -1,14 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { executeRecaptcha } from "@/lib/recaptcha.cjs";
 import styles from "@/components/RegisterForm.module.css";
 
 export default function RegisterForm() {
   const SITE_KEY = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
 
-  const router = useRouter();
+  const [accepted, setAccepted] = useState(false);
+  const [verified, setVerified] = useState(false);
+  const [code, setCode] = useState("");
 
   const [emailText, setEmailText] = useState("");
   const [name, setName] = useState("");
@@ -30,6 +31,7 @@ export default function RegisterForm() {
   // ------------------------------------
   async function handleRegister(e) {
     e.preventDefault();
+    if (submitting) return;
     setErrorMsg("");
 
     // 🔒 Read env var ONLY here
@@ -58,7 +60,7 @@ export default function RegisterForm() {
     setSubmitting(true);
 
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 10000);
+    const timeout = setTimeout(() => controller.abort(), 15000);
 
     try {
       const res = await fetch(`${API_BASE}/register`, {
@@ -77,15 +79,16 @@ export default function RegisterForm() {
       const data = await res.json().catch(() => ({}));
 
       if (res.status === 429) {
-        setErrorMsg("Too many registration attempts. Please wait 30 minutes.");
+        setErrorMsg("Too many registration attempts. Please try again later.");
         return; // ⛔ STOP — do NOT redirect
       }
 
-      if (!res.ok) {
+      if (!res.ok || data.ok !== true) {
         throw new Error(data?.error || `Server returned ${res.status}`);
       }
 
-      router.push("/signin");
+      setAccepted(true);
+      setPassword("");
     } catch (err) {
       if (err.name === "AbortError") {
         setErrorMsg("Request timed out. Please try again.");
@@ -97,6 +100,31 @@ export default function RegisterForm() {
       clearTimeout(timeout);
       setSubmitting(false);
     }
+  }
+
+  async function handleVerify(e) {
+    e.preventDefault();
+    if (submitting) return;
+    setErrorMsg("");
+    if (!/^\d{6}$/.test(code)) { setErrorMsg("Enter the 6-digit registration code."); return; }
+    setSubmitting(true);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
+    try {
+      const recaptchaToken = await executeRecaptcha(SITE_KEY, "register");
+      const res = await fetch("/api/register/verify", {
+        method: "POST", credentials: "include", signal: controller.signal,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ emailText, code, recaptchaToken }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.ok !== true) throw new Error(res.status === 429
+        ? "Too many verification attempts. Please try again later."
+        : data.error || "Verification could not be confirmed. Please try again.");
+      setVerified(true); setCode("");
+    } catch (err) {
+      setErrorMsg(err.name === "AbortError" ? "Request timed out. Please try again." : err.message);
+    } finally { clearTimeout(timeout); setSubmitting(false); }
   }
 
   return (
@@ -114,7 +142,21 @@ export default function RegisterForm() {
           </p>
         )}
 
-        <form onSubmit={handleRegister} noValidate>
+        {verified ? (
+          <p role="status">Email verified. Continue to <a href="/signin">sign in</a> or use <a href="/forgot-password">password recovery</a> if needed.</p>
+        ) : accepted ? (
+          <>
+            <p role="status">Request accepted. If email delivery succeeds, enter the registration code sent to this address. No account is created until verification.</p>
+            <form onSubmit={handleVerify} noValidate>
+              <label>Registration code
+                <input value={code} onChange={e => setCode(e.target.value)} type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} disabled={submitting} />
+              </label>
+              {errorMsg && <p className="red-text">{errorMsg}</p>}
+              <button type="submit" disabled={submitting}>{submitting ? "Verifying..." : "Verify email"}</button>
+              <button type="button" disabled={submitting} onClick={() => { setAccepted(false); setCode(""); setErrorMsg(""); }}>Start a new registration request</button>
+            </form>
+          </>
+        ) : <form onSubmit={handleRegister} noValidate>
           <label>
             Name
             <input
@@ -166,9 +208,9 @@ export default function RegisterForm() {
           {errorMsg && <p className="red-text">⚠️ {errorMsg}</p>}
 
           <button type="submit" disabled={submitting}>
-            {submitting ? "Creating..." : "Create Account"}
+            {submitting ? "Submitting..." : "Create Account"}
           </button>
-        </form>
+        </form>}
       </div>
     </>
   );

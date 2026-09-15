@@ -51,17 +51,19 @@ export default function SignInForm() {
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        throw new Error(data.error || "Login failed");
+        throw new Error(res.status === 401
+          ? "Unable to sign in. Check your credentials or try again later."
+          : res.status === 429 ? "Too many sign-in attempts. Please try again later."
+          : data.error || "Sign-in service unavailable. Please try again.");
       }
 
       // ✅ OTP required → go to verify page
-      if (data.requiresOtp) {
+      if (data.ok === true && data.requiresOtp === true) {
         router.push("/verifyotp");
         return;
       }
 
-      // (Optional future case: direct login without OTP)
-      router.push("/dashboard");
+      throw new Error("Sign-in could not be confirmed. Please try again.");
     } catch (error) {
       setErr(error.message || "Login failed. Please try again.");
     } finally {

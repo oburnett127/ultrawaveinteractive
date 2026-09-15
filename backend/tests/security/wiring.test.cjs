@@ -11,7 +11,7 @@ function load(file,deps){const full=path.resolve(__dirname,'../..',file),module=
 function response(){return {statusCode:200,status(n){this.statusCode=n;return this;},json(body){this.body=body;return this;},setHeader(){}};}
 function route(file,deps){
  let handler;
- load(file,{express:{Router:()=>({post(_p,fn){handler=fn;}})},...deps});
+ load(file,{express:{Router:()=>({post(_p,fn){handler=fn;}})},'../lib/sendRegistrationEmail.cjs':{sendRegistrationEmail:()=>{throw new Error('No provider access in wiring tests');}},...deps});
  // The production legacy wrapper intentionally returns undefined. Wait for its
  // actual response (or next(error)), not for the wrapper's return value.
  return (req,res)=>new Promise((resolve,reject)=>{
@@ -22,7 +22,7 @@ function route(file,deps){
 }
 // Inspect actual app registrations without connecting a provider or listening.
 function wiring(){
- let ingress;
+ let ingress,accountIngress;
  const calls=[],limits=[];const fakeApp={set(){},use(...args){calls.push(args);},get(){},post(...args){calls.push(args);}};
  const fakeExpress=()=>fakeApp;fakeExpress.raw=()=>()=>{};fakeExpress.json=()=>()=>{};fakeExpress.urlencoded=()=>()=>{};
  const full=path.resolve(__dirname,'../../app.cjs'),module={exports:{}};
@@ -33,17 +33,18 @@ function wiring(){
   if(name==='./middleware/securityRateLimit.cjs')return {makeRateLimit:cfg=>{limits.push(cfg);return {policy:cfg.name};}};
   if(name==='./utils/client-ip.cjs')return require('../../utils/client-ip.cjs');
   if(name==='./lib/redis.cjs')return {getRedis:async()=>{throw new Error('No network allowed');}};
+  if(name==='./middleware/accountIngress.cjs')return {makeAccountIngress:fn=>{accountIngress=require('../../middleware/accountIngress.cjs').makeAccountIngress(fn);return accountIngress;}};
   if(name==='./middleware/captureIngress.cjs')return {makeCaptureIngress:fn=>{ingress=require('../../middleware/captureIngress.cjs').makeCaptureIngress(fn);return ingress;}};
   if(name==='./lib/cloudflareNormalize.cjs'||name==='./lib/csp.cjs')return ()=>{};
   if(name.startsWith('./routes/'))return name;
   return {};
  }});
- return {calls,limits,ingress};
+ return {calls,limits,ingress,accountIngress};
 }
 test('actual app mounts only active hardened OTP routes and correctly scoped recovery limiters',()=>{
  const {calls,limits}=wiring();
  const mounted=prefix=>calls.find(c=>c[0]===prefix);
- for(const [prefix,policy] of [['/api/auth/login','login'],['/api/register','register'],['/api/otp/init','otpInit'],['/api/otp/send','otpSend'],['/api/otp/resend','otpSend'],['/api/auth/verify-otp','otpVerify'],['/api/payment','payment'],['/api/change-password','changePassword']])assert.equal(mounted(prefix)[1].policy,policy);
+ for(const [prefix,policy] of [['/api/auth/login','login'],['/api/register','register'],['/api/register/verify','registrationVerify'],['/api/otp/init','otpInit'],['/api/otp/send','otpSend'],['/api/otp/resend','otpSend'],['/api/auth/verify-otp','otpVerify'],['/api/payment','payment'],['/api/change-password','changePassword']])assert.equal(mounted(prefix)[1].policy,policy);
  assert.equal(mounted('/api/auth/forgot-password')[1].policy,'forgotPasswordIp');assert.equal(mounted('/api/auth/forgot-password')[2].policy,'forgotPasswordEmail');
  assert.equal(mounted('/api/otp/start'),undefined);
  assert.ok(limits.every(c=>typeof c.clientIp==='function'));
@@ -60,6 +61,7 @@ test('all sensitive policy wrappers fail closed with unavailable Redis',async()=
 for(const [file,body,action] of [
  ['routes/authLogin.route.cjs',{email:'user@example.test',password:'synthetic',recaptchaToken:'synthetic'},'login'],
  ['routes/register.route.cjs',{emailText:'user@example.test',password:'synthetic1!',recaptchaToken:'synthetic'},'register'],
+ ['routes/registerVerify.route.cjs',{emailText:'user@example.test',code:'123456',recaptchaToken:'synthetic'},'register'],
  ['routes/forgotPassword.route.cjs',{email:'user@example.test',recaptchaToken:'synthetic'},'forgot_password'],
 ])test(`${file} uses strict shared expected action`,async()=>{
  let observed;const verifier=makeVerifier({env:{RECAPTCHA_SECRET_KEY:'synthetic'},fetchImpl:async()=>({ok:true,json:async()=>({success:true,action:'wrong',score:0.9,hostname:'ultrawaveinteractive.com'})})});
@@ -87,5 +89,17 @@ test('actual app separates challenge issuance and redemption before the chat rou
   assert.throws(()=>ingress({path:url},response(),()=>{}),TypeError);
   const policy=limits.find(p=>p.name===name);assert.ok(policy);assert.equal(policy.limit,limit);assert.equal(policy.windowSeconds,60);
   assert.equal(policy.clientIp,require('../../utils/client-ip.cjs').getClientIp);
+ }
+});
+
+test('actual app charges login/register IPs before parsing and only account scope at routes',()=>{
+ const {calls,limits,accountIngress}=wiring();
+ for(const [url,name,windowSeconds] of [['/api/auth/login','login',300],['/api/register','register',3600],['/api/register/verify','registrationVerify',300]]){
+  assert.throws(()=>accountIngress({path:url},response(),()=>{}),TypeError);
+  const policies=limits.filter(p=>p.name===name);
+  assert.equal(policies.length,2);
+  assert.equal(policies[0].scope,'account');assert.equal(policies[1].scope,'ip');
+  for(const p of policies){assert.equal(p.limit,name==='registrationVerify'?10:5);assert.equal(p.windowSeconds,windowSeconds);assert.equal(typeof p.redisProvider,'function');}
+  assert.ok(calls.findIndex(c=>c[0]===accountIngress)<calls.findIndex(c=>c[0]===url));
  }
 });

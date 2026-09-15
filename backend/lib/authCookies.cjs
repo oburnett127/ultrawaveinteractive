@@ -37,7 +37,18 @@ function clearAuthCookie(res) {
   });
 }
 
+// Pending registration is separate from password-authenticated OTP authority.
+function setRegistrationCookie(res, id) {
+  res.cookie('registration_session', id, getCookieOptions(5 * 60 * 1000));
+}
+function clearRegistrationCookie(res) {
+  const { maxAge, ...options } = getCookieOptions(0);
+  res.clearCookie('registration_session', options);
+}
+
 module.exports = {
+  setRegistrationCookie,
+  clearRegistrationCookie,
   setPreAuthCookie,
   clearPreAuthCookie,
   setAuthCookie,

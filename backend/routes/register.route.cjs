@@ -1,7 +1,10 @@
 // /routes/register.route.cjs
 const express = require("express");
 const { hashPassword } = require("../lib/passwords.cjs");
-const prisma = require("../lib/prisma.cjs");
+const { getRedis } = require("../lib/redis.cjs");
+const { issueRegistration } = require("../lib/pendingRegistration.cjs");
+const { sendRegistrationEmail } = require("../lib/sendRegistrationEmail.cjs");
+const { setRegistrationCookie } = require("../lib/authCookies.cjs");
 const verifyRecaptchaToken = require("../lib/verifyRecaptchaToken.cjs");
 const { sanitizeBasicText } = require("../lib/sanitizers.cjs");
 const logger = require("../lib/logger.cjs");
@@ -16,7 +19,7 @@ const { validatePassword, PASSWORD_MESSAGE } = require('../lib/passwordPolicy.cj
 // POST /api/register
 // ---------------------------------------------
 router.post("/", asyncHandler(async (req, res) => {
-  const start = Date.now();
+  res.setHeader("Cache-Control", "private, no-store");
 
   try {
     const { emailText, password, name, recaptchaToken } = req.body || {};
@@ -60,60 +63,31 @@ router.post("/", asyncHandler(async (req, res) => {
       });
     }
 
-    // --------------------------------------------------
-    // 4) Check if user already exists
-    // --------------------------------------------------
-    const existingUser = await prisma.user.findUnique({
-      where: { email: safeEmail },
-      select: { id: true },
+    // No account lookup or creation before mailbox proof, for either address class.
+    const passwordHash = await hashPassword(password);
+    const pending = await issueRegistration(await getRedis(), {
+      email: safeEmail, name: name ? sanitizeBasicText(name) : null, passwordHash,
     });
-
-    if (existingUser) {
-      return res.status(409).json({ ok: false, error: "Email is already registered." });
+    try {
+      const delivery = await sendRegistrationEmail(safeEmail, pending.code);
+      if (delivery?.error || !delivery?.data?.id) throw new Error('Delivery unconfirmed');
+    } catch {
+      // Same public flow even for rejected or uncertain delivery. If the message
+      // did arrive, proof remains usable until its original Redis expiry.
+      logger.error('Registration delivery unavailable', { category: 'registration_delivery' });
     }
-
-    // --------------------------------------------------
-    // 5) Hash password (password must NOT be sanitized)
-    // --------------------------------------------------
-    const hashedPassword = await hashPassword(password);
-
-    // --------------------------------------------------
-    // 6) Create user in database
-    // --------------------------------------------------
-    const safeName = name ? sanitizeBasicText(String(name)) : null;
-
-    const user = await prisma.user.create({
-      data: {
-        email: safeEmail,
-        name: safeName,
-        passwordHash: hashedPassword,
-        isAdmin: false,
-        isActive: true,
-      },
-      select: {
-        id: true,
-        email: true,
-      },
-    });
-
-    logger.info(
-      `[Register] User created (${Date.now() - start}ms)`
-    );
-
-    return res.status(201).json({
+    setRegistrationCookie(res, pending.id);
+    return res.status(202).json({
       ok: true,
-      success: true,
-      message: "Registration successful.",
-      user,
+      message: "Request accepted. If email delivery succeeds, enter the registration code sent to this address. No account is created until verification.",
     });
   } catch (err) {
     if (err instanceof SecurityError) return res.status(err.status).json({ ok: false, error: err.message });
     logger.error("Registration unavailable");
 
-    return res.status(500).json({
+    return res.status(503).json({
       ok: false,
-      error: "Internal server error.",
-      timestamp: new Date().toISOString(),
+      error: "Registration temporarily unavailable.",
     });
   }
 }));

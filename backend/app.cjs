@@ -10,6 +10,7 @@ const { getClientIp } = require("./utils/client-ip.cjs");
 // Routes
 const squareWebhookRoute = require("./routes/squareWebhook.route.cjs");
 const registerRoute = require("./routes/register.route.cjs");
+const registerVerifyRoute = require("./routes/registerVerify.route.cjs");
 const paymentRoute = require("./routes/payment.route.cjs");
 const contactRoute = require("./routes/contact.route.cjs");
 const salesbotRoute = require("./routes/salesbot.route.cjs");
@@ -106,6 +107,7 @@ app.use(
 app.use(cookieParser());
 // Resolve the configured policy on request, after module initialization.
 app.use(require("./middleware/captureIngress.cjs").makeCaptureIngress(name => rateLimit(name)));
+app.use(require("./middleware/accountIngress.cjs").makeAccountIngress(name => rateLimit(name, "ip")));
 app.use(express.json());
 
 // --------------------------------------------------
@@ -151,6 +153,7 @@ const LIMIT_CONFIG = {
   list: { prefix: "rl:list", limit: 300, window: 60 },
 
   register: { prefix: "rl:register", limit: 5, window: 3600 },
+  registrationVerify: { prefix: "rl:registrationVerify", limit: 10, window: 300 },
   changePassword: { prefix: "rl:changePassword", limit: 5, window: 600 },
   authStatus: { prefix: "rl:authStatus", limit: 60, window: 60 },
 
@@ -217,10 +220,10 @@ function getSalesbotSessionId(req) {
 // --------------------------------------------------
 // Rate limit wrapper
 // --------------------------------------------------
-const rateLimit = (name) => {
+const rateLimit = (name, scope = "all") => {
   const cfg = LIMIT_CONFIG[name];
   if (!cfg) throw new Error("Unknown rate-limit policy");
-  return makeRateLimit({ name, clientIp: getClientIp,
+  return makeRateLimit({ name, scope, redisProvider: getRedis, clientIp: getClientIp,
     limit: Number(process.env[`RL_${name.toUpperCase()}_LIMIT`] || cfg.limit),
     windowSeconds: Number(process.env[`RL_${name.toUpperCase()}_WINDOW`] || cfg.window),
   });
@@ -254,7 +257,8 @@ app.use("/api", waitForRedis);
 
 app.use("/", sitemapRoute);
 
-app.use("/api/register", rateLimit("register"), registerRoute);
+app.use("/api/register/verify", rateLimit("registrationVerify", "account"), registerVerifyRoute);
+app.use("/api/register", rateLimit("register", "account"), registerRoute);
 
 app.use("/api/salesbot/challenge", salesbotChallengeRoute);
 app.use("/api/salesbot/init", salesbotInitRoute); // must be before salesbot
@@ -280,7 +284,7 @@ app.use("/api/otp/send", rateLimit("otpSend"), otpSendRoute);
 
 app.use("/api/otp/resend", rateLimit("otpSend"), otpResendRoute); // reuse otpSend limiter
 
-app.use("/api/auth/login", rateLimit("login"), authLoginRoute);
+app.use("/api/auth/login", rateLimit("login", "account"), authLoginRoute);
 
 app.use("/api/auth/verify-otp", rateLimit("otpVerify"), authVerifyOtpRoute);
 

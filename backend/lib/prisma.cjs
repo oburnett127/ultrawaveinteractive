@@ -14,11 +14,9 @@ const prisma = new PrismaClient({
     ]
 });
 
-prisma.$on("error", (e) => {
-  logger.error("Prisma error", {
-    target: e.target,
-    message: e.message,
-  });
+prisma.$on("error", () => {
+  // Query errors can contain credential values or duplicate email identifiers.
+  logger.error("Database operation unavailable", { category: "database_failure" });
 });
 
 prisma.$on("query", (e) => {

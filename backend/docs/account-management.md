@@ -1,3 +1,152 @@
+# Account security contract
+
+## Login enumeration and password work (M11)
+
+Login identifiers use the shared strict email validator: strings only, at most
+254 characters, trimmed and lowercased before lookup or account limiting.
+Passwords retain Commit 4's byte-aware policy and bcrypt cost 12. Every valid,
+rate-admitted, reCAPTCHA-approved login performs exactly one bcrypt comparison,
+including unknown, inactive, and over-threshold accounts. Unknown accounts use a
+fixed, purpose-generated public dummy hash at the same cost. No per-request dummy
+hash, artificial delay, or timing-equality claim is involved.
+
+Unknown accounts, wrong passwords (including over-threshold failures), and
+inactive/unavailable accounts return HTTP 401 with
+`{message:"Invalid email or password."}` and `Cache-Control: private, no-store`.
+No account-specific 423, failure count, expiry, or remaining attempts are public.
+A correct current password authorizes only the existing OTP ceremony; a JWT still
+requires successful login OTP verification and current credential/epoch checks.
+
+### Atomic failure accounting without attacker-controlled hard denial
+
+Bcrypt runs outside the transaction. A short MySQL transaction uses `SELECT ...
+FOR UPDATE` on immutable `User.id`, then checks current active state, email and
+exact password hash against the credential compared. A stale result from a
+replaced password or changed account is discarded without updating counts or
+issuing authority. The transaction has bounded acquisition/execution deadlines.
+
+`failedLoginAttempts` remains atomic. The existing `lockoutUntil` column is retained
+without migration, but now means an **internal failure-window expiry**, not an
+account authorization veto. Five failures begin a 15-minute window; further wrong
+passwords increment the count without extending it. Expiry starts a new failure
+cycle. Counts saturate at the signed integer limit.
+
+A correct current password always clears this state atomically and proceeds to
+normal login OTP, provided distributed request controls admit the request and the
+account is active. This applies to old persisted lock values too. Attacker-generated
+database failure state cannot cause a 15-minute denial of a valid password.
+
+The row lock defines serialized outcomes: a failure reaching threshold first may
+be followed by a correct-password reset; if success commits first, the following
+failure begins at one. Password replacement uses the same MySQL row and resets
+counts, so an old comparison cannot overwrite newer credential state. Replacement
+after a successful transition invalidates its bound OTP/session authority through
+existing live credential checks. No password-only full authentication is added.
+
+### Distributed abuse controls
+
+Login retains independent **5 per 300 seconds** canonical-IP and normalized-email
+buckets. These run before bcrypt and can temporarily return 429 even for a correct
+password when attackers exhaust capacity. This is a bounded distributed throttle,
+not a database hard lock. Each admission expires after 300 seconds and denied
+requests do not extend its expiry; continued attackers can compete for later
+capacity. The existing policy is retained to bound distributed guessing without a
+complex refundable limiter or a brute-force bypass.
+
+Registration requests retain independent **5 per 3600 seconds** IP/email buckets.
+Registration verification has separate **10 per 300 seconds** IP/email buckets,
+so exhausted issuance capacity does not also prevent mailbox-code submission.
+Each pending proof additionally permits at most five wrong code guesses.
+
+The IP bucket is charged before JSON parsing or identifier validation. Email
+accounting follows strict normalization with no existence lookup. Account-bucket
+rejection still consumes IP capacity. Both stages use Commit 3's atomic Redis
+sliding limiter, bounded SHA-256 identity keys, and expiring state. Express's
+existing trusted-proxy path supplies canonical IP; raw Cloudflare headers cannot
+override it. There is no combined IP/email bucket or local fallback.
+
+Existing `RL_LOGIN_*`/`RL_REGISTER_*` overrides remain. New
+`RL_REGISTRATIONVERIFY_LIMIT` and `RL_REGISTRATIONVERIFY_WINDOW` use the same
+startup validation: limit 1–10000 and window 1–604800 seconds. Invalid values fail
+configuration validation. No other configuration or dependency change is needed.
+
+## Registration requires mailbox proof before account creation
+
+`POST /api/register` validates input, password policy, reCAPTCHA action `register`
+and distributed limits. It performs **no User lookup or creation**. For either a
+new or existing email, the server generates a random 32-byte opaque identifier
+and six-digit mailbox code. Redis stores the minimal normalized email/name,
+bcrypt password hash (cost 12), bcrypt code hash (cost 10), protocol version and
+attempt count. There is no plaintext password or code in Redis. Payloads are
+bounded, keys hash the opaque identifier, and SET NX EX fixes the TTL at **300
+seconds**. Pending registration is entirely separate from login OTP authority.
+
+Both address classes receive the same registration email and HTTP **202** body:
+`{ok:true,message:"Request accepted. If email delivery succeeds, enter the registration code sent to this address. No account is created until verification."}`.
+Both set only the opaque HttpOnly `registration_session` cookie, with a five-minute
+lifetime and the existing account-cookie Secure/SameSite/path settings. Neither
+sets login OTP or authentication cookies. Cookie values are independently random;
+status, body, attributes and frontend state are otherwise identical.
+
+Email delivery has a ten-second deadline. Rejected/uncertain delivery receives the
+same public pending flow, without exposing provider details. If an uncertain send
+did deliver, the proof remains usable until its original expiry. Otherwise the
+user explicitly requests a fresh registration; there is no automatic retry loop.
+The email explains that the code belongs only in the browser where the recipient
+requested registration using their own chosen password, and that verification
+does not sign in or change an existing account.
+
+The registration form submits `{emailText,code,recaptchaToken}` to
+`POST /api/register/verify` with the separate HttpOnly pending cookie. The endpoint
+requires reCAPTCHA action `register`, both verification rate limits, matching
+normalized email and a valid code. Redis Lua compares the immutable stored payload,
+atomically counts incorrect guesses, and consumes a correct proof exactly once.
+Wrong guesses do not extend TTL. Five failures destroy only that pending proof;
+they never change or lock an account. Expired, replayed or changed state cannot win.
+
+Only the winning proof consumer attempts `User.create`. The existing unique email
+constraint arbitrates concurrent independent proofs: at most one account is created,
+and an existing account's password/profile is never changed. Both new/existing
+completion outcomes return HTTP 200
+`{ok:true,message:"Email verified. Continue to sign in or use password recovery if needed."}`
+and clear only the pending-registration cookie. Completion issues no authentication
+or login OTP authority. Normal password-then-login-OTP sign-in remains required.
+
+Before mailbox proof, `register -> login with submitted password` returns generic
+401 for both previously unused and existing addresses (when that password does not
+already authenticate the existing account). New accounts have no User row and no
+login-capable password until proof succeeds. Knowing an existing account's actual
+password remains subject to the normal OTP requirement, not registration authority.
+
+Redis failures fail closed with bounded 503. MySQL completion failures return bounded
+503; consumed proof is never restored, including acknowledgment uncertainty. A fresh
+request/proof is required. Duplicate-key errors remain internal and never update an
+existing account. Login database failures remain operational 503, not credential
+failures. Shared database logging emits safe categories, not raw Prisma errors,
+credentials, pending payloads, codes or full account identifiers.
+
+## Recovery and existing account architecture
+
+Recovery is unchanged: known, unknown and inactive email requests receive the same
+HTTP 200 eligibility/delivery wording. Only eligible known accounts receive reset
+delivery; existing bounded delivery and token activation rules remain. No new work
+was added to recovery. Reset/change revocation and credential binding, logout,
+login OTP concurrency, and full-session requirements remain authoritative.
+
+## Validation
+
+`npm run test:account-hardening` covers password work/cost, real MySQL row-lock
+races (20 simultaneous failures and both success/failure orderings), stale password
+results, the combined registration/login oracle, real Redis pending-proof expiry,
+code exhaustion, atomic consumption and failures, mailbox-gated MySQL uniqueness,
+distributed limits, recovery regression and rendered frontend flows.
+Set the existing disposable `ACCOUNT_TEST_DATABASE_URL` and
+`SECURITY_TEST_REDIS_SOCKET` described below to exercise real stores. Full backend
+and frontend suites include their respective tests. No schema or migration is
+required; no historical migration is modified.
+
+## Historical Commit 4 verification record
+
 Commit 4 restores account recovery and credential replacement on the active Commit 3 authentication architecture. This is the implementation and validation report for the uncommitted work on 2026-09-09.
 
 Starting HEAD was `8ee35207b9f99f7960c9ba8ef07604ef5049a933` and the worktree was clean. HEAD is unchanged. The observed `origin/main` also points to Commit 3 (`git rev-list --left-right --count origin/main...HEAD` reports `0 0`).

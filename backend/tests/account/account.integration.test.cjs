@@ -41,7 +41,7 @@ else test('mounted account flows with real Redis and MySQL', {timeout:120000}, a
     };
     return typeof target[prop] === 'function' ? target[prop].bind(target) : target[prop];
   }});
-  const prisma = {user:{
+  const prisma = {$transaction: (...args) => db.$transaction(...args), user:{
     findUnique: args => db.user.findUnique(args),
     create: args => db.user.create(args),
     update: async args => { if (loginHook) await loginHook(args); return db.user.update(args); },
@@ -58,6 +58,7 @@ else test('mounted account flows with real Redis and MySQL', {timeout:120000}, a
     '../lib/logger.cjs':{error:(...v)=>logs.push(v),info:()=>{},warn:()=>{}}, './logger.cjs':{error:(...v)=>logs.push(v)},
     '../lib/authSession.cjs':{...auth,getAuthSession:token=>auth.getAuthSession(token,redisProxy)},
     '../lib/verifyRecaptchaToken.cjs':async (token,action) => {actions.push(action);return verifier(token,action);},
+    '../lib/sendRegistrationEmail.cjs':{sendRegistrationEmail:async(to,code)=>{emails.push({to,code});return {data:{id:'synthetic-registration'}};}},
     '../lib/sendOtpEmail.cjs':{sendOtpEmail:async(to,code)=>{emails.push({to,code});return {data:{id:'synthetic-otp'}};}},
     resend:{Resend:class {emails={send:async message=>{emails.push(message);if(mailResult instanceof Error)throw mailResult;return mailResult;}}}},
   };
@@ -66,10 +67,16 @@ else test('mounted account flows with real Redis and MySQL', {timeout:120000}, a
     vm.runInNewContext(fs.readFileSync(full,'utf8'),{module,exports:module.exports,require:n=>n in deps?deps[n]:local(n),process,Buffer,AbortSignal,URLSearchParams});
     return module.exports;
   }
+  deps['./passwords.cjs'] = {...require('../../lib/passwords.cjs'), comparePassword: async (...args) => {
+    const matches = await require('../../lib/passwords.cjs').comparePassword(...args);
+    if (loginHook) await loginHook();
+    return matches;
+  }};
+  deps['../lib/loginAttempts.cjs'] = load('lib/loginAttempts.cjs');
   deps['../lib/replacePassword.cjs'] = load('lib/replacePassword.cjs');
   deps['../guards/requireOtpVerified.cjs'] = load('guards/requireOtpVerified.cjs');
   const guard = deps['../guards/requireOtpVerified.cjs'];
-  for (const name of ['authLogin','authLogout','authMe','authVerifyOtp','otpInit','otpSend','otpStatus','forgotPassword','resetPassword','changePassword','register']) deps[`./routes/${name}.route.cjs`] = load(`routes/${name}.route.cjs`);
+  for (const name of ['authLogin','authLogout','authMe','authVerifyOtp','otpInit','otpSend','otpStatus','forgotPassword','resetPassword','changePassword','register','registerVerify']) deps[`./routes/${name}.route.cjs`] = load(`routes/${name}.route.cjs`);
   deps['./routes/authStatus.route.cjs'] = deps['./routes/authMe.route.cjs'];
   deps['./routes/resendOtp.route.cjs'] = deps['./routes/otpSend.route.cjs'];
   for (const [,name] of fs.readFileSync(path.resolve(__dirname,'../../app.cjs'),'utf8').matchAll(/require\("(\.\/routes\/[^"\n]+)"\)/g)) if (!(name in deps)) deps[name] = express.Router();
@@ -197,7 +204,7 @@ else test('mounted account flows with real Redis and MySQL', {timeout:120000}, a
     let row;
     if(flow==='reset'){assert.equal((await h.redeem(await h.issue(),password)).status,200);row=await h.row();}
     if(flow==='change'){assert.equal((await h.change({newPassword:password})).status,200);row=await h.row();}
-    if(flow==='register'){const email=`${randomUUID()}@example.test`;assert.equal((await h.call('/api/register',{emailText:email,password,recaptchaToken:'register'})).status,201);row=await db.user.findUnique({where:{email}});}
+    if(flow==='register'){const email=`${randomUUID()}@example.test`;const issued=await h.call('/api/register',{emailText:email,password,recaptchaToken:'register'});assert.equal(issued.status,202);assert.equal(await db.user.findUnique({where:{email}}),null);const cookie=issued.cookies.find(c=>c.startsWith('registration_session=')).split(';')[0];assert.equal((await h.call('/api/register/verify',{emailText:email,code:emails.at(-1).code,recaptchaToken:'register'},cookie)).status,200);row=await db.user.findUnique({where:{email}});}
     assert.equal(await bcrypt.compare(password,row.passwordHash),true);assert.equal(await bcrypt.compare(password.trim(),row.passwordHash),false);
   });
   await t.test('token consumed then MySQL transaction rolls back: password unchanged and authority never restored',async()=>{
@@ -297,16 +304,13 @@ else test('mounted account flows with real Redis and MySQL', {timeout:120000}, a
     const expired=await otp.createOtpSession(redis,h.user,h.epoch,h.request);await redis.pExpire(`otpSession:${expired}`,0);
     assert.equal((await h.call('/api/otp/status',undefined,`otp_session=${expired}`)).status,401);
   });
-  await t.test('old credential login paused before ceremony creation cannot survive a committed reset with Redis cleanup failure',async()=>{
+  await t.test('old credential login paused after bcrypt cannot survive a committed reset with Redis cleanup failure',async()=>{
     const h=await fixture(),entered=gate(),resume=gate();
     loginHook=async()=>{entered.release();await resume.promise;};
     const login=h.call('/api/auth/login',{email:h.user.email,password:h.password,recaptchaToken:'login'});
     await entered.promise;cleanupFailure='before';assert.equal((await h.redeem(await h.issue())).status,200);cleanupFailure=null;resume.release();
-    const result=await login;assert.equal(result.status,200);
-    const cookie=result.cookies.find(c=>c.startsWith('otp_session=')).split(';')[0],sid=cookie.split('=')[1];h.request.cookies.otp_session=sid;
-    assert.equal((await h.call('/api/otp/status',undefined,cookie)).status,401);
-    const nonce=await otp.issueNonce(redis,sid,h.request),sent=await otp.prepareSend(redis,sid,nonce,h.request);
-    assert.equal((await h.call('/api/auth/verify-otp',{code:sent.code,recaptchaToken:'otp'},cookie)).status,401);await assertRevoked(h);
+    const result=await login;assert.equal(result.status,401);
+    assert.equal(result.cookies.length,0);await assertRevoked(h);
   });
   await t.test('session minted after password commit from an old fingerprint is still denied by live guard',async()=>{
     const h=await fixture();cleanupFailure='before';assert.equal((await h.change()).status,200);cleanupFailure=null;

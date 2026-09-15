@@ -18,6 +18,9 @@ else test('active HTTP login/OTP/session/logout and payment REVIEW authorization
  process.env.JWT_SECRET='synthetic-http-test-secret';
  const user={id:randomInt(100000,1000000000),email:`${randomUUID()}@example.test`,passwordHash:await bcrypt.hash('synthetic-password1!',4),isActive:true,isAdmin:false,failedLoginAttempts:0,lockoutUntil:null};
  const prisma={user:{findUnique:async({where})=>(where.id===user.id||where.email===user.email)?{...user}:null,update:async({data})=>Object.assign(user,data)},paymentAttempt:{findMany:async()=>[]}};
+ // This suite exercises real Redis OTP/session wiring; M11 separately covers
+ // the actual MySQL row lock. Model its two reads for this in-memory user.
+ prisma.$transaction=fn=>fn({user:prisma.user,$queryRaw:async parts=>parts.join('').includes('UTC_TIMESTAMP')?[{now:new Date()}]:[{...user}]});
  const messages=[];
  const sessions={...auth,getAuthSession:token=>auth.getAuthSession(token,redis)};
  const deps={

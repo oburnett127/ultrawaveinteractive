@@ -1,23 +1,16 @@
 const express = require("express");
 const prisma = require("../lib/prisma.cjs");
-const { comparePassword } = require("../lib/passwords.cjs");
+const { authenticatePassword } = require("../lib/loginAttempts.cjs");
 const { getRedis } = require("../lib/redis.cjs");
 const { setPreAuthCookie } = require("../lib/authCookies.cjs");
-const { hash, getClientIp, normalizeIp, getUserAgent } = require("../utils/security.cjs");
 const verifyRecaptchaToken = require("../lib/verifyRecaptchaToken.cjs");
 const logger = require("../lib/logger.cjs");
-const { safeUser } = require("../lib/safeLog.cjs");
-const asyncHandler = require("../lib/asyncHandler.cjs");
 const { createOtpSession } = require("../utils/otpSessions.cjs");
 const { getUserEpoch } = require("../lib/authSession.cjs");
-const { email: normalizeEmail, SecurityError, securityHandler } = require("../lib/securityInput.cjs");
+const { email: normalizeEmail, securityHandler } = require("../lib/securityInput.cjs");
 
 const { requirePassword } = require('../lib/passwordPolicy.cjs');
 const router = express.Router();
-
-const OTP_SESSION_TTL_SECONDS = 10 * 60;
-const MAX_FAILED_ATTEMPTS = 5;
-const LOCKOUT_MINUTES = 15;
 
 router.post("/", securityHandler(async (req, res) => {
     const email = normalizeEmail(req.body?.email);
@@ -53,83 +46,8 @@ router.post("/", securityHandler(async (req, res) => {
       });
     }
 
-    const user = await prisma.user.findUnique({
-      where: { email },
-    });
-
-    if (!user || !user.isActive) {
-      return res.status(401).json(genericError);
-    }
-
-    const now = new Date();
-
-    if (user.lockoutUntil && user.lockoutUntil > now) {
-      return res.status(401).json(genericError);
-    }
-
-    const lockoutExpired = user.lockoutUntil && user.lockoutUntil <= now;
-
-    const currentFailedAttempts = lockoutExpired
-      ? 0
-      : user.failedLoginAttempts || 0;
-
-    const passwordMatches = await comparePassword(password, user.passwordHash);
-
-    if (!passwordMatches) {
-      const failedAttempts = currentFailedAttempts + 1;
-
-      if (failedAttempts >= MAX_FAILED_ATTEMPTS) {
-        const lockoutUntil = new Date(
-          Date.now() + LOCKOUT_MINUTES * 60 * 1000
-        );
-
-        await prisma.user.update({
-          where: { id: user.id },
-          data: {
-            failedLoginAttempts: failedAttempts,
-            lockoutUntil,
-          },
-        });
-
-        logger.warn("Account locked after failed logins", {
-          userId: user.id,
-          ...safeUser({ emailHash: user.email }),
-          failedAttempts,
-          lockoutUntil,
-        });
-
-        return res.status(423).json({
-          message: "Too many failed login attempts. Please try again later.",
-        });
-      }
-
-      await prisma.user.update({
-        where: { id: user.id },
-        data: {
-          failedLoginAttempts: failedAttempts,
-          lockoutUntil: null,
-        },
-      });
-
-      logger.warn("Failed login attempt", {
-        ...safeUser({ emailHash: email }),
-        ipHash: hash(normalizeIp(getClientIp(req))),
-      });
-
-      return res.status(401).json(genericError);
-    }
-
-    await prisma.user.update({
-      where: { id: user.id },
-      data: {
-        failedLoginAttempts: 0,
-        lockoutUntil: null,
-      },
-    });
-
-    logger.info("Password verified, OTP required", {
-      userId: user.id,
-    });
+    const user = await authenticatePassword(prisma, email, password);
+    if (!user) return res.status(401).json(genericError);
 
     const redis = await getRedis();
 

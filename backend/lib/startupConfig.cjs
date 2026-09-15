@@ -2,7 +2,7 @@
 const net = require('node:net');
 class ConfigurationError extends Error {}
 const PRODUCTION_ORIGINS = ['https://ultrawaveinteractive.com', 'https://www.ultrawaveinteractive.com'];
-const RATE_POLICIES = ['login','logout','authMe','otpStatus','otpInit','otpSend','otpVerify','contact','leads','salesbot','salesbotInit','salesbotChallenge','blogCreate','payment','blog','list','register','changePassword','authStatus','forgotPasswordEmail','forgotPasswordIp','resetPasswordIp'];
+const RATE_POLICIES = ['login','logout','authMe','otpStatus','otpInit','otpSend','otpVerify','contact','leads','salesbot','salesbotInit','salesbotChallenge','blogCreate','payment','blog','list','register','registrationVerify','changePassword','authStatus','forgotPasswordEmail','forgotPasswordIp','resetPasswordIp'];
 function fail(name, problem) { throw new ConfigurationError(`${name}: ${problem}`); }
 function required(env, name) {
   const value = env[name];
