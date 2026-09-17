@@ -105,14 +105,14 @@ else test('M11 real MySQL transitions, HTTP enumeration and Redis abuse boundari
   };
   const app = express(); app.set('trust proxy', 1); app.use(cookieParser());
   const limiter = (name, scope) => makeRateLimit({ name, scope, limit: name === 'registrationVerify' ? 10 : 5, windowSeconds: name === 'register' ? 3600 : 300, redisProvider: provider });
-  app.use(makeAccountIngress(name => limiter(name, 'ip'))); app.use(express.json());
+  app.use(makeAccountIngress(name => limiter(name, 'ip'))); app.use(require('../../lib/browserSecurity.cjs').makeBrowserSecurity({NODE_ENV:'test'}).csrf); app.use(express.json());
   app.use('/api/auth/login', limiter('login', 'account'), load('routes/authLogin.route.cjs', deps));
   app.use('/api/register/verify', limiter('registrationVerify', 'account'), load('routes/registerVerify.route.cjs', deps));
   app.use('/api/register', limiter('register', 'account'), load('routes/register.route.cjs', deps));
   app.use('/api/auth', load('routes/forgotPassword.route.cjs', deps));
   const server = app.listen(0, '127.0.0.1'); await new Promise(r => server.once('listening', r)); t.after(() => new Promise(r => server.close(r)));
   async function post(endpoint, body, client = ip(), headers = {}) {
-    const res = await fetch(`http://127.0.0.1:${server.address().port}${endpoint}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': client, ...headers }, body: typeof body === 'string' ? body : JSON.stringify(body), signal: AbortSignal.timeout(15000) });
+    const res = await fetch(`http://127.0.0.1:${server.address().port}${endpoint}`, { method: 'POST', headers: { Origin: 'http://localhost:3000', 'content-type': 'application/json', 'x-forwarded-for': client, ...headers }, body: typeof body === 'string' ? body : JSON.stringify(body), signal: AbortSignal.timeout(15000) });
     return { status: res.status, body: await res.json(), cache: res.headers.get('cache-control'), cookies: res.headers.getSetCookie() };
   }
   const login = (email, password = 'wrong-password1!', client, headers) => post('/api/auth/login', { email, password, recaptchaToken: 'synthetic' }, client, headers);

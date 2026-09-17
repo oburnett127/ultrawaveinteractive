@@ -33,16 +33,6 @@ router.post("/", requireAuth, asyncHandler(async (req, res) => {
       return res.status(401).json({ error: "Unauthorized." });
     }
 
-    const origin = req.headers.origin;
-
-    if (
-      origin !== "https://ultrawaveinteractive.com"
-    ) {
-      return res
-        .status(403)
-        .json({ error: "Invalid origin" });
-    }
-
     // Admin-only blog creation
     if (!user.isAdmin) {
       logger.warn(

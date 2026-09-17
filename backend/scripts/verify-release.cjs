@@ -35,6 +35,7 @@ async function main(){
     run('npm',['test','--workspace','backend'],{env});
     run('npm',['test','--workspace','frontend'],{env});
     fixture=await startBlogFixture();
+    require('../lib/deploymentConfig.cjs').validateDeploymentConfig(productionConfig(), fixture.env);
     run('npm',['run','build','--workspace','frontend'],{env:{...env,...fixture.env}});
     context=cleanContext();
     const sentinel='UW_SYNTHETIC_SECRET_'+randomUUID();

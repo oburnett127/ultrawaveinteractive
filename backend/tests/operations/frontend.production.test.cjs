@@ -15,6 +15,12 @@ else test('real production Next HTML headers and public sitemap proxy with chang
   require.cache[id] = {id,filename:id,loaded:true,exports:{blogPost:{findMany:async()=>posts}}};
   process.env.FRONTEND_URL='https://ultrawaveinteractive.com';
   const express = require('express'), app=express();
+  const browserPolicy = require('../../lib/browserSecurity.cjs').makeBrowserSecurity({NODE_ENV:'production',FRONTEND_URL:'https://ultrawaveinteractive.com'});
+  app.use(browserPolicy.cors, browserPolicy.csrf);
+  app.post('/api/browser-security-probe', (req,res) => {
+    res.cookie('token','synthetic-proxy-cookie',{httpOnly:true,secure:true,sameSite:'lax',path:'/'});
+    res.json({cookieReceived:req.get('Cookie') === 'token=synthetic-proxy-cookie'});
+  });
   app.get('/api/blog/list',(req,res)=>res.json({posts:[]}));
   app.use(require('../../routes/sitemap.route.cjs'));
   const backend=app.listen(0,'0.0.0.0'); await new Promise(r=>backend.once('listening',r));t.after(()=>backend.close());
@@ -53,6 +59,13 @@ else test('real production Next HTML headers and public sitemap proxy with chang
   assert.ok(!csp.includes('unsafe-eval'));assert.ok(!csp.includes('*'));
   for(const [key,value] of [['x-frame-options','DENY'],['x-content-type-options','nosniff'],['referrer-policy','strict-origin-when-cross-origin'],['strict-transport-security','max-age=31536000']])assert.equal(response.headers.get(key),value);
   assert.match(response.headers.get('permissions-policy'),/camera=\(\)/);
+  const proxyPost = headers => fetch(base+'/api/browser-security-probe',{method:'POST',headers});
+  const proxied = await proxyPost({Origin:env.NEXT_PUBLIC_SITE_URL,'Sec-Fetch-Site':'same-origin',Cookie:'token=synthetic-proxy-cookie'});
+  assert.equal(proxied.status,200); assert.equal((await proxied.json()).cookieReceived,true);
+  const cookie = proxied.headers.getSetCookie()[0];
+  assert.match(cookie,/; HttpOnly/); assert.match(cookie,/; Secure/); assert.match(cookie,/; SameSite=Lax/); assert.doesNotMatch(cookie,/; Domain=/i);
+  assert.equal((await proxyPost({Origin:'https://hostile.example'})).status,403);
+  assert.equal((await proxyPost({})).status,403);
   const sitemap=async()=>{const res=await fetch(base+'/sitemap.xml');assert.equal(res.status,200);assert.match(res.headers.get('content-type'),/application\/xml/);const xml=await res.text();const doc=new JSDOM(xml,{contentType:'application/xml'}).window.document;assert.equal(doc.querySelector('parsererror'),null);return xml;};
   const initial=await sitemap();assert.ok(initial.includes('/portfolio'));assert.ok(initial.includes('/services/catering'));
   posts=[{slug:'new-post',updatedAt:new Date()}];assert.ok((await sitemap()).includes('/blog/new-post'));

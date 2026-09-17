@@ -46,7 +46,7 @@ else test('active HTTP login/OTP/session/logout and payment REVIEW authorization
  // The immediate trusted proxy supplies a unique, valid client address per test.
  const clientIp=`2001:db8:${randomBytes(12).toString('hex').match(/.{4}/g).join(':')}`;
  async function request(url,body,cookie=''){
-  const response=await fetch(base+url,{method:body?'POST':'GET',headers:{'Content-Type':'application/json','Cookie':cookie,'User-Agent':'synthetic','X-Forwarded-For':clientIp},body:body?JSON.stringify(body):undefined});
+  const response=await fetch(base+url,{method:body?'POST':'GET',headers:{Origin: process.env.FRONTEND_URL || 'http://localhost:3000','Content-Type':'application/json','Cookie':cookie,'User-Agent':'synthetic','X-Forwarded-For':clientIp},body:body?JSON.stringify(body):undefined});
   return {status:response.status,body:await response.json(),cookies:response.headers.getSetCookie()};
  }
  assert.equal((await request('/api/auth/me')).status,401);

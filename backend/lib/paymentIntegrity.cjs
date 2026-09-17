@@ -217,8 +217,7 @@ function makePaymentIntegrity({ prisma, square, sendReceiptEmail, seal = secrets
     }
   }
   async function status(id, userId) {
-    await owned(id, userId);
-    await processAttempt(id);
+    // GET polling is read-only. Submit and the existing worker own reconciliation.
     return publicAttempt(await owned(id, userId));
   }
   async function acceptEvent(event) {

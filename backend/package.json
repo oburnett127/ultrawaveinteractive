@@ -19,14 +19,16 @@
     "prisma:migrate": "node scripts/migrate-deploy.cjs",
     "test:account": "node --test --test-concurrency=1 tests/account/*.test.cjs",
     "test:release": "node --test --test-concurrency=1 tests/release/*.test.cjs",
-    "test": "node --test --test-concurrency=1 tests/hardening/*.test.cjs tests/security/*.test.cjs tests/account/*.test.cjs tests/payment/*.test.cjs tests/release/*.test.cjs tests/capture/*.test.cjs tests/operations/*.test.cjs tests/maintenance/*.test.cjs tests/challenge/*.test.cjs tests/account-hardening/*.test.cjs",
+    "test": "node --test --test-concurrency=1 tests/hardening/*.test.cjs tests/security/*.test.cjs tests/account/*.test.cjs tests/payment/*.test.cjs tests/release/*.test.cjs tests/capture/*.test.cjs tests/operations/*.test.cjs tests/maintenance/*.test.cjs tests/challenge/*.test.cjs tests/account-hardening/*.test.cjs tests/browser-security/*.test.cjs",
     "verify": "npm run lint && npm test",
     "config:check": "node scripts/check-config.cjs",
     "test:capture": "node --test --test-concurrency=1 tests/capture/*.test.cjs",
     "test:operations": "node --test --test-concurrency=1 tests/operations/*.test.cjs",
     "test:account-hardening": "node --test --test-concurrency=1 tests/account-hardening/*.test.cjs tests/frontend/account-hardening-ui.test.cjs",
     "test:challenge": "node --test --test-concurrency=1 tests/challenge/*.test.cjs tests/frontend/challenge-ui.test.cjs",
-    "test:maintenance": "node --test --test-concurrency=1 tests/maintenance/*.test.cjs tests/frontend/maintenance-ui.test.cjs"
+    "test:maintenance": "node --test --test-concurrency=1 tests/maintenance/*.test.cjs tests/frontend/maintenance-ui.test.cjs",
+    "test:csrf": "node --test --test-concurrency=1 tests/browser-security/*.test.cjs",
+    "config:deployment": "node scripts/check-deployment-config.cjs"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

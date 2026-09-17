@@ -1,11 +1,11 @@
-//new version
+// Host-only authority; Lax permits top-level email-link navigation.
 function getCookieOptions(maxAgeMs) {
   const isProd = process.env.NODE_ENV === "production";
 
   return {
     httpOnly: true,
     secure: isProd,
-    sameSite: "none",
+    sameSite: "lax",
     path: "/",
     maxAge: maxAgeMs,
   };
@@ -19,7 +19,7 @@ function clearPreAuthCookie(res) {
   res.clearCookie("otp_session", {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
-    sameSite: "none",
+    sameSite: "lax",
     path: "/",
   });
 }
@@ -32,7 +32,7 @@ function clearAuthCookie(res) {
   res.clearCookie("token", {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
-    sameSite: "none",
+    sameSite: "lax",
     path: "/",
   });
 }

@@ -83,3 +83,19 @@ test('shutdown between jobs prevents subsequent worker claims and model scans', 
   await service.tick(() => stop);
   assert.equal(scans, 1); assert.equal(claims, 1);
 });
+test('production server listen callback starts reconciliation before reporting started', () => {
+  const env=require('../helpers/production-config.cjs')(), state={}, calls=[];
+  const server={listen(port,callback){assert.equal(port,8080);calls.push('listen');callback();},on(){}};
+  vm.runInNewContext(fs.readFileSync(require.resolve('../../server.cjs'),'utf8'),{
+    module:{exports:{}},__dirname:'/synthetic',process:{env,on(){}},console,
+    require(name){
+      const deps={path:require('node:path'),'./lib/startupConfig.cjs':{validateStartupConfig:()=>require('../../lib/startupConfig.cjs').validateStartupConfig(env)},http:{createServer:()=>server},'./app.cjs':{},
+        './lib/redis.cjs':{closeRedis(){}},'./lib/logger.cjs':{info(){calls.push('listening');assert.equal(state.started,true);}},'./lib/prisma.cjs':{},
+        './lib/operations.cjs':{state,makeShutdown:()=>()=>{},waitForOperations(){}},
+        './lib/paymentRuntime.cjs':{startPaymentWorker(){assert.equal(state.started,undefined);calls.push('worker');return async()=>{};}}};
+      if(!Object.hasOwn(deps,name))throw Error('Unexpected dependency');return deps[name];
+    },
+  });
+  assert.deepEqual(calls,['listen','worker','listening']);
+  assert.match(fs.readFileSync(require.resolve('../../Dockerfile'),'utf8'),/CMD \["node", "backend\/server.cjs"\]/);
+});

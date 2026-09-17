@@ -27,6 +27,8 @@ else test('mounted account flows with real Redis and MySQL', {timeout:120000}, a
   const redis = createClient({socket:{path:socket,reconnectStrategy:false},disableOfflineQueue:true});
   redis.on('error', () => {}); await redis.connect();
   t.after(async () => { await db.$disconnect(); await redis.close(); });
+  process.env.NODE_ENV = 'production';
+  process.env.FRONTEND_URL = 'https://ultrawaveinteractive.com';
   process.env.JWT_SECRET = 'synthetic-account-test-secret';
   let mailResult, updateHook, evalHook, cleanupFailure, loginHook;
   const emails = [], logs = [], actions = [], updates = [];
@@ -92,8 +94,13 @@ else test('mounted account flows with real Redis and MySQL', {timeout:120000}, a
     const request={ip,headers:{'user-agent':'synthetic-account'},cookies:{}};
     const epoch=await auth.getUserEpoch(user.id,redis);
     const tokens=await Promise.all([1,2].map(()=>auth.saveAuthSession(user.id,epoch,redis,credentialFingerprint(user.passwordHash))));
-    const call=async (route, body, cookie='') => {
-      const res=await fetch(base+route,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json',Cookie:cookie,'User-Agent':request.headers['user-agent'],'X-Forwarded-For':ip},body:body===undefined?undefined:JSON.stringify(body)});
+    const call=async (route, body, cookie='', headers={}) => {
+      const res=await fetch(base+route,{method:body===undefined?'GET':'POST',headers:{Origin: process.env.FRONTEND_URL || 'http://localhost:3000','Content-Type':'application/json',Cookie:cookie,'User-Agent':request.headers['user-agent'],'X-Forwarded-For':ip,...headers},body:body===undefined?undefined:JSON.stringify(body)});
+      for (const cookie of res.headers.getSetCookie()) {
+        assert.match(cookie, /; HttpOnly/); assert.match(cookie, /; Secure/);
+        assert.match(cookie, /; SameSite=Lax/); assert.match(cookie, /; Path=\/(?:;|$)/);
+        assert.doesNotMatch(cookie, /; Domain=/i);
+      }
       return {status:res.status,body:await res.json().catch(()=>({})),headers:res.headers,cookies:res.headers.getSetCookie()};
     };
     const issue=async () => { const token=reset.createResetToken();await reset.storeResetToken(redis,token,user);return token; };
@@ -110,6 +117,35 @@ else test('mounted account flows with real Redis and MySQL', {timeout:120000}, a
   const gate=()=>{let release;const promise=new Promise(r=>release=r);return {promise,release};};
   function barrier(n) { const g=gate();let count=0;return async()=>{if(++count===n)g.release();await g.promise;}; }
 
+  await t.test('browser origin rejection preserves actual account, OTP, reset and registration authority', async () => {
+    const h = await fixture(), token = await h.issue();
+    const cookie = `token=${h.tokens[0]}`;
+    const loginBody = {email:h.user.email,password:h.password,recaptchaToken:'login'};
+    const beforeMail = emails.length;
+    assert.equal((await h.call('/api/auth/login',loginBody,'',{Origin:'https://hostile.example'})).status,403);
+    const login = await h.call('/api/auth/login',loginBody);
+    const preauth = login.cookies.find(c=>c.startsWith('otp_session=')).split(';')[0];
+    const init = await h.call('/api/otp/init',{},preauth);
+    await h.call('/api/otp/send',{nonce:init.body.nonce,recaptchaToken:'otp'},preauth);
+    const code = emails.at(-1).code;
+    assert.equal((await h.call('/api/auth/verify-otp',{code,recaptchaToken:'otp'},preauth,{Origin:'null'})).status,403);
+    assert.equal((await h.call('/api/auth/verify-otp',{code,recaptchaToken:'otp'},preauth)).status,200);
+    for (const endpoint of ['/api/auth/logout','/api/change-password']) {
+      assert.equal((await h.call(endpoint,{currentPassword:h.password,newPassword:'replacement-password2!',recaptchaToken:'change_password'},cookie,{Origin:'https://hostile.example'})).status,403);
+      assert.ok(await guard.getUserFromToken({cookies:{token:h.tokens[0]}}));
+    }
+    assert.equal((await h.call('/api/auth/reset-password',{token,newPassword:'replacement-password2!',recaptchaToken:'reset_password'},'',{Origin:'https://hostile.example'})).status,403);
+    assert.equal(await redis.exists(reset.resetKey(token)),1);
+    const email = `${randomUUID()}@example.test`;
+    const issued = await h.call('/api/register',{emailText:email,password:h.password,recaptchaToken:'register'});
+    const pending = issued.cookies.find(c=>c.startsWith('registration_session=')).split(';')[0];
+    const verification = {emailText:email,code:emails.at(-1).code,recaptchaToken:'register'};
+    assert.equal((await h.call('/api/register/verify',verification,pending,{Origin:'https://hostile.example'})).status,403);
+    assert.equal(await db.user.findUnique({where:{email}}),null);
+    assert.equal((await h.call('/api/register/verify',verification,pending)).status,200);
+    assert.equal((await h.redeem(token)).status,200);
+    assert.ok(emails.length > beforeMail);
+  });
   await t.test('forgot-password validates email, has anti-enumeration response, hashes storage, and binds immutable identity',async()=>{
     const h=await fixture();
     const result=await h.call('/api/auth/forgot-password',{email:` ${h.user.email.toUpperCase()} `,recaptchaToken:'forgot_password'});

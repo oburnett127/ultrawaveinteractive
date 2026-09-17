@@ -29,7 +29,7 @@ else test('real pagination and all first-page variants retain committed-write in
     return { get: key => redis.get(key), set: (...args) => redis.set(...args), del: keys => { if (invalidationFailure) throw Error('synthetic invalidation failure'); return redis.del(keys); } };
   } });
   replace('../../guards/requireOtpVerified.cjs', { requireAuth: (req, res, next) => { req.auth = { userId: 7, isAdmin: true }; next(); } });
-  const app = express(); app.use(express.json());
+  const app = express(); app.use(require('../../lib/browserSecurity.cjs').makeBrowserSecurity({NODE_ENV:'production',FRONTEND_URL:'https://ultrawaveinteractive.com'}).csrf); app.use(express.json());
   app.use('/api/blog/list', require('../../routes/list.route.cjs'));
   app.use('/api/blog/create', require('../../routes/blogCreate.route.cjs'));
   app.use('/api/blog', require('../../routes/blogAdmin.route.cjs'));
@@ -49,6 +49,14 @@ else test('real pagination and all first-page variants retain committed-write in
     for (const key of firstPageKeys) await redis.set(key, JSON.stringify({ posts: [] }), { EX: 60 });
     let target = posts[0];
     if (operation !== 'create') target = await db.blogPost.findUnique({ where: { id: target.id } });
+    const prior = await db.blogPost.findMany({orderBy:{id:'asc'}});
+    const hostile = await fetch(base + (operation === 'create' ? '/api/blog/create' : '/api/blog/' + target.id), {
+      method: operation === 'create' ? 'POST' : operation === 'edit' ? 'PUT' : 'DELETE',
+      headers: {'content-type':'application/json',Origin:'https://hostile.example'},
+      body: operation === 'delete' ? undefined : JSON.stringify({requestId:randomUUID(),title:'Hostile',content:'Content',version:target.version}),
+    });
+    assert.equal(hostile.status,403); assert.deepEqual(await db.blogPost.findMany({orderBy:{id:'asc'}}),prior);
+    for (const key of firstPageKeys) assert.ok(await redis.exists(key));
     const res = await fetch(base + (operation === 'create' ? '/api/blog/create' : '/api/blog/' + target.id), {
       method: operation === 'create' ? 'POST' : operation === 'edit' ? 'PUT' : 'DELETE',
       headers: { 'content-type': 'application/json', origin: 'https://ultrawaveinteractive.com' },
@@ -59,7 +67,7 @@ else test('real pagination and all first-page variants retain committed-write in
   }
   const cached = await list('?limit=7');
   invalidationFailure = true;
-  const deleted = await fetch(base + '/api/blog/' + cached[0].id, { method: 'DELETE' });
+  const deleted = await fetch(base + '/api/blog/' + cached[0].id, { method: 'DELETE', headers: {Origin:'https://ultrawaveinteractive.com'} });
   assert.equal(deleted.status, 200);
   assert.deepEqual(await list('?limit=7'), cached);
   await redis.pExpire('blog:list:7:0', 1); await new Promise(resolve => setTimeout(resolve, 10));

@@ -154,7 +154,7 @@ Required in the current application (all relevant routes are always mounted):
 | SALES_TEAM_EMAIL | Bare destination mailbox for contact/lead mail |
 | SQUARE_ACCESS_TOKEN | Production Square token; existing SDK uses production |
 | SQUARE_WEBHOOK_SIGNATURE_KEY | Signature secret for the fixed production webhook URL |
-| FRONTEND_URL | Recovery-link origin; production must match https://ultrawaveinteractive.com or https://www.ultrawaveinteractive.com |
+| FRONTEND_URL | Canonical recovery-link and CORS/CSRF browser origin; must equal NEXT_PUBLIC_SITE_URL. Select https://ultrawaveinteractive.com or https://www.ultrawaveinteractive.com; only the selected origin is trusted |
 | OPENAI_API_KEY | Required because the salesbot route is always mounted; no conversation redesign here |
 | LEADS_API_TOKEN | Required by the always-mounted leads endpoint |
 
@@ -201,8 +201,9 @@ prove randomness or that a fake example has been replaced.
 The proxy contract remains **one trusted immediate hop**. Ingress must sanitize
 forwarded headers and prevent direct-origin bypass, as specified in
 [immediate containment](immediate-containment.md). Production CORS now excludes
-localhost; the two fixed production origins remain. No broader CSRF/CORS change
-was made. TRUST_PROXY, CORS_ORIGIN, REDIS_HOST/PORT/PASSWORD/USE_TLS and
+localhost. M12 subsequently selects only the validated FRONTEND_URL origin
+for both CORS and browser CSRF enforcement; see the browser origin and cookie
+contract in [account management](account-management.md#browser-origin-and-cookie-contract-m12). TRUST_PROXY, CORS_ORIGIN, REDIS_HOST/PORT/PASSWORD/USE_TLS and
 SQUARE_VERSION are rejected as obsolete knobs, rather than silently ignored.
 
 Examples remove unused SESSION_SECRET, NEXTAUTH_*, SMTP_*, MAIL_FROM_*,
@@ -345,3 +346,26 @@ M12 broader CSRF/CORS, readiness/Redis lifecycle/shutdown, broad deadlines,
 observability, CSP/document headers, blog concurrency/navigation and later
 operational hardening. No new schema migration or deployment automation is part
 of this commit.
+
+### Paired production-origin validation (M12 final review)
+
+Independent service startup validators cannot inspect another deployed service's
+injected settings. Before production release, run `npm run config:deployment`
+from backend in the full release checkout, supplying both services' **actual
+intended** environment settings together (NODE_ENV=production). This performs
+both existing validators and rejects contradictory FRONTEND_URL and
+NEXT_PUBLIC_SITE_URL origins, including an apex/www mismatch. It also validates
+BACKEND_INTERNAL_URL through the existing frontend origin contract. It loads no
+local dotenv files, opens no provider connections and prints no secret values.
+The command needs the frontend configuration module in the full checkout; it is
+not a command for the minimal backend runtime image.
+
+`lib/deploymentConfig.cjs` also accepts separate backend/frontend environment
+objects for release automation. The Docker release verifier invokes it for its
+synthetic fixture. This synthetic check does not validate the live deployment.
+Use the same reviewed values for service injection and frontend build; Next's
+existing build/runtime artifact comparison still rejects changed rewrite/public
+settings at start. Independently verify that BACKEND_INTERNAL_URL reaches the
+intended backend, alias redirects preserve the fixed Square callback contract,
+proxy headers/cookies survive, and direct-origin ingress is restricted. Source
+validation does not prove Cloudflare/Northflank settings, DNS, TLS or connectivity.

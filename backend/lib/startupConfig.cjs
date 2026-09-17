@@ -58,7 +58,7 @@ function validateStartupConfig(env = process.env) {
   const frontendOrigin = origin(env, 'FRONTEND_URL', production);
   if (production && !PRODUCTION_ORIGINS.includes(frontendOrigin)) fail('FRONTEND_URL', 'must match the currently deployed production origin allowlist');
   if (!hosts.includes(new URL(frontendOrigin).hostname)) fail('RECAPTCHA_ALLOWED_HOSTNAMES', 'must include the FRONTEND_URL hostname');
-  // Existing topology is one trusted hop and an explicit fixed CORS allowlist.
+  // One trusted hop; FRONTEND_URL selects the single browser CORS/CSRF origin.
   // Reject misleading legacy settings instead of silently ignoring them.
   for (const name of ['TRUST_PROXY','CORS_ORIGIN','REDIS_HOST','REDIS_PORT','REDIS_PASSWORD','REDIS_USE_TLS','SQUARE_VERSION']) {
     if (env[name] !== undefined) fail(name, 'obsolete setting; see the release configuration contract');

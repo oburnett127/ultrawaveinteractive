@@ -475,3 +475,61 @@ Worker start is idempotent in each process. Shutdown prevents subsequent claims
 between jobs, drains the current operation before normal disconnect, and retains
 the existing 20-second forced-exit deadline. Forced exits leave expiring durable
 claims; they do not justify new payment identities or blind receipt resends.
+
+### Browser request boundary (M12)
+
+All unsafe payment API requests use the centralized browser Origin policy
+(documented in [account management](account-management.md#browser-origin-and-cookie-contract-m12))
+as well as existing cookie authentication/ownership/admin checks. Square SDK
+card tokenization remains direct to Square; local attempt/review requests remain
+same-origin `/api` calls. The signed Square webhook remains outside browser CSRF
+and retains its raw-body parser and exact notification URL.
+
+`GET /api/payment/attempts/:id` now only reads the owned attempt. Previously it
+also invoked reconciliation, making a safe-method request capable of provider
+calls and database writes. Submission still invokes the existing processing path;
+subsequent reconciliation is owned by the existing background worker (`tick`).
+Polling may observe the prior state until that worker runs. The worker must stay
+running, as already required for durable webhook/receipt processing. Idempotency
+keys, leases, dispatch fences, replay deadlines and review transitions are unchanged.
+
+### Reconciliation without browser polling
+
+The active Docker command is `node backend/server.cjs`; backend `npm start`
+likewise starts `server.cjs`. After validated startup and successful HTTP listen,
+that server unconditionally invokes `startPaymentWorker()` from
+`lib/paymentRuntime.cjs`, before marking startup complete. No worker-enable flag
+or separate scheduler deployment is required. The worker runs immediately and
+on a 15-second interval, suppresses overlapping ticks, and drains on shutdown.
+Tick failures are logged and the next interval retries durable discovery.
+
+Each tick queries MySQL for up to ten due jobs per model, ordered by `nextRunAt`,
+with no lease or an expired lease. Payment attempts in UNKNOWN, PENDING or
+PROCESSING are eligible; Square webhook events and receipts in RECEIVED,
+RETRYABLE or PROCESSING are also discovered. A new process reconstructs the
+worker from the same database; leases expire after two minutes. No in-memory
+browser queue or GET is needed to rediscover jobs. READY has not been submitted
+and is deliberately excluded. REVIEW is deliberately excluded from automatic
+retry: an authenticated administrator must use the audited review action.
+No-ID creates are replayed only within the original 23-hour window, with the
+same encrypted source, amount, reference and Square idempotency key. Retry
+budgets/deadlines escalate uncertainty to REVIEW rather than proving failure.
+Known Square IDs are reconciled through authoritative provider reads. Existing
+lease/dispatch fences remain authoritative during restart and multi-worker races.
+
+`tests/payment/worker-http.mysql.test.cjs` runs actual payment HTTP routes,
+`startPaymentWorker`, `tick` discovery and Prisma queries in a fresh disposable
+migrated MySQL database. Only authentication/provider boundaries and time/timer
+scheduling are synthetic. It proves lost acknowledgement → read-only UNKNOWN
+GET → independently discovered worker replay → COMPLETED GET, one provider
+payment and identical replay identity. A second case instantiates a fresh runtime
+and database client, respects a live PROCESSING lease, then discovers it on the
+scheduled tick after expiry without intervening browser requests.
+
+Repository startup wiring and these tests establish the supported runtime
+contract, not that a live platform currently runs it. Deployment must use this
+server entrypoint, keep at least one backend process running, retain the same
+MySQL data and PAYMENT_DATA_KEY, supply valid SQUARE_ACCESS_TOKEN and mail
+configuration, permit provider connectivity, monitor worker failures/backlogs,
+and provide operator handling for REVIEW. Readiness does not independently
+certify successful payment reconciliation or provider availability.

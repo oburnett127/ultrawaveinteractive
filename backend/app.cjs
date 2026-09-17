@@ -1,7 +1,6 @@
 // backend/app.cjs
 const express = require("express");
 const cookieParser = require("cookie-parser");
-const cors = require("cors");
 const { getRedis } = require("./lib/redis.cjs");
 const { makeRateLimit } = require("./middleware/securityRateLimit.cjs");
 const logger = require("./lib/logger.cjs");
@@ -47,7 +46,6 @@ app.get("/ready", async (req, res) => {
   res.set("Cache-Control", "no-store").status(result.status === "ready" ? 200 : 503).json(result);
 });
 app.use((req, res, next) => state.draining ? res.status(503).json({ error: "draining" }) : next());
-const isProd = process.env.NODE_ENV === "production";
 
 // --------------------------------------------------
 // Trust proxy (Cloudflare / Northflank)
@@ -60,43 +58,8 @@ app.set("trust proxy", 1);
 // --------------------------------------------------
 // CORS (must be EARLY)
 // --------------------------------------------------
-const allowedOrigins = [
-  ...(!isProd ? ["http://localhost:3000"] : []),
-  "https://ultrawaveinteractive.com",
-  "https://www.ultrawaveinteractive.com",
-];
-
-app.use(cors({
-  origin(origin, callback) {
-    // Allow server-to-server requests or tools like Postman
-    if (!origin) {
-      return callback(null, true);
-    }
-
-    if (allowedOrigins.includes(origin)) {
-      return callback(null, true);
-    }
-
-    return callback(new Error("Not allowed by CORS"));
-  },
-
-  credentials: true,
-
-  methods: [
-    "GET",
-    "POST",
-    "PUT",
-    "PATCH",
-    "DELETE",
-    "OPTIONS",
-  ],
-
-  allowedHeaders: [
-    "Content-Type",
-    "X-Salesbot-Session",
-    "X-Salesbot-Token",
-  ],
-}));
+const browserSecurity = require("./lib/browserSecurity.cjs").makeBrowserSecurity();
+app.use(browserSecurity.cors);
 
 app.use(
   "/api/webhooks/square",
@@ -108,6 +71,9 @@ app.use(cookieParser());
 // Resolve the configured policy on request, after module initialization.
 app.use(require("./middleware/captureIngress.cjs").makeCaptureIngress(name => rateLimit(name)));
 app.use(require("./middleware/accountIngress.cjs").makeAccountIngress(name => rateLimit(name, "ip")));
+// Ingress accounting precedes rejection; CSRF runs before body parsing,
+// authority consumption, route-specific limits/authentication, and mutations.
+app.use((req, res, next) => /^\/api(?:\/|$)/i.test(req.path) ? browserSecurity.csrf(req, res, next) : next());
 app.use(express.json());
 
 // --------------------------------------------------

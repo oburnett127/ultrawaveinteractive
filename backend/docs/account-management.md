@@ -330,3 +330,118 @@ frontend/lib/recaptcha.cjs
 ?? ../frontend/lib/accountApi.cjs
 ?? ../frontend/lib/recaptcha.cjs
 ```
+
+## Browser origin and cookie contract (M12)
+
+The canonical application origin is the single validated `FRONTEND_URL`, which
+**must equal** frontend `NEXT_PUBLIC_SITE_URL`. The documented/default production
+example is `https://ultrawaveinteractive.com`; a deployment may instead explicitly
+select `https://www.ultrawaveinteractive.com`. Selecting one does not authorize the
+other. Source contains no deployment redirect manifest proving both hosts are
+applications. Operators must redirect any alias to the configured application
+before rendering forms. Run `npm run config:deployment` with both services'
+intended production settings to reject contradictory origins before release. No wildcard,
+arbitrary subdomain or additional comma-separated origins are supported.
+Development/test defaults to `http://localhost:3000`; setting `FRONTEND_URL`
+selects a different single validated development origin. Production requires the
+configured HTTPS production origin and never inherits localhost.
+
+Browser requests use relative `/api` paths. Next rewrites to the private
+`BACKEND_INTERNAL_URL`, preserving browser Origin and cookies; responses set
+cookies on the browser-visible application host. Normal API calls are same-origin
+and do not require CORS. Existing `credentials: include` on relative URLs remains
+compatible and does not introduce a cross-origin API URL. Square browser SDK
+connections remain governed by the existing frontend CSP; no CSP changes are
+needed. The backend has an HTTP listener and does not authenticate its immediate
+proxy: source cannot prove that direct backend ingress is blocked. Retain the
+one-hop sanitized forwarding-header/network restriction contract. Direct clients
+must still satisfy endpoint authentication and the request-origin policy.
+
+`lib/browserSecurity.cjs` owns both policies, but they serve different purposes:
+
+* CORS grants response access only for an exact serialized approved Origin.
+  Absent, `null`, malformed, credentials/path-bearing or unapproved origins get
+  no allow-origin or allow-credentials headers. They are not globally blocked:
+  server-to-server clients and public APIs remain usable. Every response through
+  this middleware varies on Origin. OPTIONS ends with 204 before route execution;
+  approved preflights advertise GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS and
+  Content-Type, X-Salesbot-Session, X-Salesbot-Token. Secret lead headers are not
+  made browser-CORS accessible. Rejected preflights advertise no permissions.
+* CSRF enforcement defaults to **all POST/PUT/PATCH/DELETE under `/api`**, except
+  the explicit public/token inventory below and the separately mounted webhook.
+  This also covers future unsafe API routes unless deliberately classified and
+  exempted. Exact approved Origin is mandatory, even without a cookie and even
+  for non-browser callers. Missing/null Origin is denied; there is no trusted
+  missing-header bypass. If Sec-Fetch-Site is supplied it must be same-origin or
+  same-site; exact Origin is still required, so sibling subdomains gain no trust.
+  Cross-site, none and unknown metadata values are denied. Metadata absence is
+  supported because Origin is the primary check. Failure is HTTP 403 with code
+  `CSRF_ORIGIN_REJECTED`, a generic message and `Cache-Control: private, no-store`.
+  Hostile origins and cookies are neither reflected in errors nor logged.
+
+No extra CSRF token is needed for the proven same-origin proxy topology with
+mandatory exact Origin and Lax cookies. Spoofing Origin with a direct HTTP client
+is possible; that client still needs actual authority. CORS alone cannot prevent
+a mutation. Do not add a missing-Origin exception for cookie-based automation:
+use a separately reviewed explicit non-cookie authentication contract instead.
+
+### Active unsafe-route inventory
+
+| Class | Methods and paths | Authority / policy |
+| --- | --- | --- |
+| A, authentication ceremony | POST `/api/auth/login`, `/api/auth/verify-otp` | Password then OTP cookie; Origin guard prevents login CSRF before a session exists |
+| A, pre-auth ceremony | POST `/api/otp/init`, `/api/otp/send`, `/api/otp/resend` | `otp_session`; Origin guard before nonce/code state changes |
+| A, account | POST `/api/auth/logout`, `/api/change-password` | Session/pre-auth authority; mandatory Origin, truthful revocation unchanged |
+| A, registration ceremony | POST `/api/register`, `/api/register/verify` | Mailbox proof in `registration_session`; both guarded, including issuance |
+| A, recovery ceremony | POST `/api/auth/forgot-password`, `/api/auth/reset-password` | Initiation is public; completion has explicit body token. Both deliberately follow browser ceremony policy; no recovery cookie |
+| A, admin | POST `/api/blog/create`, PUT/DELETE `/api/blog/:id` | Cookie session plus current admin authorization; common Origin guard replaces create-only check |
+| E, payment browser | POST `/api/payment/attempts`, `/api/payment/attempts/:id/submit`, `/api/payment/attempts/:id/cancel`, `/api/payment/review/:id`, `/api/payment` | Cookie session; guarded. Legacy base POST still returns its existing 409; attempt identities, retries and review authorization unchanged |
+| B, public | POST `/api/contact`, `/api/salesbot/challenge`, `/api/salesbot/init`, `/api/salesbot` | Exempt: no ambient account authority; retain ingress limits, CAPTCHA, single-use challenges and explicit salesbot session/token controls. Cross-origin direct requests may reach these controls but receive no CORS permission |
+| C, explicit header | POST `/api/leads` | Exempt: production `X-Leads-Api-Key`; existing development behavior unchanged |
+| D, provider callback | POST `/api/webhooks/square` | Exempt, raw body before JSON/CSRF; Square SDK verifies exact bytes and fixed notification URL |
+
+Payment status GET previously invoked reconciliation. M12 makes status read-only;
+submit and the existing durable worker retain reconciliation and retry semantics.
+No remaining active cookie-authorized GET initiates state changes. Auth/OTP status,
+blog reads and payment status/latest/review GETs inspect state; rate-limit accounting
+and read caches do not turn them into authority mutations. The obsolete unmounted
+`otpStart.route.cjs` is not an active endpoint.
+
+### Ordering and authority cookies
+
+Actual order: instrumentation → health/readiness → draining gate → CORS/preflight
+→ separately mounted raw-body Square webhook → cookie parsing → existing
+capture/account ingress limits → centralized CSRF → JSON/body parsing → existing
+Redis gate/route-specific limits → authentication/route handler. Early account
+and capture ingress limits still account for malformed bodies. CSRF denial occurs
+before body parsing, expensive auth and any ceremony consumption; it may precede
+route-specific limit accounting. Public read/cache behavior is unchanged.
+
+| Cookie | HttpOnly | Secure | SameSite | Path | Domain | Lifetime |
+| --- | --- | --- | --- | --- | --- | --- |
+| `token` (authenticated session) | yes | production | Lax | `/` | omitted/host-only | 7 days |
+| `otp_session` (password-approved pre-auth) | yes | production | Lax | `/` | omitted/host-only | 10 minutes |
+| `registration_session` (pending mailbox proof) | yes | production | Lax | `/` | omitted/host-only | 5 minutes |
+
+Clearers use matching attributes. Cookie names and TTLs remain unchanged; existing
+sessions require no migration. The shared `/` path preserves proxy routing and
+existing cleanup; narrowing it would require migrating existing Path=/ cookies.
+Lax supports top-level safe email/recovery navigation while withholding authority
+on cross-site unsafe requests. Strict could interfere with initial email-linked
+navigation; None is unnecessary. Existing pre-upgrade None cookies are still
+protected immediately by mandatory Origin enforcement. Names are not changed to
+`__Host-` because that would require session/ceremony migration; host-only Secure
+production cookies preserve the existing contract without that disruption.
+The historical `salesbot_session` cookie is only checked for identity mismatch
+and cleared, not issued as account authority. Current salesbot authority is sent
+explicitly in headers. Password recovery uses an emailed single-use token, not a
+cookie; navigating to its page does not redeem it.
+
+Verification: `npm run test:csrf` exercises actual app middleware/mount ordering,
+HTTP CORS/preflight, raw Square SDK signatures, mutation boundary sentinels and
+cookie serialization. Account, account-hardening and maintenance integration
+suites additionally run real route ceremonies/publishing behind this policy with
+disposable MySQL/Redis. Native HTTP tests do not emulate a browser's SameSite
+engine; the production Next rewrite smoke verifies header/cookie transport and
+existing frontend React tests verify UI ceremony handling. Live TLS, aliases,
+network ingress and browser cookie enforcement still require deployment checks.

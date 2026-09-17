@@ -73,10 +73,19 @@ if (!url) {
     const active = await h.service.createAttempt(h.user.id, randomUUID(), '6.00');
     assert.equal(active.id, h.intent.id);
     h.advance(); h.square.payments.create = original;
-    await h.service.status(h.intent.id, h.user.id);
+    await h.service.processAttempt(h.intent.id);
     assert.equal(h.calls.length, 2);
     assert.deepEqual(h.calls[0], h.calls[1]);
     assert.equal((await h.row()).state, 'COMPLETED');
+  });
+  test('status polling never reconciles or mutates an uncertain payment', async () => {
+    const h = await harness();
+    h.square.payments.create = async () => { h.calls.push('timeout'); throw new Error('timeout'); };
+    await h.service.submit(h.intent.id, h.user.id, 'cnon:synthetic');
+    h.advance(); const before = await h.row();
+    assert.equal((await h.service.status(h.intent.id, h.user.id)).state, 'UNKNOWN');
+    assert.deepEqual(await h.row(), before); assert.equal(h.calls.length, 1);
+    await h.service.processAttempt(h.intent.id); assert.equal(h.calls.length, 2);
   });
   test('foreign user cannot read or submit an attempt', async () => {
     const h = await harness();
@@ -219,7 +228,7 @@ if (!url) {
     await service.submit(h.intent.id, h.user.id, 'cnon:synthetic');
     assert.equal((await h.row()).state, 'UNKNOWN');
     assert.equal(await prisma.payment.count({ where: { squarePaymentId: h.remote.id } }), 0);
-    h.advance(); await h.service.status(h.intent.id, h.user.id);
+    h.advance(); await h.service.processAttempt(h.intent.id);
     assert.deepEqual(h.calls[0], h.calls[1]);
     assert.equal((await h.row()).state, 'COMPLETED');
   });
@@ -255,7 +264,7 @@ if (!url) {
   test('uncertain attempts beyond replay window never issue another create request', async () => {
     const h = await harness(); h.square.payments.create = async () => { h.calls.push('timeout'); throw new Error('timeout'); };
     await h.service.submit(h.intent.id, h.user.id, 'cnon:synthetic');
-    h.advance(24 * 3600_000); await h.service.status(h.intent.id, h.user.id);
+    h.advance(24 * 3600_000); await h.service.processAttempt(h.intent.id);
     assert.equal(h.calls.length, 1); assert.equal((await h.row()).state, 'REVIEW');
     assert.equal((await h.row()).activeUserId, h.user.id);
   });
