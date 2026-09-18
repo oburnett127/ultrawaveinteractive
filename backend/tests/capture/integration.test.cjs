@@ -58,7 +58,7 @@ else {
     await acceptSalesOperation(db,a.sessionId,op,complete);
     await acceptSalesOperation(db,a.sessionId,input(1),complete);
     await deliverSalesNotifications(db,a.sessionId,send);
-    assert.equal(calls.size,2);assert.ok([...calls.values()].every(n=>n===1));
+    assert.equal(calls.size,1);assert.ok([...calls.values()].every(n=>n===1));
     const rows=await db.captureNotification.findMany({where:{id:{startsWith:'sales:'+a.sessionId}}});
     assert.ok(rows.every(row=>row.state==='SENT'));
   });
@@ -96,6 +96,77 @@ else {
     assert.equal((await db.salesConversation.findUnique({where:{id:a.sessionId}})).revision,0);
     await acceptSalesOperation(db,a.sessionId,op,complete);
     assert.equal(await db.lead.count({where:{conversationId:a.sessionId}}),1);
+  });
+  test('handler completion and stale completed state cannot bypass required fields',async()=>{
+    const {deliverSalesNotifications}=require('../../lib/captureStore.cjs');
+    for(const missing of ['projectDetails','estimatedBudget','timeline']) {
+      const a=await issue(redis,db);
+      const response=await acceptSalesOperation(db,a.sessionId,input(),async state=>{
+        state.lead={...full};delete state.lead[missing];state.completed=true;
+        return {done:true,reply:'Premature completion'};
+      });
+      assert.equal(response.done,false);assert.notEqual(response.reply,'Premature completion');
+      const row=await db.salesConversation.findUnique({where:{id:a.sessionId}});
+      assert.equal(row.state.lastQuestionField,missing);assert.equal(row.state.completed,false);
+      assert.equal(await db.captureNotification.count({where:{id:{startsWith:`sales:${a.sessionId}:`}}}),0);
+      await deliverSalesNotifications(db,a.sessionId,()=>assert.fail('No delivery'));
+    }
+  });
+  test('legacy initial events and invalid persisted completion never dispatch',async()=>{
+    const {leadEmail}=require('../../lib/mailerlead.cjs');
+    const {hash,deliverSalesNotifications}=require('../../lib/captureStore.cjs');
+    const a=await issue(redis,db),payload=leadEmail(full);
+    await db.captureNotification.create({data:{id:`sales:${a.sessionId}:initial`,payload,payloadHash:hash(payload)}});
+    await deliverNotification(db,`sales:${a.sessionId}:initial`,()=>assert.fail('No legacy delivery'));
+    await acceptSalesOperation(db,a.sessionId,input(),complete);
+    await db.lead.update({where:{conversationId:a.sessionId},data:{timeline:null}});
+    await deliverSalesNotifications(db,a.sessionId,()=>assert.fail('No incomplete delivery'));
+  });
+  test('final update failure preserves incomplete lead and cannot enqueue completion',async()=>{
+    const a=await issue(redis,db);
+    await acceptSalesOperation(db,a.sessionId,input(),async state=>{state.lead={...full};delete state.lead.timeline;return {done:false,reply:'Timeline?'};});
+    const broken={$transaction:fn=>db.$transaction(tx=>fn(new Proxy(tx,{get(target,key){
+      if(key==='lead')return {...target.lead,upsert:async args=>{await target.lead.upsert(args);throw new Error('synthetic persistence failure');}};
+      return target[key];
+    }})))};
+    await assert.rejects(acceptSalesOperation(broken,a.sessionId,input(1),complete));
+    assert.equal((await db.lead.findUnique({where:{conversationId:a.sessionId}})).timeline,null);
+    assert.equal((await db.salesConversation.findUnique({where:{id:a.sessionId}})).state.completed,false);
+    assert.equal(await db.captureNotification.count({where:{id:{startsWith:`sales:${a.sessionId}:`}}}),0);
+  });
+  test('uncommitted final values are invisible and only committed lead reaches provider',async()=>{
+    const {deliverSalesNotifications}=require('../../lib/captureStore.cjs');
+    const a=await issue(redis,db);
+    await acceptSalesOperation(db,a.sessionId,input(),async state=>{state.lead={...full};delete state.lead.timeline;return {reply:'Timeline?'};});
+    let release,entered;
+    const gate=new Promise(resolve=>{release=resolve;}),ready=new Promise(resolve=>{entered=resolve;});
+    const paused={$transaction:fn=>db.$transaction(tx=>fn(new Proxy(tx,{get(target,key){
+      if(key==='lead')return {...target.lead,upsert:async args=>{const lead=await target.lead.upsert(args);entered();await gate;return lead;}};
+      return target[key];
+    }})),{timeout:10000})};
+    const pending=acceptSalesOperation(paused,a.sessionId,input(1),complete);
+    await ready;
+    try {
+      assert.equal((await db.lead.findUnique({where:{conversationId:a.sessionId}})).timeline,null);
+      await deliverSalesNotifications(db,a.sessionId,()=>assert.fail('No delivery before commit'));
+    } finally {release();}
+    await pending;
+    let calls=0;
+    await deliverSalesNotifications(db,a.sessionId,async payload=>{
+      calls++;
+      const lead=await db.lead.findUnique({where:{conversationId:a.sessionId}});
+      for(const field of Object.keys(full)) assert.ok(payload.text.includes(lead[field]));
+      assert.equal(lead.timeline,full.timeline);return 'synthetic-provider';
+    });
+    assert.equal(calls,1);
+  });
+  test('sales delivery failure retries immutable payload with the same completion identity',async()=>{
+    const {deliverSalesNotifications}=require('../../lib/captureStore.cjs');
+    const a=await issue(redis,db);await acceptSalesOperation(db,a.sessionId,input(),complete);
+    let original;
+    await assert.rejects(deliverSalesNotifications(db,a.sessionId,async(payload,id)=>{original={payload,id};throw new Error('synthetic failure');}),{status:503});
+    await deliverSalesNotifications(db,a.sessionId,async(payload,id)=>{assert.deepEqual({payload,id},original);return 'synthetic-provider';});
+    await deliverSalesNotifications(db,a.sessionId,()=>assert.fail('SENT is terminal'));
   });
   const contact={name:'Customer',fromEmail:'customer@example.com',phone:'',message:'Hello there'};
   test('contact retries and concurrent notification send have one durable payload and one logical delivery',async()=>{

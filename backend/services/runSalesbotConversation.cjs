@@ -1,3 +1,4 @@
+const {salesLeadStatus} = require('../lib/captureInput.cjs');
 const SALESBOT_FLOW = [
   {
     field: "name",
@@ -32,22 +33,9 @@ const SALESBOT_FLOW = [
   },
 ];
 
-function hasValidValue(value) {
-  return typeof value === "string" && value.trim().length > 0;
-}
-
-function cleanLeadData(lead) {
-  for (const key of Object.keys(lead)) {
-    if (!hasValidValue(lead[key])) {
-      delete lead[key];
-    }
-  }
-}
-
 function getNextMissingStep(lead) {
-  return SALESBOT_FLOW.find((step) => {
-    return !hasValidValue(lead[step.field]);
-  });
+  const {missing} = salesLeadStatus(lead);
+  return SALESBOT_FLOW.find(step => missing.includes(step.field));
 }
 
 function humanizeReply(field, value) {
@@ -91,10 +79,10 @@ async function runSalesbotConversation({
     session.lead = {};
   }
 
-  cleanLeadData(session.lead);
+  session.lead = salesLeadStatus(session.lead).data;
 
   // Intro
-  if (!session.introShown) {
+  if (!session.introShown && getNextMissingStep(session.lead)) {
     session.introShown = true;
 
     const firstStep = getNextMissingStep(session.lead);
@@ -123,6 +111,7 @@ async function runSalesbotConversation({
 
   // All done
   if (!nextStep) {
+    session.lastQuestionField = null;
     reply +=
       "Awesome! Thanks for sharing those details. Our team will review your project and reach out shortly 🚀";
 

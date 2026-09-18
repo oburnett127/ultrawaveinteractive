@@ -68,16 +68,37 @@ else {
     assert.equal((await post('/api/salesbot',op('ambiguous',2),id)).status,429);
     assert.equal(calls,0);assert.equal((await redis.keys('ai:cost:v3:reservation:*')).length,before);
   });
-  test('real seven-field HTTP flow captures one lead, initial and completed notifications once, and replays completion',async t=>{
-    let mails=0,calls=0;const post=await appFor(t,{provider:async()=>{calls++;throw new Error('Lead answers should be local');},mail:async()=>{mails++;return {data:{id:randomUUID()}};}});
+  test('real seven-field HTTP flow captures one lead, one completion notification, and replays completion',async t=>{
+    let mails=0,calls=0;const rendered=[];const post=await appFor(t,{provider:async()=>{calls++;throw new Error('Lead answers should be local');},mail:async payload=>{rendered.push(payload);mails++;return {data:{id:randomUUID()}};}});
     const id=await issue(redis,db);let revision=0;
     const values=['website','Alice','alice@example.com','5551234567','Acme','A website project with multiple sentences. It needs booking.','$5000','Next month'];
     let last,lastOperation;
-    for(const message of values){lastOperation=op(message,revision);last=await post('/api/salesbot',lastOperation,id);assert.equal(last.status,200,JSON.stringify(last));revision=last.body.revision;}
-    assert.equal(last.body.done,true);assert.equal(calls,0);assert.equal(mails,2);
-    const replay=await post('/api/salesbot',lastOperation,id);assert.deepEqual(replay.body,last.body);assert.equal(mails,2);
+    for(const message of values){lastOperation=op(message,revision);last=await post('/api/salesbot',lastOperation,id);assert.equal(last.status,200,JSON.stringify(last));revision=last.body.revision;assert.equal(mails,message===values.at(-1)?1:0);assert.equal(await db.captureNotification.count({where:{id:{startsWith:`sales:${id.sessionId}:`}}}),message===values.at(-1)?1:0);}
+    assert.equal(last.body.done,true);assert.equal(calls,0);assert.equal(mails,1);
+    const replay=await post('/api/salesbot',lastOperation,id);assert.deepEqual(replay.body,last.body);assert.equal(mails,1);
     const lead=await db.lead.findUnique({where:{conversationId:id.sessionId}});assert.equal(lead.name,'Alice');assert.equal(lead.estimatedBudget,'$5000');
+    for(const [index,field] of ['name','email','phone','company','projectDetails','estimatedBudget','timeline'].entries()){assert.equal(lead[field],values[index+1]);assert.ok(rendered[0].text.includes(lead[field]));assert.ok(rendered[0].html.includes(lead[field]));}
+    assert.doesNotMatch(rendered[0].text,/Not provided/);
+    if(process.env.SALESBOT_EVIDENCE_FILE) fs.writeFileSync(process.env.SALESBOT_EVIDENCE_FILE,JSON.stringify({lead:Object.fromEntries(['name','email','phone','company','projectDetails','estimatedBudget','timeline'].map(field=>[field,lead[field]])),email:rendered[0],notifications:mails},null,2));
     assert.equal((await post('/api/salesbot',op('website'),id,{'Cookie':'salesbot_session='+randomUUID()})).status,403);
+  });
+  test('out-of-order timeline is recorded, placeholders rejected, budget still requested',async t=>{
+    let mails=0;const post=await appFor(t,{mail:async()=>{mails++;return {data:{id:'synthetic-provider'}};}}),id=await issue(redis,db);
+    const values=['website','Alice','alice@example.com','5551234567','Acme','Booking website','Timeline: flexible'];
+    for(let revision=0;revision<values.length;revision++) {
+      const response=await post('/api/salesbot',op(values[revision],revision),id);
+      assert.equal(response.status,200);assert.equal(response.body.done,false);assert.equal(mails,0);
+      if(revision===6) assert.match(response.body.reply,/Step 6 of 7/);
+    }
+    for(const value of ['Not provided','null','undefined','   ']) assert.equal((await post('/api/salesbot',op(value,7),id)).status,400);
+    assert.equal(mails,0);
+    const final=op('undecided',7);
+    const results=await Promise.all([post('/api/salesbot',final,id),post('/api/salesbot',final,id)]);
+    assert.ok(results.some(r=>r.status===200));
+    const replay=await post('/api/salesbot',final,id);assert.equal(replay.body.done,true);assert.equal(mails,1);
+    const lead=await db.lead.findUnique({where:{conversationId:id.sessionId}});
+    assert.equal(lead.estimatedBudget,'undecided');assert.equal(lead.timeline,'flexible');
+    const resumed=await post('/api/salesbot/init',{},id);assert.equal(resumed.status,200);assert.equal(mails,1);
   });
   test('valid Unicode, acknowledgement-like answers and storage-boundary descriptions remain local and intact',async t=>{
     const post=await appFor(t,{provider:async()=>{throw new Error('Valid field answers must remain local');}}),id=await issue(redis,db);

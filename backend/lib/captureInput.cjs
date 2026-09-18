@@ -25,6 +25,42 @@ function leadField(field, value) {
   if (field === 'email' && !validator.isEmail(result,{allow_display_name:false,allow_utf8_local_part:false})) throw new CaptureError('Invalid email.');
   return result;
 }
+// Salesbot fields are all required; the direct-lead API still supports drafts.
+function salesLeadField(field, value) {
+  const result = leadField(field, value);
+  if (/^(?:not[ _-]*provided|not[ _-]*specified|undefined|null|n\/a|[-—]+)$/i.test(result)) throw new CaptureError(`Invalid ${field}. Please answer this question.`);
+  return result;
+}
+function salesLeadStatus(lead = {}) {
+  const data = {}, missing = [];
+  for (const field of Object.keys(limits)) {
+    try { data[field] = salesLeadField(field, lead?.[field]); }
+    catch (error) { if (!(error instanceof CaptureError)) throw error; missing.push(field); }
+  }
+  return {data, missing, complete:missing.length === 0};
+}
+function completeSalesLead(lead) {
+  const status = salesLeadStatus(lead);
+  if (!status.complete) throw new CaptureError(`Missing or invalid ${status.missing.join(', ')}.`);
+  return status.data;
+}
+// Explicitly labeled answers can arrive in any order, without guessing from prose.
+function salesAnswers(message, currentField) {
+  const aliases = {name:'name',email:'email',phone:'phone',company:'company',
+    'project details':'projectDetails','project description':'projectDetails',projectdetails:'projectDetails',
+    budget:'estimatedBudget','estimated budget':'estimatedBudget',estimatedbudget:'estimatedBudget',timeline:'timeline'};
+  const lines = message.split(/\r?\n/);
+  const matches = lines.map(line => /^([a-z ]+):\s*(.*)$/i.exec(line));
+  if (matches.every(match => match && aliases[match[1].trim().toLowerCase()])) {
+    const data = {};
+    for (const match of matches) {
+      const field = aliases[match[1].trim().toLowerCase()];
+      data[field] = salesLeadField(field,match[2]);
+    }
+    return data;
+  }
+  return currentField ? {[currentField]:salesLeadField(currentField,message)} : {};
+}
 function leadInput(value) {
   keys(value,[...Object.keys(limits),"requestId"]);
   const data = {};
@@ -44,4 +80,4 @@ function salesInput(value) {
   if (!Number.isSafeInteger(value.revision) || value.revision < 0) throw new CaptureError('Invalid conversation revision.');
   return {requestId,revision:value.revision,message:text(value.message,'message',5000)};
 }
-module.exports = {CaptureError,limits,object,keys,text,uuid,leadField,leadInput,contactInput,salesInput};
+module.exports = {salesLeadField,salesLeadStatus,completeSalesLead,salesAnswers,CaptureError,limits,object,keys,text,uuid,leadField,leadInput,contactInput,salesInput};

@@ -1,6 +1,7 @@
 const {createHash,randomUUID} = require('node:crypto');
-const {CaptureError,leadInput} = require('./captureInput.cjs');
+const {CaptureError,salesLeadStatus,completeSalesLead} = require('./captureInput.cjs');
 const {leadEmail} = require('./mailerlead.cjs');
+const {runSalesbotConversation} = require('../services/runSalesbotConversation.cjs');
 const {contactEmail} = require('./sendContactEmail.cjs');
 const {sendCaptureEmail} = require('./captureEmail.cjs');
 const hash = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -27,17 +28,21 @@ async function acceptSalesOperation(db,conversationId,input,advance) {
     const row = await tx.salesConversation.findUniqueOrThrow({where:{id:conversationId}});
     if (row.revision !== input.revision) throw new CaptureError('Conversation changed. Reload before answering the current question.',409);
     const state = row.state;
-    const result = state.completed
+    let result = state.completed && salesLeadStatus(state.lead).complete
       ? {reply:'Your project details are already captured. Our team will review them shortly.',done:true}
       : await advance(state);
-    let lead;
-    if (state.lead?.email) {
-      const data = leadInput(state.lead);
-      lead = await tx.lead.upsert({where:{conversationId},create:{...data,conversationId},update:data});
-      if (data.name && data.projectDetails) await enqueue(tx,`sales:${conversationId}:initial`,leadEmail(data));
-      if (result.done) await enqueue(tx,`sales:${conversationId}:complete`,leadEmail(data));
+    const status = salesLeadStatus(state.lead);
+    // Neither a stale completed flag nor a handler/AI closing reply grants eligibility.
+    if (!status.complete && (result.done || state.completed)) {
+      result = await runSalesbotConversation({session:state});
+      if (state.messages?.at(-1)?.role === 'assistant') state.messages[state.messages.length-1].content = result.reply;
     }
-    state.completed = Boolean(result.done);
+    state.lead = status.data;
+    state.completed = status.complete;
+    if (status.data.email) {
+      const lead = await tx.lead.upsert({where:{conversationId},create:{...status.data,conversationId},update:status.data});
+      if (state.completed) await enqueue(tx,`sales:${conversationId}:complete`,leadEmail(completeSalesLead(lead)));
+    }
     const revision = row.revision + 1;
     const response = {ok:true,reply:result.reply,revision,done:state.completed,messages:state.messages};
     await tx.salesConversation.update({where:{id:conversationId},data:{state,revision}});
@@ -65,11 +70,21 @@ async function acceptDirectLead(db,requestId,data) {
   return lead;
 }
 async function deliverNotification(db,id,send = sendCaptureEmail) {
+  // Retire legacy initial events, including direct dispatch attempts.
+  if (id.startsWith('sales:') && !/^sales:[0-9a-f-]{36}:complete$/.test(id)) return;
   const leaseToken = randomUUID();
   const claimed = await db.$transaction(async tx => {
     const rows = await tx.$queryRaw`SELECT id FROM CaptureNotification WHERE id = ${id} FOR UPDATE`;
     if (!rows.length) return null;
     const row = await tx.captureNotification.findUniqueOrThrow({where:{id}});
+    if (id.startsWith('sales:')) {
+      const conversationId = id.split(':')[1];
+      const conversation = await tx.salesConversation.findUnique({where:{id:conversationId}});
+      const lead = await tx.lead.findUnique({where:{conversationId}});
+      if (!conversation?.state.completed || !salesLeadStatus(lead).complete) return null;
+      // Never alter an attempted payload under the provider's idempotency key.
+      if (leadEmail(completeSalesLead(lead)).text !== row.payload.text) throw new CaptureError('Notification requires delivery review.',503);
+    }
     const [{time}] = await tx.$queryRaw`SELECT UTC_TIMESTAMP(3) AS time`;
     if (row.state === 'SENT') return {sent:true};
     if (row.state === 'REVIEW') throw new CaptureError('Notification requires delivery review. Do not create a new submission.',503);
@@ -98,6 +113,6 @@ async function deliverNotification(db,id,send = sendCaptureEmail) {
   }
 }
 async function deliverSalesNotifications(db,id,send) {
-  for (const kind of ['initial','complete']) await deliverNotification(db,`sales:${id}:${kind}`,send);
+  await deliverNotification(db,`sales:${id}:complete`,send);
 }
 module.exports = {hash,acceptSalesOperation,acceptContact,acceptDirectLead,deliverNotification,deliverSalesNotifications};

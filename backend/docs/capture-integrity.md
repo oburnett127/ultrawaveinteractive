@@ -145,9 +145,26 @@ wait/timeout bounds are 5/20 seconds; an expired transaction cannot write stale
 state. Completed conversations do not accept changes or create another lead.
 Partial leads are still captured once an email is available.
 
-The existing initial-interest and completed-budget/timeline notifications remain
-separate semantic events (`sales:<conversation>:initial` / `:complete`). Each is
-created once with an immutable rendered payload, including sender/recipient.
+Salesbot sends only one completion event (`sales:<conversation>:complete`).
+The former `:initial` event sent immediately after project details, before budget
+and timeline, and has been retired. Pending legacy initial events never dispatch.
+`salesLeadStatus` / `completeSalesLead` in `captureInput.cjs` are authoritative:
+name, email, phone, company, projectDetails, estimatedBudget and timeline are all
+required. Project type/services and description share the existing projectDetails
+question; there is no separate service field. Existing string/length/control
+character and email-syntax validation applies. Empty values and explicit missing
+placeholders (`Not provided`, `Not specified`, `undefined`, `null`, `N/A`, dashes)
+are invalid. Budgets and timelines remain free text: ranges, `unknown`, `undecided`
+and `flexible` are explicit customer answers, not fabricated defaults. `None` as
+an explicit company response remains supported. Labeled answers such as
+`Timeline: flexible` are recorded out of order and already valid fields are skipped.
+Unlabeled answers retain their existing current-question interpretation.
+
+Partial leads never enqueue mail. The final upsert result is validated and rendered
+inside the transaction that records completed state, operation and notification.
+Dispatch occurs after commit and rechecks the persisted lead and completion flag.
+An intermediate handler's done flag cannot bypass validation. No migration is needed.
+The completion event is created once with an immutable rendered payload, including sender/recipient.
 No later answers, retries or configuration changes overwrite that payload or
 reset SENT. Contact submissions durably store an equivalent payload under
 `contact:<requestId>`, after the existing strict reCAPTCHA verification.

@@ -4,7 +4,7 @@ const OpenAI = require("openai");
 const { getRedis } = require("../lib/redis.cjs");
 const prisma = require("../lib/capturePrisma.cjs");
 const {authorize} = require("../lib/salesbotIdentity.cjs");
-const {salesInput,leadField,CaptureError} = require("../lib/captureInput.cjs");
+const {salesInput,salesAnswers,CaptureError} = require("../lib/captureInput.cjs");
 const {acceptSalesOperation,deliverSalesNotifications} = require("../lib/captureStore.cjs");
 const {makeBudgetedOpenAI} = require("../middleware/aiCostLimiter.cjs");
 const {makeRateLimit} = require("../middleware/securityRateLimit.cjs");
@@ -194,11 +194,11 @@ router.post("/", asyncHandler(async (req, res) => {
         } else {
           // Validate the answer to the current question before any provider call.
           // Store legitimate text verbatim (apart from boundary whitespace).
-          const answer = session.lastQuestionField ? leadField(session.lastQuestionField,userMessage) : null;
+          const answer = salesAnswers(userMessage,session.lastQuestionField);
           const guardrail = await evaluateSalesbotGuardrail({openai:ai,userMessage,isCollectingLead:Boolean(session.lastQuestionField)});
           if (!guardrail.allow) result = {reply:"I'm here to help with website projects and growing your business online. Could you tell me about the website you're looking to build?"};
           else {
-            if (answer) session.lead[session.lastQuestionField] = answer;
+            Object.assign(session.lead,answer);
             result = await runSalesbotConversation({session});
           }
         }

@@ -346,17 +346,6 @@ export default async function Home() {
           />
         </div>
 
-        <p>The developer of Ultrawave Interactive, Owen</p>
-        <div className={styles.leftImageContainer}>
-          <Image
-            src="/images/developerphoto.webp"
-            alt="The developer of Ultrawave Interactive, Owen."
-            width={800}
-            height={1290}
-            className={styles.developerImage}
-            sizes="(max-width: 768px) 90vw, 800px"
-          />
-        </div>
         <div className={`${styles.buttonContainer} ${styles.spaceBelow}`}>
           <Link href="/#contact" className="buttonLink">Free consultation</Link>
           <Link href="tel:+14055198318" className="buttonLink">Call Us</Link>
