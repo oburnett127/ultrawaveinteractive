@@ -240,6 +240,8 @@ app.use("/api/change-password", rateLimit("changePassword"), changePasswordRoute
 
 app.use("/api/contact", contactRoute);
 
+app.use("/api/admin/service-billing", require("./routes/serviceBilling.route.cjs"));
+
 app.use("/api/payment", rateLimit("payment"), paymentRoute);
 
 app.use("/api/blog", blogGetByIdRoute);

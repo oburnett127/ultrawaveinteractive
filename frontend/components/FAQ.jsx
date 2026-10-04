@@ -37,7 +37,7 @@ const faqItems = [
   {
     question: "Do you charge a monthly fee? Do you provide maintenance services?",
     answer:
-      "We do not charge a monthly fee. We charge a flat fee for the initial design of your website. We do not charge by the hour. In the future if you need changes we may charge another flat fee. We provide maintenance services but may charge a flat fee for each maintenance request.",
+      "We provide maintenance, monitoring, security services and limited technical support for the price of $200 USD per month. The development fees (fees for building the website/app) are flat fees.",
   },
   {
     question: "Can clients contact us directly through the website?",
@@ -57,7 +57,7 @@ const faqItems = [
   {
     question: "What happens if my website goes down?",
     answer:
-      "Give me a call anytime. I will work to get your website running again quickly.",
+      "Give me a call anytime. I will then work to get your website running again.",
   },
   {
     question: "Can you build booking and scheduling systems? Can you integrate payment systems? Can you build e-commerce websites, customer portals and dashboards?",

@@ -93,7 +93,7 @@ export default function ResetPasswordForm({ token }) {
 
       <main className={styles.container}>
         <h1>Reset Password</h1>
-        <p>Use at least 8 characters, including a letter, number, and symbol, and no more than 72 UTF-8 bytes.</p>
+        <p>Use at least 8 characters, including a letter, number, and symbol.</p>
         <p><a href="/forgot-password">Request a new reset link</a></p>
 
         {!token && (

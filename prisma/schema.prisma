@@ -21,6 +21,7 @@ model User {
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
 
+  billingCustomers    SquareBillingCustomer[]
   payments            Payment[]
   paymentAttempts     PaymentAttempt[]
 
@@ -135,6 +136,9 @@ model SquareWebhookEvent {
   id              String   @id @db.VarChar(128)
   eventType       String   @db.VarChar(64)
   squarePaymentId String   @db.VarChar(128)
+  squareInvoiceId String?  @db.VarChar(128)
+  billingScope    String?  @db.VarChar(100)
+  occurredAt      DateTime? @db.DateTime(3)
   state           String   @default("RECEIVED") @db.VarChar(24)
   leaseToken      String?  @db.VarChar(36)
   leaseUntil      DateTime? @db.DateTime(3)
@@ -145,6 +149,8 @@ model SquareWebhookEvent {
   updatedAt       DateTime @updatedAt @db.DateTime(3)
 
   @@index([state, nextRunAt])
+  @@index([billingScope, state, nextRunAt])
+  @@index([billingScope, squareInvoiceId])
 }
 
 model PaymentReceipt {
@@ -213,4 +219,127 @@ model CaptureNotification {
   leaseUntil  DateTime? @db.DateTime(3)
   providerId  String?   @db.VarChar(191)
   createdAt   DateTime  @default(now()) @db.DateTime(3)
+}
+
+// Explicit administrator-maintained mapping; never inferred from contact details.
+model SquareBillingCustomer {
+  id               String @id @default(uuid()) @db.VarChar(36)
+  customerId       Int
+  customer         User @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  scope            String @db.VarChar(100)
+  squareCustomerId String @db.VarChar(128)
+  agreements       ServiceBillingAgreement[]
+  createdAt        DateTime @default(now()) @db.DateTime(3)
+  @@unique([scope, squareCustomerId])
+  @@index([customerId])
+}
+
+model ServiceBillingAgreement {
+  id                         String @id @default(uuid()) @db.VarChar(36)
+  customerMappingId          String @db.VarChar(36)
+  customerMapping            SquareBillingCustomer @relation(fields: [customerMappingId], references: [id], onDelete: Restrict)
+  squareLocationId           String @db.VarChar(128)
+  internalAgreementReference String @unique @db.VarChar(64)
+  serviceName                String @db.VarChar(191)
+  serviceDescription         String? @db.Text
+  monthlyAmountCents         BigInt
+  currency                   String @db.VarChar(3)
+  billingFrequency           String @default("MONTHLY") @db.VarChar(16)
+  billingStartDate           String @db.VarChar(10)
+  expectationTimezone        String @db.VarChar(64)
+  expectedInvoiceBy          String @db.VarChar(10)
+  locallyRecordedStatus      String @default("ACTIVE") @db.VarChar(16)
+  manuallyEndedAt            DateTime? @db.DateTime(3)
+  manuallyEndedReason        String? @db.Text
+  recordedBy                 Int
+  endedBy                    Int?
+  invoices                   ServiceInvoice[]
+  createdAt                  DateTime @default(now()) @db.DateTime(3)
+  updatedAt                  DateTime @updatedAt @db.DateTime(3)
+  @@index([customerMappingId, locallyRecordedStatus])
+}
+
+model ServiceInvoice {
+  id                       String @id @default(uuid()) @db.VarChar(36)
+  scope                    String @db.VarChar(100)
+  squareInvoiceId          String @db.VarChar(128)
+  billingAgreementId       String? @db.VarChar(36)
+  billingAgreement         ServiceBillingAgreement? @relation(fields: [billingAgreementId], references: [id], onDelete: Restrict)
+  associationMethod        String? @db.VarChar(16)
+  associatedBy             Int?
+  squareCustomerId         String? @db.VarChar(128)
+  squareLocationId         String? @db.VarChar(128)
+  squareOrderId            String? @db.VarChar(128)
+  squareInvoiceNumber      String? @db.VarChar(191)
+  agreementReferences      Json?
+  squareInvoiceVersion     Int?
+  squareInvoiceStatus      String? @db.VarChar(32)
+  currency                 String? @db.VarChar(3)
+  totalAmountCents          BigInt?
+  completedAmountCents      BigInt?
+  outstandingAmountCents    BigInt?
+  invoiceDate              DateTime? @db.DateTime(3)
+  invoiceTimezone          String? @db.VarChar(64)
+  reviewReason             String? @db.VarChar(191)
+  lastSyncedAt             DateTime? @db.DateTime(3)
+  lastSyncError            String? @db.VarChar(64)
+  leaseToken               String? @db.VarChar(36)
+  leaseUntil               DateTime? @db.DateTime(3)
+  requests                 ServiceInvoiceRequest[]
+  payments                 ServiceInvoicePayment[]
+  createdAt                DateTime @default(now()) @db.DateTime(3)
+  updatedAt                DateTime @updatedAt @db.DateTime(3)
+  @@unique([scope, squareInvoiceId])
+  @@index([billingAgreementId, invoiceDate])
+  @@index([scope, squareLocationId, lastSyncedAt])
+  @@index([scope, reviewReason])
+}
+
+model ServiceInvoiceRequest {
+  id                    String @id @default(uuid()) @db.VarChar(36)
+  serviceInvoiceId      String @db.VarChar(36)
+  serviceInvoice        ServiceInvoice @relation(fields: [serviceInvoiceId], references: [id], onDelete: Restrict)
+  squareRequestId       String @db.VarChar(128)
+  requestType           String? @db.VarChar(32)
+  dueDate               String? @db.VarChar(10)
+  amountCents           BigInt?
+  completedAmountCents  BigInt?
+  currency              String? @db.VarChar(3)
+  @@unique([serviceInvoiceId, squareRequestId])
+  @@index([dueDate])
+}
+
+model ServiceInvoicePayment {
+  id                    String @id @default(uuid()) @db.VarChar(36)
+  serviceInvoiceId      String @db.VarChar(36)
+  serviceInvoice        ServiceInvoice @relation(fields: [serviceInvoiceId], references: [id], onDelete: Restrict)
+  scope                 String @db.VarChar(100)
+  squarePaymentId       String @db.VarChar(128)
+  amountCents           BigInt
+  refundedAmountCents   BigInt
+  currency              String @db.VarChar(3)
+  paymentStatus         String @db.VarChar(32)
+  paymentMethodType     String? @db.VarChar(32)
+  paidAt                DateTime? @db.DateTime(3)
+  squareUpdatedAt       DateTime @db.DateTime(3)
+  createdAt             DateTime @default(now()) @db.DateTime(3)
+  updatedAt             DateTime @updatedAt @db.DateTime(3)
+  @@unique([scope, squarePaymentId])
+  @@index([serviceInvoiceId, paymentStatus])
+}
+
+model ServiceBillingSync {
+  id                    String @id @default(uuid()) @db.VarChar(36)
+  scope                 String @db.VarChar(100)
+  squareLocationId      String @db.VarChar(128)
+  cursor                String? @db.Text
+  scanStartedAt         DateTime? @db.DateTime(3)
+  lastCompletedAt       DateTime? @db.DateTime(3)
+  nextRunAt             DateTime @default(now()) @db.DateTime(3)
+  leaseToken            String? @db.VarChar(36)
+  leaseUntil            DateTime? @db.DateTime(3)
+  tries                 Int @default(0)
+  lastError             String? @db.VarChar(64)
+  @@unique([scope, squareLocationId])
+  @@index([nextRunAt])
 }

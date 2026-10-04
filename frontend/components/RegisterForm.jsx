@@ -134,7 +134,7 @@ export default function RegisterForm() {
       <div className={styles.registerStyling}>
 
         <h1>Create Account</h1>
-        <p>Use at least 8 characters, including a letter, number, and symbol, and no more than 72 UTF-8 bytes.</p>
+        <p>Use at least 8 characters, including a letter, number, and symbol.</p>
 
         {!SITE_KEY && (
           <p className="red-text">

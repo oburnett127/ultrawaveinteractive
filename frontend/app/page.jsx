@@ -7,13 +7,14 @@ import CustomDevelopmentTable from "@/components/CustomDevelopmentTable.jsx";
 import PricingComparisonTable from "@/components/PricingComparisonTable.jsx";
 import RecentBlogPosts from "@/components/RecentBlogPosts";
 import styles from '@/styles/home.module.css';
+import styles2 from '@/components/CustomDevelopmentTable.module.css';
 import "@/styles/globals.css";
 
 /* ----------------------------------
    SEO (App Router way)
 ---------------------------------- */
 export const metadata = {
-  title: "Ultrawave Interactive | Custom Websites, Software & Mobile Apps",
+  title: "Ultrawave Interactive | Custom Websites, Software & Mobile Apps, Technology Management",
   description:
     "Custom website design, web application development, mobile app development, payment integrations, accessibility, and SEO services for businesses in the United States.",
   alternates: {
@@ -198,16 +199,28 @@ export default async function Home() {
           <PricingComparisonTable />
         </div>
 
-        <ul className={styles.unorderedList}>
-          <li className={styles.ulItem}>Marketing website only: $1,500 - $2,500 (one time flat fee)</li>
-          <li className={styles.ulItem}>Website + basic scheduling: $3,000 - $4,500 (one time flat fee)</li>
-          <li className={styles.ulItem}>Website + scheduling with multiple staff, reminders, calendar sync, cancellations, admin dashboard, etc.: $5,000–$8,000+ (one time flat fee)</li>
-          <li className={styles.ulItem}>Web applications starting at $5,000 (one time flat fee)</li>
-          <li className={styles.ulItem}>Mobile Apps Development starting at $8,000 (one time flat fee)</li>
-        </ul>
+        <section className={styles2.section}>
+          <h2 className={styles2.heading}>Monthly Maintenance Services</h2>
+
+          <div className={styles2.tableWrapper}>
+            <table className={styles2.comparisonTable}>
+              <tbody>
+                <tr><td>Security Maintenance/Software Dependency Updates</td></tr>
+                <tr><td>Website/Application Monitoring Including Performance Monitoring</td></tr>
+                <tr><td>Log Review and Analysis</td></tr>
+                <tr><td>Small Content Updates</td></tr>
+                <tr><td>Phone/Email Tech Support for the Website or Web Application</td></tr>
+                <tr><td>Third Party Software Configuration Maintenance</td></tr>
+                <tr><td>Automated Backups</td></tr>
+                <tr><td>SSL Certificate and Domain Monitoring</td></tr>
+                <tr><td>Hosting Management</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
 
         <div className={styles.feeNoteText}>
-          All projects will involve at least 2 rounds of revisions. Note that the prices given are not final prices. Each project is different and needs different pricing depending on the needs of your business.
+          All projects will involve at least 2 rounds of revisions.
         </div>
         
         <hr />
@@ -222,7 +235,7 @@ export default async function Home() {
             {/* LEFT COLUMN */}
             <div className={`${styles.moreInfoColumn} ${styles.spaceBelow} ${styles.addTopMargin}`}>
               <ul className={styles.unorderedList}>
-                <li className={styles.ulItem}><strong>What I do:</strong></li>
+                <li className={styles.ulItem}><strong>Some of the things I work on:</strong></li>
                 <li className={styles.ulItem}>Custom business websites</li>
                 <li className={styles.ulItem}>Custom web app development</li>
                 <li className={styles.ulItem}>Mobile app development</li>
@@ -330,10 +343,6 @@ export default async function Home() {
           <BusinessCard
             src="/images/catering.webp"
             alt="Catered food on a table."
-          />
-          <BusinessCard
-            src="/images/carpetcleaning.webp"
-            alt="Carpet being cleaned."
           />
           <BusinessCard src="/images/plumberlookingatpipe.webp" 
             alt="Plumber looking at a pipe."

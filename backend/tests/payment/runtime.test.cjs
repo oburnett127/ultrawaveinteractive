@@ -16,6 +16,7 @@ function runtime(key, tick = async () => {}) {
       if (name === './operations.cjs') return { trackOperation: work => work() };
       if (name === './providerFetch.cjs') return { providerFetch: () => () => { throw new Error('Network forbidden in worker lifecycle tests'); } };
       if (name === 'square') return { SquareClient: class {} };
+      if (name === './serviceBillingRuntime.cjs') return { billing: null };
       if (name === './prisma.cjs') return {};
       if (name === './sendReceiptEmail.cjs') return {};
       if (name === './squareWebhookLog.cjs') return { logSquareWebhook() {} };

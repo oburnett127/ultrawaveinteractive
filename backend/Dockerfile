@@ -15,6 +15,7 @@ COPY backend/middleware ./backend/middleware
 COPY backend/services ./backend/services
 COPY backend/config ./backend/config
 COPY backend/utils ./backend/utils
+COPY backend/scripts/service-billing.cjs ./backend/scripts/service-billing.cjs
 COPY backend/scripts/check-migration-safety.cjs backend/scripts/migrate-deploy.cjs ./backend/scripts/
 
 # Release-job target; Prisma CLI is intentionally retained here only.
@@ -43,6 +44,7 @@ COPY --from=builder /app/backend/middleware ./backend/middleware
 COPY --from=builder /app/backend/services ./backend/services
 COPY --from=builder /app/backend/config ./backend/config
 COPY --from=builder /app/backend/utils ./backend/utils
+COPY --from=builder /app/backend/scripts/service-billing.cjs ./backend/scripts/service-billing.cjs
 USER node
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||8080)+'/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"

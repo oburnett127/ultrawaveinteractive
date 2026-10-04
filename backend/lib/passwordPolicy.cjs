@@ -1,6 +1,6 @@
 // Registration's existing composition policy, bounded by bcrypt's UTF-8 input limit.
 const { SecurityError } = require('./securityInput.cjs');
-const PASSWORD_MESSAGE = 'Password must be at least 8 characters, include a letter, number, and symbol, and use at most 72 UTF-8 bytes.';
+const PASSWORD_MESSAGE = 'Password must be at least 8 characters, include a letter, number, and symbol.';
 function supportedPassword(password) {
   return typeof password === 'string' && password.length > 0 && Buffer.byteLength(password, 'utf8') <= 72;
 }

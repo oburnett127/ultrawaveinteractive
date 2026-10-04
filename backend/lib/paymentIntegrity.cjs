@@ -9,7 +9,7 @@ const RETRY_WINDOW_MS = 23 * 60 * 60 * 1000;
 const RECONCILE_WINDOW_MS = 24 * 60 * 60 * 1000;
 const networkOptions = { timeoutInSeconds: 30, maxRetries: 0 };
 
-function makePaymentIntegrity({ prisma, square, sendReceiptEmail, seal = secrets.seal, unseal = secrets.unseal, now = () => new Date(), log = logSquareWebhook, receiptPayload = buildReceiptPayload }) {
+function makePaymentIntegrity({ prisma, square, billing = null, sendReceiptEmail, seal = secrets.seal, unseal = secrets.unseal, now = () => new Date(), log = logSquareWebhook, receiptPayload = buildReceiptPayload }) {
   const deadline = (attempt) => attempt.reconciliationDeadline || new Date(+(attempt.submittedAt || attempt.createdAt) + RECONCILE_WINDOW_MS);
   async function owned(id, userId) {
     const attempt = await prisma.paymentAttempt.findFirst({ where: { id, userId } });
@@ -78,12 +78,12 @@ function makePaymentIntegrity({ prisma, square, sendReceiptEmail, seal = secrets
     return prisma[model].updateMany({ where: { id: job.id, leaseToken: job.leaseToken },
       data: { ...data, leaseToken: null, leaseUntil: null } });
   }
-  async function failure(model, job, code) {
+  async function failure(model, job, code, retryAfterMs = 0) {
     const tries = job.tries + 1;
     const expires = model === 'paymentAttempt' ? deadline(job) : new Date(+(job.firstSendAt || job.createdAt) + RETRY_WINDOW_MS);
     const review = tries >= 20 || +now() >= +expires;
     const changed = await finish(model, job, { state: review ? 'REVIEW' : model === 'paymentAttempt' ? 'UNKNOWN' : 'RETRYABLE',
-      tries, lastError: code, nextRunAt: new Date(+now() + Math.min(3600, 15 * 2 ** Math.min(tries, 8)) * 1000) });
+      tries, lastError: code, nextRunAt: new Date(+now() + Math.max(retryAfterMs, Math.min(3600, 15 * 2 ** Math.min(tries, 8)) * 1000)) });
     if (!changed.count) return;
     log(review ? 'error' : 'warn', review ? 'Payment work requires manual review' : 'Payment work scheduled for retry', {
       eventId: model === 'squareWebhookEvent' ? job.id : undefined,
@@ -222,6 +222,10 @@ function makePaymentIntegrity({ prisma, square, sendReceiptEmail, seal = secrets
   }
   async function acceptEvent(event) {
     if (!event || !identifier(event.event_id) || typeof event.type !== 'string' || event.type.length > 64) throw new PaymentError('Invalid webhook event.', 400);
+    if (require('./serviceBillingData.cjs').INVOICE_EVENTS.has(event.type)) {
+      if (!billing) throw new PaymentError('Invoice tracking is not configured.', 503);
+      return billing.acceptEvent(event);
+    }
     if (!event.type.startsWith('payment.')) return { ignored: true };
     const paymentId = event.data?.object?.payment?.id;
     if (!identifier(paymentId)) throw new PaymentError('Missing payment identity.', 400);
@@ -239,6 +243,12 @@ function makePaymentIntegrity({ prisma, square, sendReceiptEmail, seal = secrets
     const job = await claim('squareWebhookEvent', id, ['RECEIVED', 'RETRYABLE']);
     if (!job) return;
     try {
+      if (job.squareInvoiceId) {
+        if (!billing) throw new Error('Invoice tracking is not configured');
+        await billing.processEvent(job);
+        await finish('squareWebhookEvent', job, { state: 'PROCESSED', lastError: null });
+        return;
+      }
       // Fetch current authoritative state; webhook arrival time is not a version.
       const response = await square.payments.get({ paymentId: job.squarePaymentId }, networkOptions);
       if (response.payment?.id !== job.squarePaymentId) throw new Error('Square identity mismatch');
@@ -250,7 +260,7 @@ function makePaymentIntegrity({ prisma, square, sendReceiptEmail, seal = secrets
         await tx.squareWebhookEvent.update({ where: { id }, data: { state: 'PROCESSED', leaseToken: null, leaseUntil: null, lastError: null } });
       });
     } catch (error) {
-      await failure('squareWebhookEvent', job, error instanceof secrets.PaymentDataError ? error.code : 'PAYMENT_RECONCILIATION_FAILED');
+      await failure('squareWebhookEvent', job, error instanceof secrets.PaymentDataError ? error.code : 'PAYMENT_RECONCILIATION_FAILED', job.squareInvoiceId && Number.isFinite(error.retryAfterMs) ? error.retryAfterMs : 0);
     }
   }
   async function processReceipt(id) {
@@ -354,7 +364,7 @@ function makePaymentIntegrity({ prisma, square, sendReceiptEmail, seal = secrets
       ['paymentReceipt', ['RECEIVED', 'RETRYABLE', 'PROCESSING'], processReceipt],
     ]) {
       if (shouldStop()) return;
-      const jobs = await prisma[model].findMany({ where: { state: { in: states }, nextRunAt: { lte: now() },
+      const jobs = await prisma[model].findMany({ where: { ...(billing && model === 'squareWebhookEvent' ? { squareInvoiceId: null } : {}), state: { in: states }, nextRunAt: { lte: now() },
         OR: [{ leaseUntil: null }, { leaseUntil: { lt: now() } }] }, orderBy: { nextRunAt: 'asc' }, take: 10 });
       for (const job of jobs) {
         if (shouldStop()) return;
@@ -362,6 +372,14 @@ function makePaymentIntegrity({ prisma, square, sendReceiptEmail, seal = secrets
       }
     }
   }
-  return { createAttempt, latest, owned, submit, cancelReady, status, acceptEvent, processEvent, processAttempt, processReceipt, tick, reviews, recoverReview };
+  async function tickBilling(shouldStop = () => global.__SHUTTING_DOWN__) {
+    if (!billing || shouldStop()) return;
+    const jobs = await prisma.squareWebhookEvent.findMany({ where: { billingScope: billing.scope,
+      state: { in: ['RECEIVED', 'RETRYABLE', 'PROCESSING'] }, nextRunAt: { lte: now() },
+      OR: [{ leaseUntil: null }, { leaseUntil: { lt: now() } }] }, orderBy: [{ nextRunAt: 'asc' }, { id: 'asc' }], take: 10 });
+    for (const job of jobs) { if (shouldStop()) return; await processEvent(job.id); }
+    if (!shouldStop()) await billing.tick(shouldStop);
+  }
+  return { createAttempt, latest, owned, submit, cancelReady, status, acceptEvent, processEvent, processAttempt, processReceipt, tick, tickBilling, reviews, recoverReview };
 }
 module.exports = { makePaymentIntegrity };

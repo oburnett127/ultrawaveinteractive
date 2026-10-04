@@ -2,50 +2,27 @@ import styles from "./PricingComparisonTable.module.css";
 
 const rows = [
   {
-    starter: "Contact form",
-    business: "Advanced forms",
+    label: "Business website development price:",
+    price: "$2000 USD ($1000 up front and $1000 before deployment)",
   },
   {
-    starter: "No scheduling",
-    business: "Basic scheduling",
-  },
-  {
-    starter: "Mobile responsive",
-    business: "Performance optimized",
-  },
-  {
-    starter: "No backend features",
-    business: "Custom functionality",
-  },
-  {
-    starter: "Starting at $1,500 (one time flat fee)",
-    business: "Starting at $3,000 (one time flat fee)",
-  },
+    label: "Web app and mobile app development price:",
+    price: "$5000 USD ($2500 up front and $2500 before deployment)",
+  }
 ];
 
 export default function PricingComparisonTable() {
   return (
     <section className={styles.section}>
-      <h2 className={styles.heading}>Pricing: Starter vs. Custom Business Website Comparison</h2>
-
-      <p className={styles.intro}>
-        A comparison of the pricing and features of a starter website vs. a custom business website
-      </p>
+      <h2 className={styles.heading}>Pricing</h2>
 
       <div className={styles.tableWrapper}>
         <table className={styles.comparisonTable}>
-          <thead>
-            <tr>
-              <th>Starter Website</th>
-              <th>Custom Business Website</th>
-            </tr>
-          </thead>
-
           <tbody>
             {rows.map((row, index) => (
               <tr key={index}>
-                <td>{row.starter}</td>
-                <td>{row.business}</td>
+                <td>{row.label}</td>
+                <td>{row.price}</td>
               </tr>
             ))}
           </tbody>
