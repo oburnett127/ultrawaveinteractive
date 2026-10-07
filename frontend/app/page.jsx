@@ -67,7 +67,7 @@ export default async function Home() {
     },
     "description":
       "Providing customized websites and technology solutions across the United States. Dedicated to quality and client satisfaction.",
-    "telephone": "+14055198318",
+    "telephone": "+14052044583",
     "areaServed": "United States",
     "url": "https://ultrawaveinteractive.com",
     "openingHours": "Su-Sa 10:00-18:00"
@@ -142,7 +142,7 @@ export default async function Home() {
 
               <div className={`${styles.buttonContainer} ${styles.spaceBelow}`}>
                   <Link href="/#contact" className="buttonLink">Free consultation</Link>
-                  <Link href="tel:+14055198318" className="buttonLink">Call Us</Link>
+                  <Link href="tel:+14052044583" className="buttonLink">Call Us</Link>
                   <Link href="/#pricing" className="buttonLink">See pricing</Link>
                   <Link href="/portfolio" className="buttonLink">View Portfolio</Link>
               </div>
@@ -227,7 +227,7 @@ export default async function Home() {
 
         <div className={`${styles.buttonContainer} ${styles.spaceBelow}`}>
           <Link href="/#contact" className="buttonLink">Free consultation</Link>
-          <Link href="tel:+14055198318" className="buttonLink">Call Us</Link>
+          <Link href="tel:+14052044583" className="buttonLink">Call Us</Link>
         </div>
 
         <section className={`${styles.moreInfoSection} ${styles.sect} ${styles.addTopMargin}`}>
@@ -304,7 +304,7 @@ export default async function Home() {
 
         <div className={`${styles.buttonContainer} ${styles.spaceBelow}`}>
           <Link href="/#contact" className="buttonLink">Free consultation</Link>
-          <Link href="tel:+14055198318" className="buttonLink">Call Us</Link>
+          <Link href="tel:+14052044583" className="buttonLink">Call Us</Link>
         </div>
         
         <section className={`${styles.customDevelopmentSection} ${styles.sect}`}>
@@ -357,7 +357,7 @@ export default async function Home() {
 
         <div className={`${styles.buttonContainer} ${styles.spaceBelow}`}>
           <Link href="/#contact" className="buttonLink">Free consultation</Link>
-          <Link href="tel:+14055198318" className="buttonLink">Call Us</Link>
+          <Link href="tel:+14052044583" className="buttonLink">Call Us</Link>
         </div>
       </main>
     </>

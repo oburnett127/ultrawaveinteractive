@@ -10,7 +10,7 @@ export default function StickyCTA() {
         Free Consultation
       </Link>
       
-      <a href="tel:+14055198318" className={styles.callButton}>
+      <a href="tel:+14052044583" className={styles.callButton}>
         Call Us
       </a>
     </div>
