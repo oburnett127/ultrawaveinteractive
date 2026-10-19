@@ -108,7 +108,7 @@ export default function Portfolio() {
         </div>
 
         <div className={styles.buttonContainer}>
-          <Link href="/#contact" className="buttonLink">Request a free consultation</Link>
+          <Link href="/#contact" className="buttonLink">Email us / Request a free consultation</Link>
           <Link href="/#pricing" className="buttonLink">See pricing</Link>
           <Link href="/portfolio" className="buttonLink">View Portfolio</Link>
         </div>

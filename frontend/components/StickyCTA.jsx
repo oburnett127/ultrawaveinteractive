@@ -7,7 +7,7 @@ export default function StickyCTA() {
   return (
     <div className={styles.stickyBar}>
       <Link href="/#contact" className={styles.primaryButton}>
-        Free Consultation
+        Email Us / Free Consultation
       </Link>
       
       <a href="tel:+14052044583" className={styles.callButton}>

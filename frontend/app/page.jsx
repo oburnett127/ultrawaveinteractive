@@ -8,7 +8,6 @@ import PricingComparisonTable from "@/components/PricingComparisonTable.jsx";
 import RecentBlogPosts from "@/components/RecentBlogPosts";
 import styles from '@/styles/home.module.css';
 import styles2 from '@/components/CustomDevelopmentTable.module.css';
-import "@/styles/globals.css";
 
 /* ----------------------------------
    SEO (App Router way)
@@ -36,28 +35,12 @@ export const metadata = {
   },
 };
 
-export default async function Home() {
-  const items = [
-    "Law Firms",
-    "Marketing",
-    "Online Coaching",
-    "Landscaping",
-    "Catering",
-    "Pet Care",
-    "Dental Care",
-    "Gyms",
-    "Fitness Training",
-    "Plumbing",
-    "Cleaning",
-    "HVAC",
-    "Electrical"
-  ];
-
+export default function Home() {
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "ProfessionalService",
     "name": "Ultrawave Interactive Web Design",
-    "image": "/images/revchart.webp",
+    "image": "https://ultrawaveinteractive.com/images/revchart.webp",
     "address": {
       "@type": "PostalAddress",
       "streetAddress": "5620 NW 103rd Street",
@@ -78,17 +61,79 @@ export default async function Home() {
       {/* JSON-LD */}
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
       />
 
       <main id="main-content">
         <section className={styles.heroSection}>
-          <h2>Web design/development and software/mobile app development for businesses all over the United States.</h2>
-          <div className={styles.heroRow}>
+          <h1 className={styles.centeredHeroText}>
+            I build software/mobile apps and replace slow builder platform
+            websites with{" "}
+            <strong>high-performance</strong> custom websites for businesses
+            in the United States.
+          </h1>
+          <div className={`${styles.buttonContainer} ${styles.spaceBelow}`}>
+              <Link href="/#contact" className="buttonLink">Email Us / Free consultation</Link>
+              <Link href="tel:+14052044583" className="buttonLink">Call Us</Link>
+              <Link href="/#pricing" className="buttonLink">See pricing</Link>
+              <Link href="/portfolio" className="buttonLink">View Portfolio</Link>
+          </div>
+          <div id="pricing" className={styles.fullWidthSection}>
+            <PricingComparisonTable />
+          </div>
+          <section className={`${styles2.section} ${styles.fullWidthSection}`}>
+            <h2 className={styles2.heading}>Monthly Maintenance Services: $200 per month</h2>
 
-            {/* LEFT COLUMN */}
-            <div className="heroColumn leftColumn">
+            <div className={styles2.tableWrapper}>
+              <table className={styles2.comparisonTable}>
+                <tbody>
+                  <tr><td>Security Maintenance/Software Dependency Updates</td></tr>
+                  <tr><td>Website/Application Monitoring Including Performance Monitoring</td></tr>
+                  <tr><td>Log Review and Analysis</td></tr>
+                  <tr><td>Small Content Updates</td></tr>
+                  <tr><td>Phone/Email Tech Support for the Website or Web Application</td></tr>
+                  <tr><td>Third Party Software Configuration Maintenance</td></tr>
+                  <tr><td>Automated Backups</td></tr>
+                  <tr><td>SSL Certificate and Domain Monitoring</td></tr>
+                  <tr><td>Hosting Management</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+          <div className={styles.feeNoteText}>
+            All projects will involve at least 2 rounds of revisions.
+          </div>
+          <div id="contact" className={styles.fullWidthSection}>
+            <h2>Contact Us</h2>
+            <p className={styles.contactIntro}>Use this form to email us or request a free consultation.</p>
+            <ContactForm />
+          </div>
 
+          <div className={styles.fullWidthSection}><FAQ /></div>
+
+          <div className={`${styles.heroColumn} ${styles.rightColumn}`}>
+
+            <div className={styles.rightImageContainer}>
+              <Image
+                src="/images/revchart.webp"
+                alt="Revenue chart showing an increase in revenue."
+                width={500}
+                height={250}
+                className={styles.rightImage}
+                sizes="(max-width: 768px) 100vw, 500px"
+              />
+            </div>
+
+            <RecentBlogPosts />
+
+            <div className={styles.businessLinks}>
+              <Link href="/blog">
+                Blog Page
+              </Link>
+            </div>
+          </div>
+
+          <div className={`${styles.heroColumn} ${styles.leftColumn}`}>
               <div className={styles.leftImageContainer}>
                 <Image
                   src="/images/handholdingmenu.webp"
@@ -100,10 +145,7 @@ export default async function Home() {
                 />
               </div>
 
-              <div className={styles.leftColumn}>
-                <h3>Quality Work</h3>
-                <hr />
-                <div className={styles.businessLinks}>
+              <div className={styles.businessLinks}>
                   <p className={styles.listStartText}>Websites/software/mobile apps for...</p>
                   <Link href="/services/lawfirms">
                     Law Firms
@@ -134,99 +176,13 @@ export default async function Home() {
                   </Link>
                   <p className={styles.listStartText}>and more...</p>
                 </div>
-              </div>
             </div>
-
-            {/* CENTER COLUMN */}
-            <div className={`${styles.heroColumn} ${styles.centerColumn}`}>
-
-              <div className={`${styles.buttonContainer} ${styles.spaceBelow}`}>
-                  <Link href="/#contact" className="buttonLink">Free consultation</Link>
-                  <Link href="tel:+14052044583" className="buttonLink">Call Us</Link>
-                  <Link href="/#pricing" className="buttonLink">See pricing</Link>
-                  <Link href="/portfolio" className="buttonLink">View Portfolio</Link>
-              </div>
-              
-              <h3>Timely Service</h3>
-
-              <p className={styles.centeredHeroText}>
-                I build software/mobile apps and replace slow builder platform websites with{" "}
-                <strong>high-performance</strong> custom websites!
-              </p>
-
-              <div className={styles.heroImageContainer}>
-                <Image
-                  src="/images/rocketclock.webp"
-                  alt="Flying rocket clock."
-                  priority
-                  width={1200}
-                  height={600}
-                  className={styles.hero}
-                  sizes="(max-width: 768px) 100vw, 1200px"
-                />
-              </div>
-
-            </div>
-            {/* RIGHT COLUMN */}
-            <div className={`${styles.heroColumn} ${styles.rightColumn}`}>
-
-              <div className={styles.rightImageContainer}>
-                <Image
-                  src="/images/revchart.webp"
-                  alt="Revenue chart showing an increase in revenue."
-                  width={500}
-                  height={250}
-                  className={styles.rightImage}
-                  sizes="(max-width: 768px) 100vw, 500px"
-                />
-
-                <p className={styles.revenueText}>
-                  Increased Revenue
-                </p>
-              </div>
-              <RecentBlogPosts />
-
-              <div className={styles.businessLinks}>
-                <Link href="/blog">
-                  Blog Page
-                </Link>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <div id="pricing" className={styles.spaceBelow}>
-          <PricingComparisonTable />
-        </div>
-
-        <section className={styles2.section}>
-          <h2 className={styles2.heading}>Monthly Maintenance Services</h2>
-
-          <div className={styles2.tableWrapper}>
-            <table className={styles2.comparisonTable}>
-              <tbody>
-                <tr><td>Security Maintenance/Software Dependency Updates</td></tr>
-                <tr><td>Website/Application Monitoring Including Performance Monitoring</td></tr>
-                <tr><td>Log Review and Analysis</td></tr>
-                <tr><td>Small Content Updates</td></tr>
-                <tr><td>Phone/Email Tech Support for the Website or Web Application</td></tr>
-                <tr><td>Third Party Software Configuration Maintenance</td></tr>
-                <tr><td>Automated Backups</td></tr>
-                <tr><td>SSL Certificate and Domain Monitoring</td></tr>
-                <tr><td>Hosting Management</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        <div className={styles.feeNoteText}>
-          All projects will involve at least 2 rounds of revisions.
-        </div>
+          </section>
         
-        <hr />
+        <hr className={styles.divider} />
 
         <div className={`${styles.buttonContainer} ${styles.spaceBelow}`}>
-          <Link href="/#contact" className="buttonLink">Free consultation</Link>
+          <Link href="/#contact" className="buttonLink">Email Us / Free consultation</Link>
           <Link href="tel:+14052044583" className="buttonLink">Call Us</Link>
         </div>
 
@@ -296,14 +252,9 @@ export default async function Home() {
             </div>
           </div>
         </section>
-        <div id="contact" className={styles.addTopMargin}>
-          <h2>Contact Us</h2>
-          <h3 className="centered-text">Use this form to request a free consultation or to contact us.</h3>
-          <ContactForm />
-        </div>
 
         <div className={`${styles.buttonContainer} ${styles.spaceBelow}`}>
-          <Link href="/#contact" className="buttonLink">Free consultation</Link>
+          <Link href="/#contact" className="buttonLink">Email Us / Free consultation</Link>
           <Link href="tel:+14052044583" className="buttonLink">Call Us</Link>
         </div>
         
@@ -311,9 +262,21 @@ export default async function Home() {
           <CustomDevelopmentTable />
         </section>
 
-        <FAQ />
+        <div className={`${styles.heroColumn} ${styles.centerColumn}`}>
+          <div className={styles.heroImageContainer}>
+            <Image
+              src="/images/rocketclock.webp"
+              alt="Flying rocket clock."
+              width={1200}
+              height={600}
+              className={styles.hero}
+              sizes="(max-width: 768px) 100vw, 1200px"
+            />
+          </div>
+          <h2>Fast Loading Pages</h2>
+        </div>
 
-        <div className={styles.businessGrid}>
+        {/* <div className={styles.businessGrid} role="region" aria-label="Examples of industries we serve" tabIndex={0}>
           <BusinessCard
             src="/images/manonphone.webp"
             alt="Lawyer talking on the phone."
@@ -353,10 +316,10 @@ export default async function Home() {
           <BusinessCard src="/images/electricalreadingdevice.webp"
             alt="Technician takes electrical reading using a device."
           />
-        </div>
+        </div> */}
 
         <div className={`${styles.buttonContainer} ${styles.spaceBelow}`}>
-          <Link href="/#contact" className="buttonLink">Free consultation</Link>
+          <Link href="/#contact" className="buttonLink">Email Us / Free consultation</Link>
           <Link href="tel:+14052044583" className="buttonLink">Call Us</Link>
         </div>
       </main>

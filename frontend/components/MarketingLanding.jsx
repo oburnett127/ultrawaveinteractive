@@ -27,7 +27,7 @@ export default function MarketingLanding() {
 
           <div className={styles.buttonContainer}>
             <Link href="/#contact" className="buttonLink">
-              Request a free consultation
+              Email us / Request a free consultation
             </Link>
             <Link href="/#pricing" className="buttonLink">
               See pricing
