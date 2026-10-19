@@ -1,80 +1,308 @@
-.container {
-  display: flex;
-  flex-direction: column;
-}
 
-.contentSection {
-  display: flex;
-  align-items: flex-start;
-  gap: 2.5rem;
-
+.portfolioPage {
   width: 100%;
-}
-
-.leftImageContainer {
-  display: flex;
-  flex: 1;
-  max-width: 700px;
-  flex-direction: column;
-}
-
-.rightImageContainer {
-  width: 100%;
-  max-width: 1500px;
-}
-
-.leftImage {
-  width: 100%;
-  height: auto;
-  display: block;
-  margin-top: 1rem;
-}
-
-.textOnRight {
-  flex: 1;
-}
-
-.unorderedList {
-  padding: 0;
-  margin: 0;
-  list-style: none;
-  align-items: center;
-}
-
-.spaceBelow {
-  margin-bottom: 0.6rem;
-}
-
-.leftAlignedHeading {
-  font-size: 2rem;
-  font-weight: 800;
-  text-align: left;
-  margin-bottom: 0.6rem;
-}
-
-.spaceOnLeft {
-  margin-left: 1rem;
-}
-
-.subheading {
-  font-size: 1.5rem;
-  font-weight: 400;
-  text-align: center;
-  margin-top: 3.5rem;
-}
-
-.ulItem {
-  font-size:  1.125rem;
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: 1.5rem;
+  box-sizing: border-box;
 }
 
 .buttonContainer {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
-  gap: 16px;
+  gap: 1rem;
+  margin-bottom: 2rem;
 }
 
-.textBelow {
+.pageHeader {
+  text-align: center;
+  margin-bottom: 2.5rem;
+}
+
+.pageHeader h1 {
+  font-size: clamp(2rem, 4vw, 2.75rem);
+  line-height: 1.2;
+  margin: 0 0 1rem;
+}
+
+.pageHeader h2 {
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  line-height: 1.3;
+  margin: 0;
+}
+
+.contentSection {
+  display: grid;
+  grid-template-columns: minmax(240px, 1fr) minmax(0, 2fr);
+  column-gap: 2.5rem;
+  row-gap: 2rem;
+  align-items: start;
+  width: 100%;
+}
+
+.projectDetails {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+}
+
+.projectTitle {
+  font-size: clamp(1.6rem, 2.5vw, 2rem);
+  font-weight: 800;
+  line-height: 1.3;
+  margin: 0 0 1rem;
+  overflow-wrap: break-word;
+}
+
+.organizationName {
+  font-size: clamp(1.2rem, 2vw, 1.6rem);
+  font-weight: 600;
+  line-height: 1.5;
+  margin: 0 0 1.5rem;
+}
+
+.featureList {
+  list-style: disc;
+  padding-left: 1.5rem;
+  margin: 0;
+}
+
+.featureItem {
+  font-size: 1.05rem;
+  line-height: 1.65;
+  margin-bottom: 1.25rem;
+}
+
+.featureItem strong {
+  font-weight: 700;
+}
+
+.featureItem p {
+  margin: 0.3rem 0 0;
+}
+
+.mobileScreenshots {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.5rem;
+  min-width: 0;
+}
+
+.desktopScreenshots {
+  grid-column: 2;
+  grid-row: 2;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.5rem;
+  min-width: 0;
+}
+
+.screenshotButton {
   display: flex;
   flex-direction: column;
+  align-items: center;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: zoom-in;
+  font: inherit;
+}
+
+.screenshotButton:focus-visible {
+  outline: 3px solid #76baff;
+  outline-offset: 5px;
+}
+
+.screenshot {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  object-fit: contain;
+  border-radius: 8px;
+}
+
+.mobileScreenshots .screenshot {
+  max-width: 300px;
+}
+
+.enlargeHint {
+  display: block;
+  font-size: 0.8rem;
+  opacity: 0.8;
+  margin-top: 0.5rem;
+}
+
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  background: rgba(0, 0, 0, 0.96);
+  color: #fff;
+}
+
+.lightboxToolbar {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding: 1rem;
+}
+
+.lightboxToolbar button {
+  padding: 0.5rem 1rem;
+  border: 1px solid #777;
+  border-radius: 6px;
+  background: #252525;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.lightboxToolbar button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.lightboxToolbar button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
+.lightboxContent {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 1rem;
+  text-align: center;
+}
+
+.enlargedImage {
+  display: block;
+  max-width: none;
+  height: auto;
+  margin: 0 auto;
+  object-fit: contain;
+}
+
+@media (max-width: 768px) {
+  .portfolioPage {
+    padding: 1rem;
+  }
+
+  .buttonContainer {
+    flex-direction: column;
+    gap: 0.75rem;
+    margin-bottom: 1.75rem;
+  }
+
+  .pageHeader {
+    margin-bottom: 1.75rem;
+  }
+
+  .pageHeader h1 {
+    font-size: 2rem;
+  }
+
+  .pageHeader h2 {
+    font-size: 1.5rem;
+  }
+
+  .contentSection {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+
+  .projectDetails {
+    width: 100%;
+  }
+
+  .projectTitle {
+    font-size: 1.375rem;
+    line-height: 1.35;
+    margin-bottom: 0.85rem;
+  }
+
+  .organizationName {
+    font-size: 1rem;
+    line-height: 1.5;
+    margin-bottom: 1.25rem;
+  }
+
+  .featureList {
+    padding-left: 1.25rem;
+  }
+
+  .featureItem {
+    font-size: 0.95rem;
+    line-height: 1.6;
+    margin-bottom: 1rem;
+  }
+
+  .mobileScreenshots {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+    width: 100%;
+  }
+
+  .mobileScreenshots .screenshot {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .desktopScreenshots {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    width: 100%;
+  }
+
+  .desktopScreenshots .screenshot {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .enlargeHint {
+    font-size: 0.75rem;
+  }
+}
+
+@media (max-width: 420px) {
+  .portfolioPage {
+    padding: 0.875rem;
+  }
+
+  .mobileScreenshots {
+    grid-template-columns: 1fr;
+  }
+
+  .mobileScreenshots .screenshot {
+    max-width: 280px;
+  }
+
+  .projectTitle {
+    font-size: 1.25rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .screenshotButton {
+    transition: opacity 0.2s ease;
+  }
+
+  .screenshotButton:hover {
+    opacity: 0.88;
+  }
 }
