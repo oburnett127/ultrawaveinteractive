@@ -1,308 +1,47 @@
-
-.portfolioPage {
-  width: 100%;
-  max-width: 1600px;
-  margin: 0 auto;
-  padding: 1.5rem;
-  box-sizing: border-box;
-}
-
-.buttonContainer {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: center;
-  gap: 1rem;
-  margin-bottom: 2rem;
-}
-
-.pageHeader {
-  text-align: center;
-  margin-bottom: 2.5rem;
-}
-
-.pageHeader h1 {
-  font-size: clamp(2rem, 4vw, 2.75rem);
-  line-height: 1.2;
-  margin: 0 0 1rem;
-}
-
-.pageHeader h2 {
-  font-size: clamp(1.5rem, 3vw, 2rem);
-  line-height: 1.3;
-  margin: 0;
-}
-
-.contentSection {
-  display: grid;
-  grid-template-columns: minmax(240px, 1fr) minmax(0, 2fr);
-  column-gap: 2.5rem;
-  row-gap: 2rem;
-  align-items: start;
-  width: 100%;
-}
-
-.projectDetails {
-  grid-column: 2;
-  grid-row: 1;
-  min-width: 0;
-}
-
-.projectTitle {
-  font-size: clamp(1.6rem, 2.5vw, 2rem);
-  font-weight: 800;
-  line-height: 1.3;
-  margin: 0 0 1rem;
-  overflow-wrap: break-word;
-}
-
-.organizationName {
-  font-size: clamp(1.2rem, 2vw, 1.6rem);
-  font-weight: 600;
-  line-height: 1.5;
-  margin: 0 0 1.5rem;
-}
-
-.featureList {
-  list-style: disc;
-  padding-left: 1.5rem;
-  margin: 0;
-}
-
-.featureItem {
-  font-size: 1.05rem;
-  line-height: 1.65;
-  margin-bottom: 1.25rem;
-}
-
-.featureItem strong {
-  font-weight: 700;
-}
-
-.featureItem p {
-  margin: 0.3rem 0 0;
-}
-
-.mobileScreenshots {
-  grid-column: 1;
-  grid-row: 1 / span 2;
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 1.5rem;
-  min-width: 0;
-}
-
-.desktopScreenshots {
-  grid-column: 2;
-  grid-row: 2;
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 1.5rem;
-  min-width: 0;
-}
-
-.screenshotButton {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: inherit;
-  cursor: zoom-in;
-  font: inherit;
-}
-
-.screenshotButton:focus-visible {
-  outline: 3px solid #76baff;
-  outline-offset: 5px;
-}
-
-.screenshot {
-  display: block;
-  width: 100%;
-  max-width: 100%;
-  height: auto;
-  object-fit: contain;
-  border-radius: 8px;
-}
-
-.mobileScreenshots .screenshot {
-  max-width: 300px;
-}
-
-.enlargeHint {
-  display: block;
-  font-size: 0.8rem;
-  opacity: 0.8;
-  margin-top: 0.5rem;
-}
-
-.lightbox {
-  position: fixed;
-  inset: 0;
-  z-index: 9999;
-  display: flex;
-  flex-direction: column;
-  background: rgba(0, 0, 0, 0.96);
-  color: #fff;
-}
-
-.lightboxToolbar {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 1rem;
-  padding: 1rem;
-}
-
-.lightboxToolbar button {
-  padding: 0.5rem 1rem;
-  border: 1px solid #777;
-  border-radius: 6px;
-  background: #252525;
-  color: #fff;
-  font: inherit;
-  cursor: pointer;
-}
-
-.lightboxToolbar button:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.lightboxToolbar button:focus-visible {
-  outline: 2px solid #fff;
-  outline-offset: 3px;
-}
-
-.lightboxContent {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  padding: 1rem;
-  text-align: center;
-}
-
-.enlargedImage {
-  display: block;
-  max-width: none;
-  height: auto;
-  margin: 0 auto;
-  object-fit: contain;
-}
-
-@media (max-width: 768px) {
-  .portfolioPage {
-    padding: 1rem;
-  }
-
-  .buttonContainer {
-    flex-direction: column;
-    gap: 0.75rem;
-    margin-bottom: 1.75rem;
-  }
-
-  .pageHeader {
-    margin-bottom: 1.75rem;
-  }
-
-  .pageHeader h1 {
-    font-size: 2rem;
-  }
-
-  .pageHeader h2 {
-    font-size: 1.5rem;
-  }
-
-  .contentSection {
-    display: flex;
-    flex-direction: column;
-    gap: 1.5rem;
-  }
-
-  .projectDetails {
-    width: 100%;
-  }
-
-  .projectTitle {
-    font-size: 1.375rem;
-    line-height: 1.35;
-    margin-bottom: 0.85rem;
-  }
-
-  .organizationName {
-    font-size: 1rem;
-    line-height: 1.5;
-    margin-bottom: 1.25rem;
-  }
-
-  .featureList {
-    padding-left: 1.25rem;
-  }
-
-  .featureItem {
-    font-size: 0.95rem;
-    line-height: 1.6;
-    margin-bottom: 1rem;
-  }
-
-  .mobileScreenshots {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1rem;
-    width: 100%;
-  }
-
-  .mobileScreenshots .screenshot {
-    width: 100%;
-    max-width: 100%;
-  }
-
-  .desktopScreenshots {
-    display: flex;
-    flex-direction: column;
-    gap: 1.5rem;
-    width: 100%;
-  }
-
-  .desktopScreenshots .screenshot {
-    width: 100%;
-    max-width: 100%;
-  }
-
-  .enlargeHint {
-    font-size: 0.75rem;
-  }
-}
-
-@media (max-width: 420px) {
-  .portfolioPage {
-    padding: 0.875rem;
-  }
-
-  .mobileScreenshots {
-    grid-template-columns: 1fr;
-  }
-
-  .mobileScreenshots .screenshot {
-    max-width: 280px;
-  }
-
-  .projectTitle {
-    font-size: 1.25rem;
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .screenshotButton {
-    transition: opacity 0.2s ease;
-  }
-
-  .screenshotButton:hover {
-    opacity: 0.88;
-  }
+.portfolioPage { width: 100%; max-width: 1440px; margin: 0 auto; padding: clamp(1rem, 3vw, 2.5rem); overflow-wrap: anywhere; }
+.portfolioPage p { margin: .6rem 0; font-size: 1rem; line-height: 1.7; }
+.portfolioPage h1 { font-size: clamp(1.8rem, 4vw, 2.6rem); line-height: 1.2; }
+.portfolioPage h2 { font-size: clamp(1.4rem, 3vw, 1.9rem); text-align: left; }
+.buttonContainer { display: flex; flex-wrap: wrap; justify-content: center; gap: 1rem; margin-bottom: 2.5rem; }
+.pageHeader { text-align: center; margin-bottom: 3rem; }
+.section { margin: 3rem 0; }
+.section + .section { border-top: 1px solid #ffffff40; padding-top: 2.5rem; }
+.sectionIntro { max-width: 76ch; padding-bottom: 1.25rem; }
+.projectGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; }
+.card { min-width: 0; border: 1px solid #ffffff38; border-radius: 14px; background: #200638; overflow: hidden; }
+.cardImageLink { display: flex; align-items: center; width: 100%; aspect-ratio: 8 / 5; padding: .5rem; background: #130b22; }
+.cardImage { display: block; width: 100%; height: 100%; object-fit: contain; }
+.cardBody { padding: 1.25rem; }
+.cardBody h3 { font-size: 1.2rem; text-align: left; margin: .75rem 0; }
+.label { display: inline-block; color: #c9e8ff; font-size: .75rem; font-weight: 650; letter-spacing: .035em; }
+.portfolioPage .industry { color: #dfc8ee; font-size: .9rem; }
+.backLink { display: inline-block; margin-bottom: 1.75rem; text-decoration: underline; text-underline-offset: .25em; }
+.detailHeader { max-width: 850px; margin: 0 0 2rem; }
+.detailHeader h1 { text-align: left; margin: .75rem 0; }
+.portfolioPage .note { font-size: .85rem; color: #e1d1ed; }
+.gallery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2rem 1.5rem; margin-bottom: 3rem; align-items: start; }
+.gallery figure { margin: 0; min-width: 0; }
+.heroFigure { grid-column: 1 / -1; }
+.mobileFigure { width: min(100%, 320px); justify-self: center; }
+.screenshotButton { display: block; width: 100%; padding: 0; background: #170d23; border: 1px solid #ffffff40; border-radius: 10px; overflow: hidden; cursor: zoom-in; transition: none; }
+.screenshotButton:hover, .screenshotButton:active { transform: none; background: #170d23; border-color: #c9e8ff; }
+.screenshot { display: block; width: 100%; height: auto; }
+.gallery figcaption { margin-top: .6rem; font-size: .78rem; color: #e1d1ed; }
+.gallery figcaption span { white-space: nowrap; }
+.features { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; padding-left: 1.25rem; }
+.portfolioPage a:focus-visible, .screenshotButton:focus-visible, .closeButton:focus-visible { outline: 3px solid #8bd5ff; outline-offset: 4px; }
+.viewer { position: fixed; inset: 0; width: 100%; max-width: 100%; height: 100%; max-height: 100%; margin: 0; padding: 1rem; border: 0; background: transparent; color: white; }
+.viewer[open] { display: flex; align-items: center; justify-content: center; }
+.viewer::backdrop { background: #080410f5; }
+.viewerContent { display: flex; flex-direction: column; align-items: center; gap: .75rem; max-width: 100%; max-height: 100%; }
+.closeButton { align-self: flex-end; flex-shrink: 0; font: inherit; border: 1px solid #ffffff80; background: #28183b; transition: none; }
+.closeButton:hover, .closeButton:active { transform: none; background: #43265e; }
+.enlargedImage { display: block; width: auto; height: auto; max-width: 100%; max-height: calc(100dvh - 10rem); min-height: 0; object-fit: contain; }
+.viewerContent p { margin: 0; max-width: 75ch; font-size: .8rem; line-height: 1.4; text-align: center; }
+@media (max-width: 1100px) { .projectGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  .projectGrid, .gallery, .features { grid-template-columns: minmax(0, 1fr); }
+  .buttonContainer { align-items: stretch; flex-direction: column; }
+  .gallery { gap: 1.5rem; }
+  .section { margin: 2rem 0; }
 }

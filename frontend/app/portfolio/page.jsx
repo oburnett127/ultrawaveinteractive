@@ -23,10 +23,6 @@ export const metadata = {
   },
 };
 
-export default async function PortfolioPage() {
-  return (
-      <main id="main-content">
-        <Portfolio />
-      </main>
-  );
+export default function PortfolioPage() {
+  return <Portfolio />;
 }
