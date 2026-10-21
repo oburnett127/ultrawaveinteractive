@@ -49,7 +49,7 @@
     "rate-limiter-flexible": "^11.2.0",
     "redis": "^6.0.0",
     "resend": "^6.12.2",
-    "sanitize-html": "^2.17.4",
+    "sanitize-html": "^2.18.0",
     "sitemap": "^9.0.1",
     "square": "^44.1.0",
     "validator": "^13.15.35",
