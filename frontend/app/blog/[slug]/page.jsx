@@ -154,13 +154,28 @@ export default async function BlogPostPage({ params }) {
 
   const { slug } = await params;
 
-  const { ok, status, data: post } = await fetchJson(
-    `${BACKEND_INTERNAL_URL}/api/blog/${encodeURIComponent(slug)}`
+ const result = await fetchJson(
+  `${BACKEND_INTERNAL_URL}/api/blog/${encodeURIComponent(slug)}`
   );
 
-  if (!ok) {
-    if (status === 404) notFound();
+  if (!result.ok) {
+    if (result.status === 404) {
+      notFound();
+    }
+
+    console.error("Blog post fetch failed", {
+      slug,
+      status: result.status,
+      error: result.error?.message ?? null,
+    });
+
     throw new Error("Failed to load blog post");
+  }
+
+  const post = result.data;
+
+  if (!post) {
+    notFound();
   }
 
   if (!post) notFound();

@@ -68,19 +68,21 @@ export default function BlogAdminControls({ postId }) {
 
   return (
     <div className="blog-admin-controls">
-      <Link
-        href={`/admin/blog/edit/${encodedPostId}`}
-        className="buttonLink"
-      >
-        Edit Post
-      </Link>
+      ( isAdmin && 
+        <Link
+          href={`/admin/blog/edit/${encodedPostId}`}
+          className="buttonLink"
+        >
+          Edit Post
+        </Link>
 
-      <Link
-        href={`/admin/blog/delete/${encodedPostId}`}
-        className="buttonLink"
-      >
-        Delete Post
-      </Link>
+        <Link
+          href={`/admin/blog/delete/${encodedPostId}`}
+          className="buttonLink"
+        >
+          Delete Post
+        </Link>
+      )
     </div>
   );
 }
