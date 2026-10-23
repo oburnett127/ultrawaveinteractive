@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { serializeJsonLd } from "@/lib/serializeJsonLd.cjs";
 import { validateFrontendConfig } from "@/lib/productionConfig.cjs";
+import BlogAdminControls from "@/components/BlogAdminControls";
 import "./blogPost.css";
 
 // ---------------------------------------------
@@ -203,23 +204,14 @@ export default async function BlogPostPage({ params }) {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
+        dangerouslySetInnerHTML={{
+          __html: serializeJsonLd(jsonLd),
+        }}
       />
 
       <main id="main-content">
-        <Link
-          href={`/admin/blog/edit/${post.id}`}
-          className="buttonLink"
-        >
-          Edit Post
-        </Link>
+        <BlogAdminControls postId={post.id} />
 
-        <Link
-          href={`/admin/blog/delete/${post.id}`}
-          className="buttonLink"
-        >
-          Delete Post
-        </Link>
         <article className="blog-post-container">
           <h1 className="blog-title">{post.title}</h1>
 
@@ -232,13 +224,17 @@ export default async function BlogPostPage({ params }) {
 
           <div
             className="blog-content"
-            dangerouslySetInnerHTML={{ __html: post.content }}
+            dangerouslySetInnerHTML={{
+              __html: post.content,
+            }}
           />
         </article>
 
         <p>
-        <Link href="/blog">Back to main blog page</Link>
-      </p>
+          <Link href="/blog">
+            Back to main blog page
+          </Link>
+        </p>
       </main>
     </>
   );

@@ -80,25 +80,35 @@
 }
 
 .answerWrapper {
-  max-height: 0;
-  overflow: hidden;
-  transition:
-    max-height 0.3s ease,
-    padding 0.3s ease;
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.3s ease;
 }
 
 .open {
-  max-height: 300px;
+  grid-template-rows: 1fr;
 }
 
 .answer {
-  padding: 0 24px 24px 24px;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0 24px;
+  margin: 0;
   line-height: 1.7;
   font-size: 18px;
   color: white;
+  transition: padding 0.3s ease;
+}
+
+.open .answer {
+  padding-bottom: 24px;
 }
 
 @media (max-width: 768px) {
+  .faqSection {
+    padding: 60px 16px;
+  }
+
   .heading {
     font-size: 32px;
     color: white;
@@ -111,6 +121,9 @@
 
   .answer {
     font-size: 16px;
-    color: white;
+    line-height: 1.7;
+    padding-left: 20px;
+    padding-right: 20px;
+    overflow-wrap: anywhere;
   }
 }
