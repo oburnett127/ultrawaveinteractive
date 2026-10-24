@@ -66,9 +66,10 @@ export default function BlogAdminControls({ postId }) {
 
   const encodedPostId = encodeURIComponent(String(postId));
 
-  return (
-    <div className="blog-admin-controls">
-      ( isAdmin && 
+ return (
+  <div className="blog-admin-controls">
+    {isAdmin && (
+      <>
         <Link
           href={`/admin/blog/edit/${encodedPostId}`}
           className="buttonLink"
@@ -82,7 +83,8 @@ export default function BlogAdminControls({ postId }) {
         >
           Delete Post
         </Link>
-      )
-    </div>
-  );
+      </>
+    )}
+  </div>
+);
 }
