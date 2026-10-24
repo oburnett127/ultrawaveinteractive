@@ -22,7 +22,7 @@ export default function BlogAdminControls({ postId }) {
               return;
             }
 
-            setIsAdmin(user?.role === "ADMIN");
+            setIsAdmin(user?.isAdmin === "ADMIN");
           },
           () => {
             if (!active || sequence !== requestSequence) {
