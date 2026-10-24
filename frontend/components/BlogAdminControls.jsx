@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { currentUser } from "@/lib/accountApi.cjs";
+import "./BlogAdminControls.css";
 
 export default function BlogAdminControls({ postId }) {
   const [isAdmin, setIsAdmin] = useState(false);
@@ -22,7 +23,8 @@ export default function BlogAdminControls({ postId }) {
               return;
             }
 
-            setIsAdmin(user?.isAdmin === "ADMIN");
+            // /api/auth/me only returns identities for active, valid sessions.
+            setIsAdmin(user?.isAdmin === true);
           },
           () => {
             if (!active || sequence !== requestSequence) {

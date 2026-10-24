@@ -219,3 +219,81 @@ test('reCAPTCHA ready failure and execution rejection recover without caching to
   assert.equal(await client.execute('key','login'),'token-2');
   assert.equal(await client.execute('key','login'),'token-3');
 });
+
+for (const identity of ['admin', 'ordinary', 'anonymous', 'inactive', 'failure', 'string-role']) {
+  test(`blog controls respect canonical authentication: ${identity}`, async t => {
+    let requests = 0;
+    const h = await mount(t, 'BlogAdminControls', {props:{postId:'post /?#'}, fetchImpl:async (url, options) => {
+      requests++;
+      assert.equal(url, '/api/auth/me');
+      assert.equal(options.credentials, 'include');
+      assert.equal(options.cache, 'no-store');
+      if (identity === 'failure') throw Error('Unavailable');
+      // Inactive accounts receive 401 from the canonical endpoint, not a user.
+      if (['anonymous', 'inactive'].includes(identity)) return response({authenticated:false}, 401);
+      return response({authenticated:true,user:{id:1,isAdmin:identity === 'string-role' ? 'ADMIN' : identity === 'admin'}});
+    }});
+    const links = [...h.container.querySelectorAll('a')];
+    assert.equal(requests, 1);
+    assert.deepEqual(links.map(a => a.textContent.trim()), identity === 'admin' ? ['Edit Post', 'Delete Post'] : []);
+    if (identity === 'admin') assert.deepEqual(links.map(a => a.getAttribute('href')), ['/admin/blog/edit/post%20%2F%3F%23', '/admin/blog/delete/post%20%2F%3F%23']);
+  });
+}
+
+test('blog controls follow login/logout, hide during lookup and ignore stale responses', async t => {
+  let result = response({authenticated:false}, 401), requests = 0;
+  const h = await mount(t, 'BlogAdminControls', {props:{postId:'post-id'}, fetchImpl:async () => {requests++;return result;}});
+  const changed = async () => act(async () => window.dispatchEvent(new window.Event('auth-changed')));
+  assert.equal(h.container.textContent, '');
+  result = response({authenticated:true,user:{isAdmin:true}});
+  await changed();
+  assert.equal(h.container.querySelectorAll('a').length, 2);
+  const stale = gate(); result = stale.promise;
+  await changed();
+  assert.equal(h.container.textContent, '');
+  result = response({authenticated:false}, 401);
+  await changed();
+  await act(async () => stale.resolve(response({authenticated:true,user:{isAdmin:true}})));
+  assert.equal(h.container.textContent, '');
+  result = response({authenticated:true,user:{isAdmin:true}});
+  await changed();
+  assert.equal(h.container.querySelectorAll('a').length, 2);
+  result = response({}, 503);
+  await changed();
+  assert.equal(h.container.textContent, '');
+  assert.equal(requests, 6);
+});
+
+test('blog controls require a post ID', async t => {
+  const h = await mount(t, 'BlogAdminControls', {fetchImpl:async () => response({authenticated:true,user:{isAdmin:true}})});
+  assert.equal(h.container.textContent, '');
+});
+
+test('blog page still renders post content and passes its database ID to controls', async () => {
+  const source = fs.readFileSync(path.join(frontend, 'app/blog/[slug]/page.jsx'), 'utf8');
+  const compiled = await swc.transform(source, {filename:'page.jsx',jsc:{parser:{syntax:'ecmascript',jsx:true},transform:{react:{runtime:'automatic'}}},module:{type:'commonjs'}});
+  const module = {exports:{}};
+  const Controls = () => null;
+  const post = {id:'database-id',slug:'sample',title:'Sample article',content:'<p>Article body</p>',createdAt:'2026-01-01T00:00:00Z'};
+  vm.runInNewContext(compiled.code, {module,exports:module.exports,require:name => {
+    if (name.endsWith('.css')) return {};
+    if (name === '@/components/BlogAdminControls') return {__esModule:true,default:Controls};
+    if (name === '@/lib/productionConfig.cjs') return {validateFrontendConfig:() => ({backendOrigin:'https://backend.test',siteOrigin:'https://example.test'})};
+    if (name === 'next/navigation') return {notFound:() => {throw Error('not found');}};
+    if (name === 'next/link') return {__esModule:true,default:'a'};
+    if (name.startsWith('@/')) return require(path.join(frontend,name.slice(2)));
+    return require(name);
+  },fetch:async () => response(post),process:{env:{}},AbortController,setTimeout,clearTimeout,URL,console});
+  const tree = await module.exports.default({params:Promise.resolve({slug:'sample'})});
+  let control;
+  function visit(node) {
+    if (!node || typeof node !== 'object') return;
+    if (node.type === Controls) control = node;
+    React.Children.forEach(node.props?.children, visit);
+  }
+  visit(tree);
+  assert.equal(control.props.postId, post.id);
+  const html = require('react-dom/server').renderToStaticMarkup(tree);
+  assert.match(html, /Sample article/);
+  assert.match(html, /<p>Article body<\/p>/);
+});
