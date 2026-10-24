@@ -52,6 +52,8 @@ function makeRecaptchaClient({
         cleanup();
 
         if (error) {
+          // A failed script cannot fire another load event on retry.
+          script?.remove();
           reject(error);
         } else {
           resolve(win.grecaptcha);

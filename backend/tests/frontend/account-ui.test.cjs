@@ -174,6 +174,48 @@ for(const mode of ['script-error','load-timeout','ready-timeout','execute-timeou
   const pending=mode==='execute-timeout'?client.execute('key','otp'):client.ensure('key');
   const rejected=assert.rejects(pending,/failed to load|timed out/);
   if(mode==='script-error')doc.scripts[0].dispatchEvent(new window.Event('error'));
-  else {await Promise.resolve();t.mock.timers.tick(100);}
+  else {for(let i=0;i<5;i++)await Promise.resolve();t.mock.timers.tick(100);}
   await rejected;
+});
+
+test('failed reCAPTCHA script is replaced and retry succeeds', async () => {
+  const doc=document.implementation.createHTMLDocument(),win={};
+  const client=makeRecaptchaClient({getWindow:()=>win,getDocument:()=>doc});
+  const first=client.ensure('key'), failed=doc.scripts[0];
+  failed.dispatchEvent(new window.Event('error'));
+  await assert.rejects(first,/failed to load/);
+  const retry=client.ensure('key');
+  assert.equal(doc.scripts.length,1); assert.notEqual(doc.scripts[0],failed);
+  win.grecaptcha={ready:fn=>fn(),execute:async()=> 'fresh-token'};
+  doc.scripts[0].dispatchEvent(new window.Event('load'));
+  await retry; assert.equal(await client.execute('key','login'),'fresh-token');
+});
+test('already-loaded reCAPTCHA works without another script load event', async () => {
+  const doc=document.implementation.createHTMLDocument();
+  const script=doc.createElement('script');script.src='https://www.google.com/recaptcha/api.js?render=key';doc.head.appendChild(script);
+  const win={grecaptcha:{ready:fn=>fn(),execute:async()=> 'fresh-token'}};
+  const client=makeRecaptchaClient({getWindow:()=>win,getDocument:()=>doc});
+  assert.equal(await client.execute('key','login'),'fresh-token');assert.equal(doc.scripts.length,1);
+});
+test('same-tick login submissions execute once; transient failure permits fresh retry', async t => {
+  const pending=gate();let executions=0,requests=0;
+  const h=await mount(t,'SignInForm',{recaptcha:{executeRecaptcha:()=>{executions++;return executions===1?pending.promise:Promise.resolve('fresh');}},fetchImpl:async()=>{requests++;return response({ok:true,requiresOtp:true});}});
+  await input(h.container.querySelector('#email'),'user@example.test');
+  await input(h.container.querySelector('input[type="password"]'),'synthetic-password1!');
+  await act(async()=>{
+    const form=h.container.querySelector('form');
+    for(let i=0;i<2;i++)form.dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true}));
+  });
+  assert.equal(executions,1);assert.equal(requests,0);
+  await act(async()=>pending.resolve(Promise.reject(new Error('Verification unavailable'))));
+  await submit(h.container);assert.equal(executions,2);assert.equal(requests,1);assert.deepEqual(h.calls,['/verifyotp']);
+});
+test('reCAPTCHA ready failure and execution rejection recover without caching tokens', async () => {
+  const doc=document.implementation.createHTMLDocument();let broken=true,calls=0;
+  const win={grecaptcha:{ready:fn=>{if(broken)throw Error('initialization');fn();},execute:async()=>{calls++;if(calls===1)throw Error('execution');return `token-${calls}`;}}};
+  const client=makeRecaptchaClient({getWindow:()=>win,getDocument:()=>doc});
+  await assert.rejects(client.ensure('key'),/failed to load/);broken=false;
+  await assert.rejects(client.execute('key','login'),/Verification failed/);
+  assert.equal(await client.execute('key','login'),'token-2');
+  assert.equal(await client.execute('key','login'),'token-3');
 });

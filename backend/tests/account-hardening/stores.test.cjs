@@ -45,15 +45,15 @@ else test('M11 real MySQL transitions, HTTP enumeration and Redis abuse boundari
     const locked = await row(u);
     await completeAttempt(db, u, false);
     const after = await row(u); assert.equal(after.failedLoginAttempts, 6); assert.deepEqual(after.lockoutUntil, locked.lockoutUntil);
-    assert.ok(await completeAttempt(db, u, true)); assert.equal((await row(u)).failedLoginAttempts, 0); assert.equal((await row(u)).lockoutUntil, null);
+    assert.equal(await completeAttempt(db, u, true), null); assert.equal((await row(u)).failedLoginAttempts, 6); assert.deepEqual((await row(u)).lockoutUntil, locked.lockoutUntil);
   });
-  await t.test('20 simultaneous failures count exactly; wrong attempts fail and correct password clears state', async () => {
+  await t.test('20 simultaneous failures count exactly; active lockout rejects correct password', async () => {
     const u = await fresh();
     const results = await Promise.all(Array.from({ length: 20 }, () => completeAttempt(db, u, false)));
     assert.ok(results.every(r => r === null)); const state = await row(u);
     assert.equal(state.failedLoginAttempts, 20); assert.ok(state.lockoutUntil > new Date());
-    assert.ok(await authenticatePassword(db, u.email, 'synthetic-password1!'));
-    assert.equal((await row(u)).failedLoginAttempts, 0);
+    assert.equal(await authenticatePassword(db, u.email, 'synthetic-password1!'), null);
+    assert.equal((await row(u)).failedLoginAttempts, 20);
   });
   await t.test('expired lock starts a new failure cycle; valid login resets expired/below-threshold state', async () => {
     const u = await fresh({ failedLoginAttempts: 7, lockoutUntil: new Date(0) });
@@ -73,7 +73,7 @@ else test('M11 real MySQL transitions, HTTP enumeration and Redis abuse boundari
     assert.equal(Boolean(results[firstMatches ? 0 : 1]), successAllowed);
     assert.equal((await row(u)).failedLoginAttempts, expectedCount);
   }
-  await t.test('threshold failure first: racing correct current password resets failure state', () => orderedRace(false, 4, 0, true));
+  await t.test('threshold failure first: racing correct password respects lockout', () => orderedRace(false, 4, 5, false));
   await t.test('success first: following failure starts at one, without lost update', () => orderedRace(true, 4, 1, true));
   await t.test('failure below threshold first: current legitimate success resets it', () => orderedRace(false, 2, 0, true));
   for (const matches of [true, false]) await t.test(`password replacement while comparison in flight discards stale ${matches ? 'success' : 'failure'}`, async () => {
@@ -182,7 +182,7 @@ else test('M11 real MySQL transitions, HTTP enumeration and Redis abuse boundari
   const pendingCookie = r => r.cookies.find(c => c.startsWith('registration_session=')).split(';')[0];
   const publicRegistration = r => ({ ...r, cookies: r.cookies.map(c => c.replace(/registration_session=[a-f0-9]{64}/, 'registration_session=<opaque>').replace(/Expires=[^;]+/i, 'Expires=<expiry>')) });
   const verifyRegistration = (emailText, issued, code) => post('/api/register/verify', { emailText, code, recaptchaToken: 'synthetic' }, ip(), { Cookie: pendingCookie(issued) });
-  await t.test('attacker threshold cannot veto correct password once distributed capacity is available', async () => {
+  await t.test('account lockout remains enforced after distributed capacity returns', async () => {
     const u = await fresh();
     for (let i = 0; i < 5; i++) assert.equal((await login(u.email)).status, 401);
     assert.ok((await row(u)).lockoutUntil > new Date());
@@ -191,9 +191,8 @@ else test('M11 real MySQL transitions, HTTP enumeration and Redis abuse boundari
     const bucket = 'rl:v2:login:account:' + createHash('sha256').update(u.email).digest('hex');
     await redis.pExpire(bucket, -1);
     const result = await login(u.email, 'synthetic-password1!');
-    assert.equal(result.status, 200); assert.equal(result.body.requiresOtp, true);
-    assert.equal(result.cookies.length, 1); assert.match(result.cookies[0], /^otp_session=/);
-    assert.equal((await row(u)).failedLoginAttempts, 0); assert.equal((await row(u)).lockoutUntil, null);
+    assert.equal(result.status, 401); assert.equal(result.cookies.length, 0);
+    assert.equal((await row(u)).failedLoginAttempts, 5); assert.ok((await row(u)).lockoutUntil > new Date());
   });
   await t.test('register then login before mailbox proof is identical for unused/existing email', async () => {
     const u = await fresh({ name: 'Original' }), before = await row(u), unused = address();

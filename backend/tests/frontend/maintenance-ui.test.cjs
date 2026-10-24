@@ -17,11 +17,22 @@ const response = (data, status = 200) => ({ ok: status < 400, status, json: asyn
 const env = { NODE_ENV: 'production', BACKEND_INTERNAL_URL: 'http://backend.test:8080', NEXT_PUBLIC_SITE_URL: 'https://www.example.test/', NEXT_PUBLIC_RECAPTCHA_SITE_KEY: 'synthetic', NEXT_PUBLIC_SQUARE_APPLICATION_ID: 'synthetic', NEXT_PUBLIC_SQUARE_LOCATION_ID: 'synthetic' };
 async function load(file, { fetchImpl, router, overrides = {}, config = env } = {}) {
   const compiled = await swc.transform(fs.readFileSync(path.join(frontend, file), 'utf8'), { filename: file, jsc: { parser: { syntax: 'ecmascript', jsx: true }, transform: { react: { runtime: 'automatic' } } }, module: { type: 'commonjs' } });
+  // Node's CommonJS resolver neither discovers nor compiles extensionless JSX.
+  // Load real component dependencies through the same SWC/VM environment.
+  const components = new Map();
+  for (const [, name] of compiled.code.matchAll(/require\(["'](@\/[^"']+)["']\)/g)) {
+    const relative = name.slice(2);
+    const jsx = relative.endsWith('.jsx') ? relative : `${relative}.jsx`;
+    if (fs.existsSync(path.join(frontend, jsx))) {
+      components.set(name, await load(jsx, { fetchImpl, router, overrides, config }));
+    }
+  }
   const module = { exports: {} };
   vm.runInNewContext(compiled.code, { module, exports: module.exports, require: name => {
     if (name === 'next/navigation') return { useRouter: () => router, notFound() { throw Error('NEXT_NOT_FOUND'); } };
     if (name === 'next/link') return { __esModule: true, default: ({ children, ...props }) => React.createElement('a', props, children) };
     if (name.endsWith('.css')) return {};
+    if (components.has(name)) return components.get(name);
     if (name.startsWith('@/')) return require(path.join(frontend, name.slice(2)));
     return require(name);
   }, fetch: fetchImpl, process: { env: config }, URL, AbortController, AbortSignal, setTimeout, clearTimeout,

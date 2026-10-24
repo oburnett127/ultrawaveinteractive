@@ -13,7 +13,7 @@ function stalled(_url, options) {
 test('reCAPTCHA network stall aborts and returns a bounded safe denial', async () => {
   const keepAlive=setTimeout(()=>{},1000);
   try { const verify=makeVerifier({env:{RECAPTCHA_SECRET_KEY:'synthetic'},timeoutMs:10,fetchImpl:stalled});
-    assert.deepEqual(await verify('synthetic','login'),{success:false,error:'verification-failed'});
+    assert.deepEqual(await verify('synthetic','login'),{success:false,error:'verification-unavailable'});
   } finally {clearTimeout(keepAlive);}
 });
 test('real Resend SDK forwards abort and immutable idempotency at its network boundary without retries', async t => {

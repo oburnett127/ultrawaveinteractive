@@ -25,8 +25,11 @@ async function completeAttempt(prisma, checked, passwordMatches) {
       } });
       return null;
     }
-    // Attacker-generated failure state cannot veto a correct current password.
-    // Distributed request throttles have already applied before this transition.
+    // Request throttles and the account lockout are independent controls.
+    if (windowActive) {
+      require('./logger.cjs').info('Authentication rejected', { category: 'account_locked', operation: 'login_password' });
+      return null;
+    }
     await tx.user.update({ where: { id: current.id }, data: { failedLoginAttempts: 0, lockoutUntil: null } });
     return current;
   }, { maxWait: 3000, timeout: 5000 });

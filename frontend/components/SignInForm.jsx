@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { executeRecaptcha } from "@/lib/recaptcha.cjs";
 import styles from './SignInForm.module.css';
@@ -16,12 +16,12 @@ export default function SignInForm() {
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
-  //const backendUrl = "/api";
+  const inFlight = useRef(false);
 
   async function handleSubmit(e) {
     e.preventDefault();
 
-    if (loading) return;
+    if (inFlight.current) return;
 
     setErr("");
 
@@ -30,6 +30,7 @@ export default function SignInForm() {
       return;
     }
 
+    inFlight.current = true;
     setLoading(true);
 
     try {
@@ -67,6 +68,7 @@ export default function SignInForm() {
     } catch (error) {
       setErr(error.message || "Login failed. Please try again.");
     } finally {
+      inFlight.current = false;
       setLoading(false);
     }
   }

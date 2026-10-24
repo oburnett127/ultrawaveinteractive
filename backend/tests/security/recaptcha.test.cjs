@@ -24,7 +24,7 @@ for (const mode of ['network','JSON','HTTP']) test(`reCAPTCHA ${mode} failure is
   if(mode==='network')throw new Error('private-provider-secret');
   return {ok:mode!=='HTTP',json:async()=>{throw new Error('private-provider-secret');}};
  }})('synthetic','login');
- assert.deepEqual(result,{success:false,error:'verification-failed'});
+ assert.deepEqual(result,{success:false,error:'verification-unavailable'});
 });
 test('reCAPTCHA timeout aborts request',async()=> {
  let aborted=false;
@@ -45,4 +45,9 @@ test('development localhost acceptance is explicit, never a bypass',async()=> {
  const fetchImpl=async()=>({ok:true,json:async()=>({...good,hostname:'localhost'})});
  assert.equal((await makeVerifier({env:{...env,NODE_ENV:'development'},fetchImpl})('x','login')).success,false);
  assert.equal((await makeVerifier({env:{...env,NODE_ENV:'development',RECAPTCHA_ALLOWED_HOSTNAMES:'localhost'},fetchImpl})('x','login')).success,true);
+});
+
+for (const code of ['timeout-or-duplicate', 'invalid-input-response', 'invalid-input-secret', 'internal-error']) test(`provider error ${code} is classified`, async () => {
+ const result = await makeVerifier({env,fetchImpl:async()=>({ok:true,json:async()=>({success:false,'error-codes':[code]})})})('synthetic','login');
+ assert.equal(result.error, ['invalid-input-secret','internal-error'].includes(code) ? 'verification-unavailable' : 'verification-failed');
 });

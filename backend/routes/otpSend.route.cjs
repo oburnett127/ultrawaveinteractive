@@ -7,7 +7,10 @@ const { uuid, SecurityError, securityHandler } = require('../lib/securityInput.c
 const router = express.Router();
 router.post('/', securityHandler(async (req,res) => {
   const sid = uuid(req.cookies?.otp_session), nonce = uuid(req.body?.nonce);
-  if (!(await verifyRecaptchaToken(req.body?.recaptchaToken,'otp')).success) throw new SecurityError('Failed reCAPTCHA verification.');
+  req.authOperation = 'otp_recaptcha';
+  const verification = await verifyRecaptchaToken(req.body?.recaptchaToken,'otp');
+  if (!verification.success) throw new SecurityError(verification.error === 'verification-unavailable' ? 'Authentication service temporarily unavailable.' : 'Failed reCAPTCHA verification.', verification.error === 'verification-unavailable' ? 503 : 400);
+  req.authOperation = 'otp_send';
   const {session,code} = await prepareSend(await getRedis(),sid,nonce,req);
   // Cooldown and code are committed first; delivery uncertainty never restores
   // a consumed nonce or allows concurrent sends through the same cooldown.

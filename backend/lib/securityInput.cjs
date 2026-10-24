@@ -24,7 +24,7 @@ function securityHandler(fn) {
         if (error.retryAfter) res.setHeader('Retry-After', String(error.retryAfter));
         return res.status(error.status).json({ ok: false, error: error.message });
       }
-      require('./logger.cjs').error('Security operation unavailable');
+      require('./logger.cjs').error('Security operation unavailable', { category: 'authentication_unavailable', operation: req.authOperation || 'security_operation' });
       return res.status(503).json({ ok: false, error: 'Authentication service temporarily unavailable.' });
     }
   };

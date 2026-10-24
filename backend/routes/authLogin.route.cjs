@@ -13,6 +13,7 @@ const { requirePassword } = require('../lib/passwordPolicy.cjs');
 const router = express.Router();
 
 router.post("/", securityHandler(async (req, res) => {
+    req.authOperation = 'login_input';
     const email = normalizeEmail(req.body?.email);
     const password = req.body?.password;
     requirePassword(password);
@@ -37,18 +38,24 @@ router.post("/", securityHandler(async (req, res) => {
       });
     }
 
+    req.authOperation = 'login_recaptcha';
     const recaptcha = await verifyRecaptchaToken(safeRecaptchaToken, "login");
 
     if (!recaptcha.success) {
-      return res.status(400).json({
+      return res.status(recaptcha.error === "verification-unavailable" ? 503 : 400).json({
         ok: false,
-        error: "Failed reCAPTCHA verification.",
+        error: recaptcha.error === "verification-unavailable" ? "Authentication service temporarily unavailable." : "Failed reCAPTCHA verification.",
       });
     }
 
+    req.authOperation = 'login_password';
     const user = await authenticatePassword(prisma, email, password);
-    if (!user) return res.status(401).json(genericError);
+    if (!user) {
+      logger.info('Authentication rejected', { category: 'credential_rejected', operation: 'login_password' });
+      return res.status(401).json(genericError);
+    }
 
+    req.authOperation = 'login_session';
     const redis = await getRedis();
 
     if (!redis?.isReady) {

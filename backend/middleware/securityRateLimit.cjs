@@ -44,13 +44,14 @@ function makeRateLimit({ name, limit, windowSeconds, redisProvider = getRedis, c
       }
       const result = await slidingWindowLimit({redis,buckets});
       if (!result.allowed) {
+        logger.info('Request rate limited', { category: 'rate_limited', operation: name });
         res.setHeader('Retry-After',String(result.retryAfter));
         return res.status(429).json({error:'rate_limit_exceeded',message:'Too many requests. Please try again later.'});
       }
       return next();
     } catch (error) {
       if (error instanceof SecurityError) return res.status(error.status).json({error:error.message});
-      logger.error('Rate-limit store unavailable');
+      logger.error('Rate-limit store unavailable', { category: 'limiter_unavailable', operation: name });
       if (POLICY[name]) return res.status(503).json({error:'limiter_unavailable'});
       return next(); // Preserve non-security endpoint availability policy.
     }
