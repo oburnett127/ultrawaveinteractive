@@ -51,7 +51,7 @@ router.get("/:slug", asyncHandler(async (req, res) => {
     return res.status(200).json(post);
 
   } catch (err) {
-    logger.error("[BlogRoute] ❌ Server error:", err.message, err.stack);
+    logger.error("Blog post retrieval failed", { category: "blog_api_failure", statusCode: err.code === "P2023" ? 400 : 500, errorCode: typeof err.code === "string" && /^P[0-9]{4}$/.test(err.code) ? err.code : undefined });
 
     // Prisma invalid query
     if (err.code === "P2023") {

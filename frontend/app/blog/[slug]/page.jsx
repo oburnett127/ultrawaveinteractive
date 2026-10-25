@@ -1,6 +1,9 @@
 // app/blog/[slug]/page.jsx
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import { unstable_cache } from "next/cache";
+import { cache } from "react";
+import { createBlogReader } from "@/lib/blogData.cjs";
 import { serializeJsonLd } from "@/lib/serializeJsonLd.cjs";
 import { validateFrontendConfig } from "@/lib/productionConfig.cjs";
 import BlogAdminControls from "@/components/BlogAdminControls";
@@ -23,58 +26,21 @@ function buildDescriptionFromHtml(html, maxLength = 160) {
     : text.slice(0, maxLength).trimEnd() + "…";
 }
 
-const { backendOrigin: BACKEND_INTERNAL_URL, siteOrigin: SITE_URL } = validateFrontendConfig(process.env);
+const { siteOrigin: SITE_URL } = validateFrontendConfig(process.env);
 const blogUrl = slug => new URL(`/blog/${encodeURIComponent(slug)}`, SITE_URL).href;
 
-async function fetchJson(url, { revalidateSeconds = 60, timeoutMs = 6000 } = {}) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+const reader = createBlogReader({ cache: unstable_cache, fetchImpl: fetch, env: process.env });
+// Share the same validated post between metadata and the page in one render.
+const getPost = cache(async slug => {
+  const post = await reader.getBlogPost(slug);
+  if (!post) notFound();
+  return post;
+});
 
-  try {
-    const res = await fetch(url, {
-      next: { revalidate: revalidateSeconds },
-      signal: controller.signal,
-    });
-
-    if (!res.ok) {
-      return { ok: false, status: res.status, data: null };
-    }
-
-    const json = await res.json();
-
-    return {
-      ok: true,
-      status: res.status,
-      data: json.post ?? json,
-    };
-  } catch (err) {
-    return { ok: false, status: 0, data: null, error: err };
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-// ---------------------------------------------
-// Static params
-// ---------------------------------------------
 export async function generateStaticParams() {
-  if (!BACKEND_INTERNAL_URL) return [];
-
-  try {
-    const res = await fetch(`${BACKEND_INTERNAL_URL}/api/blog/list?limit=200`, {
-      next: { revalidate: 60 },
-      signal: AbortSignal.timeout(6000),
-    });
-
-    if (!res.ok) return [];
-
-    const data = await res.json();
-    return Array.isArray(data.posts)
-      ? data.posts.map((p) => ({ slug: p.slug }))
-      : [];
-  } catch {
-    return [];
-  }
+  // Discovery is optional: unknown slugs continue to render on demand.
+  try { return (await reader.getBlogList()).map(post => ({ slug: post.slug })); }
+  catch { return []; }
 }
 
 // ---------------------------------------------
@@ -83,34 +49,7 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }) {
   const { slug } = await params;
   
-  const fallback = {
-    title: "Blog | Ultrawave Interactive",
-    description:
-      "Read web design tips, performance insights, and digital strategy articles from Ultrawave Interactive.",
-    alternates: {
-      canonical: blogUrl(slug),
-    },
-    openGraph: {
-      type: "article",
-      title: "Blog | Ultrawave Interactive",
-      description:
-        "Read web design tips, performance insights, and digital strategy articles from Ultrawave Interactive.",
-      url: blogUrl(slug),
-      siteName: "Ultrawave Interactive",
-      images: [`${SITE_URL}/images/revchart.webp`],
-    },
-  };
-
-  if (!BACKEND_INTERNAL_URL) return fallback;
-
-  const result = await fetchJson(`${BACKEND_INTERNAL_URL}/api/blog/${encodeURIComponent(slug)}`);
-
-  if (!result.ok || !result.data) {
-    if (result.status === 404 || (result.ok && !result.data)) notFound();
-    return fallback;
-  }
-
-  const post = result.data;
+  const post = await getPost(slug);
 
   const url = blogUrl(post.slug);
   const title = `${post.title} | Ultrawave Interactive`;
@@ -137,48 +76,8 @@ export async function generateMetadata({ params }) {
 // Page
 // ---------------------------------------------
 export default async function BlogPostPage({ params }) {
-  if (!BACKEND_INTERNAL_URL) {
-
-
-    return (
-      <main id="main-content">
-        <article className="blog-post-container">
-          <h1 className="blog-title">Blog Unavailable</h1>
-          <p className="blog-error">
-            The blog service is temporarily unavailable.
-          </p>
-        </article>
-      </main>
-    );
-  }
-
   const { slug } = await params;
-
- const result = await fetchJson(
-  `${BACKEND_INTERNAL_URL}/api/blog/${encodeURIComponent(slug)}`
-  );
-
-  if (!result.ok) {
-    if (result.status === 404) {
-      notFound();
-    }
-
-    console.error("Blog post fetch failed", {
-      slug,
-      status: result.status,
-      error: result.error?.message ?? null,
-    });
-
-    throw new Error("Failed to load blog post");
-  }
-
-  const post = result.data;
-
-  if (!post) {
-    notFound();
-  }
-
-  if (!post) notFound();
+  const post = await getPost(slug);
 
   const jsonLd = {
     "@context": "https://schema.org",

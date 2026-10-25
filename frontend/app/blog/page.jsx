@@ -1,8 +1,11 @@
 // frontend/app/blog/page.jsx
 import Link from "next/link";
+import { unstable_cache } from "next/cache";
+import { createBlogReader } from "@/lib/blogData.cjs";
 import "./blogList.css";
 
 export const revalidate = 60;
+const { getBlogList } = createBlogReader({ cache: unstable_cache, fetchImpl: fetch, env: process.env });
 
 export function generateMetadata() {
   return {
@@ -30,47 +33,13 @@ export function generateMetadata() {
 }
 
 export default async function BlogListPage() {
-  let posts = [];
-  let error = "";
-
-  const backendUrl = process.env.BACKEND_INTERNAL_URL;
-
-  if (!backendUrl) {
-
-    console.error("Missing BACKEND_INTERNAL_URL.");
-
-    error = "The blog is temporarily unavailable.";
-  } else {
-    try {
-      const res = await fetch(`${backendUrl}/api/blog/list?limit=200`, {
-        signal: AbortSignal.timeout(6000),
-        next: {
-          revalidate: 60,
-        },
-      });
-
-      if (!res.ok) {
-        throw new Error(`Blog API returned HTTP ${res.status}.`);
-      }
-
-      const data = await res.json();
-
-      posts = Array.isArray(data.posts) ? data.posts : [];
-
-    } catch (err) {
-
-
-      error = "The blog is temporarily unavailable.";
-    }
-  }
+  const posts = await getBlogList();
 
   return (
     <main>
       <h1>Blog</h1>
 
-      {error && <p role="alert">{error}</p>}
-
-      {!error && posts.length === 0 && (
+      {posts.length === 0 && (
         <p>No blog posts have been published yet.</p>
       )}
 

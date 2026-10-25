@@ -60,7 +60,7 @@ router.get("/", asyncHandler(async (req, res) => {
 
     res.json(responsePayload);
   } catch (err) {
-    logger.error("[BlogList] error:", err.message, err.stack);
+    logger.error("Blog list retrieval failed", { category: "blog_api_failure", statusCode: 500, errorCode: typeof err.code === "string" && /^P[0-9]{4}$/.test(err.code) ? err.code : undefined });
     res.status(500).json({ error: "Failed to load blog posts." });
   }
 }));

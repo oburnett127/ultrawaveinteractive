@@ -29,6 +29,7 @@ async function load(file, { fetchImpl, router, overrides = {}, config = env } = 
   }
   const module = { exports: {} };
   vm.runInNewContext(compiled.code, { module, exports: module.exports, require: name => {
+    if (name === 'next/cache') return { unstable_cache: fn => fn };
     if (name === 'next/navigation') return { useRouter: () => router, notFound() { throw Error('NEXT_NOT_FOUND'); } };
     if (name === 'next/link') return { __esModule: true, default: ({ children, ...props }) => React.createElement('a', props, children) };
     if (name.endsWith('.css')) return {};
@@ -76,19 +77,17 @@ for (const failure of ['HTTP', 'network']) test(`delete ${failure} failure displ
 
 test('metadata uses the validated site origin and encodes the authoritative post slug', async () => {
   const requests = [];
-  const page = await load('app/blog/[slug]/page.jsx', { fetchImpl: async url => { requests.push(url); return response({ post: { slug: 'café /?&#', title: 'Title', content: '<p>Description</p>' } }); } });
+  const page = await load('app/blog/[slug]/page.jsx', { fetchImpl: async url => { requests.push(url); return response({ post: { id: 'post', createdAt: '2026-01-01T00:00:00Z', slug: 'café /?&#', title: 'Title', content: '<p>Description</p>' } }); } });
   const metadata = await page.generateMetadata({ params: Promise.resolve({ slug: 'requested café' }) });
   assert.deepEqual(requests, ['http://backend.test:8080/api/blog/requested%20caf%C3%A9']);
   assert.equal(metadata.alternates.canonical, 'https://www.example.test/blog/caf%C3%A9%20%2F%3F%26%23');
   assert.equal(metadata.openGraph.url, metadata.alternates.canonical);
   assert.equal(metadata.description, 'Description');
 });
-test('temporary metadata fallback uses the requested route without interpolation artifacts', async () => {
+test('temporary metadata failure rejects rendering so ISR retains healthy metadata and content', async () => {
   const page = await load('app/blog/[slug]/page.jsx', { fetchImpl: async () => response({}, 503) });
-  const metadata = await page.generateMetadata({ params: { slug: 'hello world%' } });
-  assert.equal(metadata.alternates.canonical, 'https://www.example.test/blog/hello%20world%25');
-  assert.equal(metadata.openGraph.url, metadata.alternates.canonical);
-  assert.ok(!JSON.stringify(metadata).includes('slug}'));
+  await assert.rejects(page.generateMetadata({ params: { slug: 'hello world%' } }), /Blog API unavailable/);
+  await assert.rejects(page.default({ params: { slug: 'hello world%' } }), /Blog API unavailable/);
 });
 test('missing blog metadata and page both use existing not-found semantics', async () => {
   const page = await load('app/blog/[slug]/page.jsx', { fetchImpl: async () => response({}, 404) });

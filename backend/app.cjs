@@ -212,9 +212,9 @@ app.use(["/api/auth", "/api/otp", "/api/change-password", "/api/register"], (req
   next();
 });
 
-// Retain the established public-read limits; their existing non-security policy
+// Public reads use the dedicated read policy; its existing non-security policy
 // allows MySQL fallback when Redis is unavailable. Writes keep the required gate.
-const publicBlogLimit = rateLimit("blogCreate");
+const publicBlogLimit = rateLimit("blog");
 const publicListLimit = rateLimit("list");
 app.use("/api/blog", (req, res, next) => req.method === "GET" && !req.path.startsWith("/id/") ? publicBlogLimit(req, res, next) : next());
 app.use("/api/blog/list", (req, res, next) => req.method === "GET" ? publicListLimit(req, res, () => listRoute(req, res, next)) : next());

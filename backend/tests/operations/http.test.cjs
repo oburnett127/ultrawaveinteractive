@@ -12,7 +12,7 @@ test('actual liveness survives outage; readiness startup/drain and optional publ
     if (redisMode === 'offline') throw Error('store unavailable');
     return {isReady:true,eval:async(_script,options)=>{
       const policy=options.keys[0].split(':')[2];policies.push(policy);
-      return [policy === (redisMode === 'blog_limit' ? 'blogCreate' : 'list') ? 0 : 1,60];
+      return [policy === (redisMode === 'blog_limit' ? 'blog' : 'list') ? 0 : 1,60];
     }};
   }});
   const {state}=require('../../lib/operations.cjs');state.started=false;state.draining=false;
@@ -29,6 +29,6 @@ test('actual liveness survives outage; readiness startup/drain and optional publ
   redisMode='blog_limit';assert.equal((await fetch(base+'/api/blog/list')).status,429);
   assert.equal((await fetch(base+'/api/blog/synthetic')).status,429);
   redisMode='list_limit';assert.equal((await fetch(base+'/api/blog/list')).status,429);
-  assert.deepEqual(policies,['blogCreate','blogCreate','blogCreate','list']);
+  assert.deepEqual(policies,['blog','blog','blog','list']);
   state.draining=true;assert.equal((await (await fetch(base+'/ready')).json()).status,'draining');assert.equal((await fetch(base+'/api/blog/list')).status,503);
 });

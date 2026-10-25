@@ -279,11 +279,12 @@ test('blog page still renders post content and passes its database ID to control
     if (name.endsWith('.css')) return {};
     if (name === '@/components/BlogAdminControls') return {__esModule:true,default:Controls};
     if (name === '@/lib/productionConfig.cjs') return {validateFrontendConfig:() => ({backendOrigin:'https://backend.test',siteOrigin:'https://example.test'})};
+    if (name === 'next/cache') return {unstable_cache: fn => fn};
     if (name === 'next/navigation') return {notFound:() => {throw Error('not found');}};
     if (name === 'next/link') return {__esModule:true,default:'a'};
     if (name.startsWith('@/')) return require(path.join(frontend,name.slice(2)));
     return require(name);
-  },fetch:async () => response(post),process:{env:{}},AbortController,setTimeout,clearTimeout,URL,console});
+  },fetch:async () => response(post),process:{env:{BACKEND_INTERNAL_URL:'https://backend.test',NEXT_PUBLIC_SITE_URL:'https://example.test'}},AbortController,setTimeout,clearTimeout,URL,console});
   const tree = await module.exports.default({params:Promise.resolve({slug:'sample'})});
   let control;
   function visit(node) {
