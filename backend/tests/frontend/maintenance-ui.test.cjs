@@ -29,6 +29,7 @@ async function load(file, { fetchImpl, router, overrides = {}, config = env } = 
   }
   const module = { exports: {} };
   vm.runInNewContext(compiled.code, { module, exports: module.exports, require: name => {
+    if (name === 'next/server') return { connection: async () => {} };
     if (name === 'next/cache') return { unstable_cache: fn => fn };
     if (name === 'next/navigation') return { useRouter: () => router, notFound() { throw Error('NEXT_NOT_FOUND'); } };
     if (name === 'next/link') return { __esModule: true, default: ({ children, ...props }) => React.createElement('a', props, children) };
@@ -84,7 +85,7 @@ test('metadata uses the validated site origin and encodes the authoritative post
   assert.equal(metadata.openGraph.url, metadata.alternates.canonical);
   assert.equal(metadata.description, 'Description');
 });
-test('temporary metadata failure rejects rendering so ISR retains healthy metadata and content', async () => {
+test('temporary uncached metadata failure rejects rendering', async () => {
   const page = await load('app/blog/[slug]/page.jsx', { fetchImpl: async () => response({}, 503) });
   await assert.rejects(page.generateMetadata({ params: { slug: 'hello world%' } }), /Blog API unavailable/);
   await assert.rejects(page.default({ params: { slug: 'hello world%' } }), /Blog API unavailable/);
@@ -107,11 +108,11 @@ test('consent integration initializes with the actual privacy-policy route', asy
   assert.equal(content.href, '/privacy-policy');
   assert.ok(fs.existsSync(path.join(frontend, 'app/privacy-policy/page.jsx')));
 });
-test('recent posts requests seven while index and static generation retain 200-post coverage', async t => {
+test('recent posts requests seven while the runtime index retains 200-post coverage', async t => {
   const recent = [];
   await mount(t, 'components/RecentBlogPosts.jsx', async url => { recent.push(url); return response({ posts: [] }); });
   assert.deepEqual(recent, ['/api/blog/list?limit=7']);
-  for (const [file, invoke] of [['app/blog/page.jsx', page => page.default()], ['app/blog/[slug]/page.jsx', page => page.generateStaticParams()]]) {
+  for (const [file, invoke] of [['app/blog/page.jsx', page => page.default()]]) {
     const calls = [];
     const page = await load(file, { fetchImpl: async url => { calls.push(url); return response({ posts: [] }); } });
     await invoke(page);

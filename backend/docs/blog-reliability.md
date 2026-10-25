@@ -28,38 +28,67 @@ possible historical explanations.
 
 ## Caching contract (installed Next.js 16.2.9)
 
-Both routes retain 60-second ISR. createBlogReader uses unstable_cache with a
+Both routes render at request time. createBlogReader uses unstable_cache with a
 60-second TTL and versioned keys containing the validated backend origin. Only
 validated list/post values are cached. Its inner fetch uses no-store to prevent
-raw HTTP bodies from being cached before validation; this does not disable page
-ISR or the validated Data Cache. React cache shares a post lookup between page
+raw HTTP bodies from being cached before validation; the validated Data Cache
+remains enabled. React cache shares a post lookup between page
 and metadata within a render.
 
 During stale refresh, Next keeps the validated last successful value if retrieval
-throws; its unstable_cache implementation returns that value on failed refresh.
-Next can regenerate healthy HTML using that stale value. Full Route Cache
-revalidation also retains existing HTML if rendering throws. Refresh is demand
-driven, with retries on later stale requests. Recovery becomes visible after a
-successful data and route regeneration, not necessarily on the first request
-following recovery. The Redis first-page cache's existing 60-second TTL can add
-staleness. There is no new Redis cache or process-local fallback cache.
+throws. Refresh is demand driven, with retries on later stale requests. Recovery
+becomes visible after a successful data refresh, not necessarily on the first
+request following recovery. The Redis first-page cache's existing 60-second TTL
+can add staleness. There is no new Redis cache or process-local fallback cache.
 
 A confirmed post HTTP 404 becomes a cacheable null tombstone and notFound() in
 both page and metadata. This allows deleted posts to disappear instead of being
 served stale indefinitely. A list-endpoint 404 is an error, never an empty list or
 page 404. A legitimate {posts: []} is valid and renders the existing empty state.
-An uncached transient failure throws; the production integration verifies HTTP
-500 without s-maxage and subsequent recovery. Framework error UI remains generic.
-A build without healthy blog data can fail at index prerendering, preventing a
-bad successful build; optional static slug discovery may return [] after logging,
-since dynamicParams still permits runtime generation.
+An uncached transient failure throws; HTTP 500 is not a successful cached page.
+Framework error UI remains generic.
 
-The production integration builds a clean disposable copy with one-second cache
-intervals, leaving production's 60 seconds unchanged. It exercises successful
-listing/posts, canonical/Open Graph/JSON-LD output, HTTP 503, invalid JSON,
-malformed objects, stale retention, cold failures, recovery, deletion and empty
-lists. A temporary control route reproduces the old caught-error behavior and
-checks that its unavailable HTML becomes a cache HIT with HTTP 200.
+### Runtime rendering and offline builds (October 2026)
+
+Previously /blog was prerendered during `next build`. generateStaticParams also
+requested the list and discovered posts were prerendered through both metadata
+and page reads. Catching discovery errors did not protect the index or discovered
+post renders from backend outages.
+
+Both routes now call the supported `connection()` API before reading blog data.
+The post's request-memoized getPost includes this boundary, covering metadata and
+page independently. There is no generateStaticParams export and no build-time
+slug discovery. Index metadata is static and needs no backend. Configuration is
+still centrally validated at build and startup; no URLs, environment variables,
+Docker bypasses, or validation exceptions were introduced.
+
+This deliberately trades Full Route Cache/route ISR for runtime HTML rendering.
+Each request renders HTML, but unstable_cache still shares validated list and
+per-slug data with revalidate: 60. Unlike globally disabling caching, connection
+leaves these explicit Data Cache entries intact. Raw HTTP requests stay no-store
+so invalid HTTP 200 payloads cannot enter a lower-level fetch cache. Successful
+values (including authoritative post 404 tombstones) are cached; thrown retrieval
+errors are not. A failed background refresh keeps the last valid value. Cache
+entries are local to each instance unless hosting provides shared cache storage;
+cold instances or replacement containers have no stale fallback. Cloudflare must
+respect the runtime private/no-store response headers rather than force-cache HTML.
+
+`backend/tests/frontend/blog-production.test.cjs` runs the actual production build
+with an unreachable synthetic backend, checks the prerender manifest, then starts
+Next in production with a disposable API at the same configured origin. It checks
+runtime list/post reads, canonical/Open Graph/JSON-LD, cold failures and recovery,
+cache hits, failed refresh retention, and deleted-post 404 tombstones using the
+unchanged real 60-second interval. It writes the normal frontend/.next output and
+must run serially with other builds. Existing UI tests cover administrator controls
+and authorization. No test contacts production services.
+
+Supported APIs evaluated: connection (stable since Next 15) excludes subsequent
+work from prerendering without invalidating explicit data caches. force-dynamic
+or revalidate: 0 route settings also opt out of static output but have broader
+fetch defaults; neither is needed. Cache Components/use cache would require a
+larger configuration migration and are unnecessary for this fix.
+https://nextjs.org/docs/app/api-reference/functions/connection
+https://nextjs.org/docs/app/api-reference/functions/unstable_cache
 
 Next implementation inspected: dist/server/lib/patch-fetch.js (raw fetch cache
 writes on HTTP 200), dist/server/web/spec-extension/unstable-cache.js (cache writes
@@ -145,7 +174,7 @@ reusing contaminated route/CDN artifacts. Never reset shared Redis for rollback.
 | --- | --- |
 | frontend/lib/blogData.cjs | Central validated retrieval, categorized errors, sanitized diagnostics and validated-value cache |
 | frontend/app/blog/page.jsx | Use shared reader; propagate failures; preserve list layout and empty state |
-| frontend/app/blog/[slug]/page.jsx | Use shared reader for page/metadata/discovery, request memoization and genuine not-found handling |
+| frontend/app/blog/[slug]/page.jsx | Use shared reader for runtime page/metadata, request memoization and genuine not-found handling |
 | backend/app.cjs | Separate public blog reads from administrator write rate allowance |
 | backend/routes/blog.route.cjs | Structured post failure logs with safe Prisma code and correct status |
 | backend/routes/list.route.cjs | Structured list failure logs with safe Prisma code |
@@ -192,3 +221,25 @@ one Docker check, and the opt-in production frontend check. The last was run
 separately and passed. Actual MySQL/Redis integration was not run; route/query
 contracts were verified using mocked stores and real disposable HTTP servers.
 Docker release verification remains required before deployment approval.
+
+### Offline-build regression verification
+
+On Node 24.21.0 with installed Next 16.2.9:
+
+- `npm test --workspace frontend`: 107 passed, zero failures/skips. Includes the
+  actual `scripts/build.cjs` production build with the backend port closed and
+  production Next HTTP tests with unchanged 60-second caching. Browser and bot
+  requests both return HTTP 404 after deletion; never-existing browser requests
+  also return HTTP 404.
+- `npm run verify --workspace backend`: lint passed; 627 tests passed, 20 skipped
+  because disposable MySQL/Redis services or optional integration flags were absent.
+- `npm run lint --workspace frontend` and `npm run lint --workspace backend`: passed.
+- `git diff --check`: passed.
+- `npm run verify:release`: unavailable at its Docker prerequisite (`ENOENT`);
+  no Docker image build or container smoke test was possible on this runner.
+
+Northflank still needs the existing valid build arguments and matching runtime
+configuration. Blog backend reachability is required only at runtime for cold
+reads/refreshes. The Docker build's `npm run build` no longer requires blog API
+availability. No deployment, production environment/database changes, Redis
+resets, commits, or pushes were performed.

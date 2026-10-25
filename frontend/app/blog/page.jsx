@@ -1,10 +1,11 @@
 // frontend/app/blog/page.jsx
 import Link from "next/link";
+import { connection } from "next/server";
 import { unstable_cache } from "next/cache";
 import { createBlogReader } from "@/lib/blogData.cjs";
 import "./blogList.css";
 
-export const revalidate = 60;
+// Render on request; the shared reader retains 60-second validated-data caching.
 const { getBlogList } = createBlogReader({ cache: unstable_cache, fetchImpl: fetch, env: process.env });
 
 export function generateMetadata() {
@@ -33,6 +34,7 @@ export function generateMetadata() {
 }
 
 export default async function BlogListPage() {
+  await connection();
   const posts = await getBlogList();
 
   return (

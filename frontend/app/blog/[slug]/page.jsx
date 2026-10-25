@@ -1,4 +1,5 @@
 // app/blog/[slug]/page.jsx
+import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { unstable_cache } from "next/cache";
@@ -10,9 +11,8 @@ import BlogAdminControls from "@/components/BlogAdminControls";
 import "./blogPost.css";
 
 // ---------------------------------------------
-// ISR
+// Runtime rendering with validated-data caching
 // ---------------------------------------------
-export const revalidate = 60;
 export const dynamicParams = true;
 
 // ---------------------------------------------
@@ -32,16 +32,14 @@ const blogUrl = slug => new URL(`/blog/${encodeURIComponent(slug)}`, SITE_URL).h
 const reader = createBlogReader({ cache: unstable_cache, fetchImpl: fetch, env: process.env });
 // Share the same validated post between metadata and the page in one render.
 const getPost = cache(async slug => {
+  // Covers both metadata and page rendering without disabling the Data Cache.
+  await connection();
   const post = await reader.getBlogPost(slug);
   if (!post) notFound();
   return post;
 });
 
-export async function generateStaticParams() {
-  // Discovery is optional: unknown slugs continue to render on demand.
-  try { return (await reader.getBlogList()).map(post => ({ slug: post.slug })); }
-  catch { return []; }
-}
+// No build-time slug discovery: every slug is resolved at request time.
 
 // ---------------------------------------------
 // Metadata

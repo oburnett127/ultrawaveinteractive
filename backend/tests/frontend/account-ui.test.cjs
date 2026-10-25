@@ -279,6 +279,7 @@ test('blog page still renders post content and passes its database ID to control
     if (name.endsWith('.css')) return {};
     if (name === '@/components/BlogAdminControls') return {__esModule:true,default:Controls};
     if (name === '@/lib/productionConfig.cjs') return {validateFrontendConfig:() => ({backendOrigin:'https://backend.test',siteOrigin:'https://example.test'})};
+    if (name === 'next/server') return {connection: async () => {}};
     if (name === 'next/cache') return {unstable_cache: fn => fn};
     if (name === 'next/navigation') return {notFound:() => {throw Error('not found');}};
     if (name === 'next/link') return {__esModule:true,default:'a'};
