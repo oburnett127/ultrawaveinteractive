@@ -3,11 +3,11 @@ import styles from "./PricingComparisonTable.module.css";
 const rows = [
   {
     label: "Business website development price:",
-    price: "$2000 USD ($1000 up front and $1000 before deployment)",
+    price: "Free for a limited time",
   },
   {
     label: "Web app and mobile app development price:",
-    price: "$5000 USD ($2500 up front and $2500 before deployment)",
+    price: "Free for a limited time",
   }
 ];
 

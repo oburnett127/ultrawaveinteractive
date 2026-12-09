@@ -13,9 +13,9 @@ import styles2 from '@/components/CustomDevelopmentTable.module.css';
    SEO (App Router way)
 ---------------------------------- */
 export const metadata = {
-  title: "Ultrawave Interactive | Custom Websites, Software & Mobile Apps, Technology Management",
+  title: "Ultrawave Interactive | Free Custom Websites, Free Software & Mobile Apps, Technology Management",
   description:
-    "Custom website design, web application development, mobile app development, payment integrations, accessibility, and SEO services for businesses in the United States.",
+    "Free custom website design, free web application development, free mobile app development, payment integrations, accessibility, and SEO services for businesses in the United States.",
   alternates: {
     canonical: "https://ultrawaveinteractive.com",
   },
@@ -67,9 +67,9 @@ export default function Home() {
       <main id="main-content">
         <section className={styles.heroSection}>
           <h1 className={styles.centeredHeroText}>
-            I build software/mobile apps and replace slow builder platform
+            I build free software/mobile apps and replace slow builder platform
             websites with{" "}
-            <strong>high-performance</strong> custom websites for businesses
+            <strong>high-performance</strong> free custom websites for businesses
             in the United States.
           </h1>
           <div className={`${styles.buttonContainer} ${styles.spaceBelow}`}>
